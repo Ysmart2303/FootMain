@@ -5156,6 +5156,22 @@ html[data-theme="light"] .jja-fase {
     text-align: center;
     animation: modalSlideIn .22s cubic-bezier(.2, .9, .3, 1.1);
 }
+.jja-decisao-placar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 10px 0 16px;
+  padding: 12px 14px;
+  border: 1px solid rgba(148, 163, 184, .24);
+  border-radius: 14px;
+  background: rgba(34, 197, 94, .08);
+  text-align: center;
+}
+.jja-decisao-placar strong { font-size: 1.55rem; white-space: nowrap; color: var(--text-primary, #f8fafc); }
+.jja-decisao-placar strong small { font-size: .9rem; opacity: .65; padding: 0 3px; }
+.jja-decisao-time { min-width: 0; overflow-wrap: anywhere; font-size: .82rem; font-weight: 650; color: var(--text-primary, #f8fafc); }
 .jja-decisao-progresso {
     display: block;
     margin-bottom: 12px;
@@ -5211,6 +5227,8 @@ html[data-theme="light"] .jja-decisao-caixa {
     box-shadow: 0 24px 60px rgba(44, 75, 48, .2);
 }
 html[data-theme="light"] .jja-decisao-progresso { color: #4b8155; }
+html[data-theme="light"] .jja-decisao-placar strong,
+html[data-theme="light"] .jja-decisao-time { color: #243326; }
 html[data-theme="light"] .jja-decisao-icone { border-color: rgba(67, 126, 83, .35); background: rgba(74, 145, 91, .1); }
 html[data-theme="light"] .jja-decisao-caixa h3 { color: #526e39; }
 html[data-theme="light"] .jja-decisao-caixa > p { color: #526253; }

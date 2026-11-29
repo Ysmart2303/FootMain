@@ -1021,3 +1021,174 @@ html[data-theme="light"] .jja-resumo-temporada-acoes button {
     .jja-resumo-temporada-dados { gap: 8px; }
     .jja-resumo-temporada-dados > div { padding: 10px; }
 }
+/* Resumo pós-partida: leitura rápida e organizada */
+.jja-ultima-partida-caixa { width: min(100%, 520px); }
+#jja-ultima { display: grid; gap: 12px; text-align: left; }
+.jja-resumo-placar {
+  padding: 14px 12px;
+  border: 1px solid rgba(74, 222, 128, .35);
+  border-radius: 12px;
+  background: rgba(34, 197, 94, .10);
+  color: #f0fdf4;
+  font-size: 1.12rem;
+  font-weight: 850;
+  line-height: 1.35;
+  text-align: center;
+}
+.jja-resumo-secao {
+  padding: 12px;
+  border: 1px solid rgba(148, 163, 184, .22);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, .48);
+}
+.jja-resumo-secao h4 {
+  margin: 0 0 10px;
+  color: #a7f3d0;
+  font-size: .82rem;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.jja-resumo-estatisticas {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.jja-resumo-estatisticas-destaque { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.jja-resumo-stat {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 10px 4px;
+  border-radius: 9px;
+  background: rgba(148, 163, 184, .10);
+  text-align: center;
+}
+.jja-resumo-stat strong { color: #f8fafc; font-size: 1.35rem; line-height: 1.1; }
+.jja-resumo-stat span { color: #cbd5e1; font-size: .72rem; line-height: 1.2; }
+.jja-resumo-destaques { margin: 9px 0 0 !important; color: #86efac !important; font-size: .82rem !important; text-align: center; }
+.jja-resumo-situacao p, .jja-resumo-coletiva p { margin: 5px 0 0 !important; font-size: .86rem !important; }
+.jja-resumo-coletiva { border-color: rgba(96, 165, 250, .3); }
+.jja-resumo-coletiva h4 { color: #93c5fd; }
+.coletiva-feedback-valor {
+  display: inline-block;
+  margin-top: 9px;
+  padding: 5px 9px;
+  border-radius: 7px;
+  font-size: .82rem;
+}
+.jja-resumo-coletiva .coletiva-feedback--positivo { background: rgba(34, 197, 94, .15); color: #86efac; }
+.jja-resumo-coletiva .coletiva-feedback--negativo { background: rgba(239, 68, 68, .15); color: #fca5a5; }
+.jja-resumo-coletiva .coletiva-feedback--neutro { background: rgba(250, 204, 21, .12); color: #fde68a; }
+.jja-penaltis-resumo { margin: 0 !important; padding: 10px 12px; border-radius: 10px; background: rgba(250, 204, 21, .10); font-size: .85rem !important; }
+@media (max-width: 420px) {
+  .jja-resumo-estatisticas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .jja-ultima-partida-caixa { padding: 20px 14px 16px; }
+  .jja-resumo-placar { font-size: 1rem; }
+}
+html[data-theme="light"] .jja-resumo-secao { background: rgba(226, 232, 240, .7); border-color: rgba(100, 116, 139, .25); }
+html[data-theme="light"] .jja-resumo-secao h4 { color: #166534; }
+html[data-theme="light"] .jja-resumo-stat { background: rgba(148, 163, 184, .18); }
+html[data-theme="light"] .jja-resumo-stat strong { color: #0f172a; }
+html[data-theme="light"] .jja-resumo-stat span { color: #475569; }
+html[data-theme="light"] .jja-resumo-placar { color: #14532d; }
+html[data-theme="light"] .jja-resumo-coletiva h4 { color: #1d4ed8; }
+
+/* Modal pós-partida compacto: mantém o botão acessível acima da barra mobile */
+@media (max-width: 600px) {
+  #jja-modal-ultima-partida {
+    z-index: 1210;
+    /* Centraliza o modal na área útil, reservando espaço para a barra inferior. */
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    padding: max(12px, env(safe-area-inset-top)) 12px calc(96px + env(safe-area-inset-bottom));
+  }
+
+  #jja-modal-ultima-partida .jja-ultima-partida-caixa {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    width: min(100%, 440px);
+    max-height: calc(100dvh - 116px - env(safe-area-inset-bottom));
+    overflow: hidden;
+    padding: 12px 12px 10px;
+    border-radius: 14px;
+  }
+
+  #jja-modal-ultima-partida .jja-evento-icone {
+    margin: 0;
+    font-size: 1.55rem;
+  }
+
+  #jja-modal-ultima-partida .jja-ultima-partida-caixa > h3 {
+    margin: 0;
+    font-size: 1rem;
+  }
+
+  #jja-ultima {
+    min-height: 0;
+    gap: 7px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 2px;
+  }
+
+  #jja-ultima .jja-resumo-placar {
+    padding: 8px 9px;
+    font-size: .94rem;
+  }
+
+  #jja-ultima .jja-resumo-secao {
+    padding: 8px;
+    border-radius: 9px;
+  }
+
+  #jja-ultima .jja-resumo-secao h4 {
+    margin-bottom: 6px;
+    font-size: .72rem;
+  }
+
+  #jja-ultima .jja-resumo-estatisticas {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  #jja-ultima .jja-resumo-estatisticas-destaque {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #jja-ultima .jja-resumo-stat {
+    gap: 2px;
+    padding: 6px 2px;
+  }
+
+  #jja-ultima .jja-resumo-stat strong { font-size: 1.08rem; }
+  #jja-ultima .jja-resumo-stat span { font-size: .62rem; }
+  #jja-ultima .jja-resumo-destaques { margin-top: 5px !important; font-size: .74rem !important; }
+  #jja-ultima .jja-resumo-situacao p,
+  #jja-ultima .jja-resumo-coletiva p { margin-top: 3px !important; font-size: .78rem !important; }
+  #jja-ultima .coletiva-feedback-valor { margin-top: 5px; padding: 4px 7px; font-size: .74rem; }
+  #jja-ultima .jja-penaltis-resumo { padding: 7px 9px; font-size: .78rem !important; }
+
+  #jja-modal-ultima-partida .jja-evento-acoes {
+    flex: 0 0 auto;
+    padding-top: 2px;
+  }
+
+  #jja-modal-ultima-partida .jja-evento-continuar {
+    width: 100%;
+    min-height: 42px;
+    padding: 8px 16px;
+  }
+}
+
+@media (max-width: 360px) {
+  #jja-modal-ultima-partida .jja-ultima-partida-caixa {
+    padding: 10px 9px 8px;
+  }
+  #jja-ultima .jja-resumo-stat span { font-size: .58rem; }
+}

@@ -8893,8 +8893,13 @@
         : forcaAdversaria - forcaMinhaEquipe) /
         25 +
       vantagemCasa;
-    let golsCasa = sortearPoisson(Math.max(0.25, 1.35 + delta * 0.55));
-    let golsFora = sortearPoisson(Math.max(0.25, 1.15 - delta * 0.45));
+    const placarPrecalculado = interacao?.placarInicial;
+    let golsCasa = placarPrecalculado
+      ? Math.max(0, Number(placarPrecalculado.golsCasa) || 0)
+      : sortearPoisson(Math.max(0.25, 1.35 + delta * 0.55));
+    let golsFora = placarPrecalculado
+      ? Math.max(0, Number(placarPrecalculado.golsFora) || 0)
+      : sortearPoisson(Math.max(0.25, 1.15 - delta * 0.45));
     const disponibilidade = (estado.disponibilidade ||=
       disponibilidadeInicial());
     estado.eventos ||= [];
@@ -8928,6 +8933,12 @@
           golsFora,
           interacao?.participou ?? null,
         );
+    // No modo interativo, gols e assistências do atleta vêm das decisões exibidas
+    // no modal, mantendo o placar ao vivo idêntico ao resultado persistido.
+    if (interacao?.placarInicial) {
+      statsJogador.gols = 0;
+      statsJogador.assistencias = 0;
+    }
     const participou = statsJogador.participou;
     const posicao =
       typeof chavePosicaoCampo === "function"
@@ -8977,14 +8988,21 @@
     if (participou && interacao) {
       golsJogador += interacao.gols || 0;
       assistJogador += interacao.assistencias || 0;
-      const golsEvitados = Math.max(0, interacao.golsEvitados || 0);
-      if (partida.casa) golsFora = Math.max(0, golsFora - golsEvitados);
-      else golsCasa = Math.max(0, golsCasa - golsEvitados);
+      // O placar inicial já representa os gols efetivamente marcados na partida.
+      // Defesas e desarmes são estatísticas individuais e não podem apagar gols
+      // que já foram contabilizados no resultado-base.
     }
     if (participou) {
       const golsNecessarios = golsJogador + assistJogador + golsEquipeCriados;
-      if (partida.casa) golsCasa = Math.max(golsCasa, golsNecessarios);
-      else golsFora = Math.max(golsFora, golsNecessarios);
+      if (interacao?.placarInicial) {
+        // No modo lance a lance, o placar exibido é a base oficial da partida.
+        // As participações criadas nas decisões entram nesse placar sem novo sorteio.
+        if (partida.casa) golsCasa += golsNecessarios;
+        else golsFora += golsNecessarios;
+      } else {
+        if (partida.casa) golsCasa = Math.max(golsCasa, golsNecessarios);
+        else golsFora = Math.max(golsFora, golsNecessarios);
+      }
     }
 
     // ---------- DISPUTA DE PÊNALTIS (se for mata-mata e empatar) ----------
@@ -9387,6 +9405,14 @@
       amarelo,
       vermelho,
       penaltis: partida.penaltis || null,
+      resumoTorneio,
+      situacaoAdicional: [
+        jogosSuspensaoCartao ? `Suspenso por ${jogosSuspensaoCartao} próxima(s) partida(s)${suspensaoPorAmarelos ? " por acúmulo de amarelos" : ""}` : "",
+        detalheLesao ? detalheLesao.trim() : "",
+        amarelo ? "Cartão amarelo" : "",
+        vermelho ? "Cartão vermelho" : "",
+        !participou && motivoAusencia ? `Não entrou em campo: ${motivoAusencia}` : "",
+      ].filter(Boolean),
       coletiva: partida.coletivaPendente
         ? {
             categoria: partida.coletivaPendente.categoria,
@@ -10162,6 +10188,36 @@
     }
     return embaralhados.slice(0, Math.min(quantidade, embaralhados.length));
   }
+  function obterPlacarAtualDecisao() {
+    const fluxo = fluxoDecisao;
+    if (!fluxo?.placarInicial) return null;
+    const base = fluxo.placarInicial;
+    const resultado = fluxo.resultado || {};
+    const golsCriadosPeloJogador =
+      Math.max(0, Number(resultado.gols) || 0) +
+      Math.max(0, Number(resultado.assistencias) || 0) +
+      Math.max(0, Number(resultado.golsEquipeCriados) || 0);
+    const meuLado = base.meuLado;
+    return {
+      // O placar-base é imutável: as decisões podem acrescentar gols,
+      // mas ações defensivas não removem gols já registrados.
+      golsCasa: Math.max(0, base.golsCasa + (meuLado === "casa" ? golsCriadosPeloJogador : 0)),
+      golsFora: Math.max(0, base.golsFora + (meuLado === "fora" ? golsCriadosPeloJogador : 0)),
+    };
+  }
+
+  function atualizarPlacarDecisao() {
+    const base = fluxoDecisao?.placarInicial;
+    const placar = obterPlacarAtualDecisao();
+    const elemento = $("jja-decisao-placar");
+    if (!base || !placar || !elemento) return;
+    elemento.innerHTML = `
+      <span class="jja-decisao-time">${escapar(base.casaNome)}</span>
+      <strong>${placar.golsCasa} <small>×</small> ${placar.golsFora}</strong>
+      <span class="jja-decisao-time">${escapar(base.foraNome)}</span>`;
+    elemento.setAttribute("aria-label", `Placar: ${base.casaNome} ${placar.golsCasa}, ${base.foraNome} ${placar.golsFora}`);
+  }
+
   function exibirLanceDecisao() {
     if (
       !fluxoDecisao ||
@@ -10176,6 +10232,7 @@
     const opcoes = $("jja-decisao-opcoes");
     $("jja-decisao-progresso").textContent =
       `Lance ${fluxoDecisao.indiceLance + 1} de ${fluxoDecisao.lances.length}`;
+    atualizarPlacarDecisao();
     $("jja-decisao-titulo").textContent = lance.titulo;
     $("jja-decisao-contexto").textContent = lance.contexto;
     $("jja-decisao-feedback").textContent = "";
@@ -10336,7 +10393,7 @@
           await simularPartida(
             fluxo.indice,
             true,
-            { participou: fluxo.participou, ...fluxo.resultado },
+            { participou: fluxo.participou, ...fluxo.resultado, placarInicial: fluxo.placarInicial },
             { interativo: true },
           );
         } catch (erro) {
@@ -10359,6 +10416,7 @@
       fluxoDecisao.decisaoRespondida = true;
       fluxoDecisao.escolhaConfirmada = true;
       $("jja-decisao-feedback").textContent = resolverDecisao(opcao);
+      atualizarPlacarDecisao();
       $("jja-decisao-opcoes").hidden = true;
       $("jja-decisao-voltar").hidden = true;
       $("jja-decisao-continuar").hidden = false;
@@ -10667,7 +10725,11 @@
         ? SELECOES.find((selecao) => selecao.id === estado.nacionalidade)
         : null
       : times.find((clube) => clube.id === estado.clubeId);
-    const adversario = times.find((clube) => clube.id === partida.adversarioId);
+    const adversario =
+      times.find((clube) => clube.id === partida.adversarioId) ||
+      (typeof CLUBES_REGIONAIS !== "undefined"
+        ? CLUBES_REGIONAIS.find((clube) => clube.id === partida.adversarioId)
+        : null);
     if (!meuClube || (!pelaSelecao && !adversario)) {
       bloquearAcoesPartida();
       await simularPartidaComCarregamento(indice);
@@ -10704,9 +10766,30 @@
         });
         return;
       }
+      const forcaMinhaEquipe = pelaSelecao
+        ? Number(getConfig()?.selecao?.potencias?.[meuClube.id]) || 60
+        : forcaClube(meuClube);
+      const forcaAdversaria = adversario
+        ? pelaSelecao
+          ? Number(getConfig()?.selecao?.potencias?.[adversario.id]) || 60
+          : forcaClube(adversario)
+        : 60 + Math.random() * 20;
+      const deltaPlacar =
+        (partida.casa
+          ? forcaMinhaEquipe - forcaAdversaria
+          : forcaAdversaria - forcaMinhaEquipe) / 25 +
+        (partida.casa ? 0.22 : -0.22);
+      const placarInicial = {
+        golsCasa: sortearPoisson(Math.max(0.25, 1.35 + deltaPlacar * 0.55)),
+        golsFora: sortearPoisson(Math.max(0.25, 1.15 - deltaPlacar * 0.45)),
+        casaNome: partida.casa ? meuClube.nome : (adversario.nome || partida.adversarioNome || "Adversário"),
+        foraNome: partida.casa ? (adversario.nome || partida.adversarioNome || "Adversário") : meuClube.nome,
+        meuLado: partida.casa ? "casa" : "fora",
+      };
       fluxoDecisao = {
         indice,
         participou: true,
+        placarInicial,
         lances,
         indiceLance: 0,
         escolhaConfirmada: false,
@@ -12264,14 +12347,27 @@
     const ultimaJogadas =
       Number(ultimaPartida?.jogadasCriadas ?? partidaSalva?.jogadasCriadas) ||
       0;
-    const estatisticaUltimaPartida = `<p><strong>Defesas:</strong> ${ultimaDefesas} · <strong>Desarmes:</strong> ${ultimaDesarmes} · <strong>Dribles completos:</strong> ${ultimaDribles} · <strong>Jogadas criadas:</strong> ${ultimaJogadas}</p>`;
+    const estatisticaUltimaPartida = `
+      <section class="jja-resumo-secao" aria-label="Estatísticas da partida">
+        <h4>Desempenho na partida</h4>
+        <div class="jja-resumo-estatisticas">
+          <div class="jja-resumo-stat"><strong>${ultimaDefesas}</strong><span>Defesas</span></div>
+          <div class="jja-resumo-stat"><strong>${ultimaDesarmes}</strong><span>Desarmes</span></div>
+          <div class="jja-resumo-stat"><strong>${ultimaDribles}</strong><span>Dribles</span></div>
+          <div class="jja-resumo-stat"><strong>${ultimaJogadas}</strong><span>Jogadas criadas</span></div>
+        </div>
+      </section>`;
     const coletivaUltima =
       ultimaPartida?.coletiva || partidaSalva?.coletivaPendente;
     const impactoColetiva = Number(
       ultimaPartida?.coletiva?.impacto ?? partidaSalva?.coletivaResultado,
     ) || 0;
     const feedbackColetiva = coletivaUltima
-      ? `<p class="coletiva-feedback ${impactoColetiva > 0 ? "coletiva-feedback--positivo" : impactoColetiva < 0 ? "coletiva-feedback--negativo" : "coletiva-feedback--neutro"}" role="status">Sua declaração${coletivaUltima.categoria ? ` · ${escapar(coletivaUltima.categoria)}` : ""}: ${escapar(coletivaUltima.resposta)} · ${impactoColetiva > 0 ? "+" : ""}${impactoColetiva} pontos de reputação</p>`
+      ? `<section class="jja-resumo-secao jja-resumo-coletiva">
+          <h4>Coletiva de imprensa</h4>
+          <p>${escapar(coletivaUltima.resposta)}</p>
+          <strong class="coletiva-feedback-valor ${impactoColetiva > 0 ? "coletiva-feedback--positivo" : impactoColetiva < 0 ? "coletiva-feedback--negativo" : "coletiva-feedback--neutro"}">${impactoColetiva > 0 ? "+" : ""}${impactoColetiva} reputação</strong>
+        </section>`
       : "";
 
     // ---------- NOVO: bloco de pênaltis na última partida ----------
@@ -12291,7 +12387,18 @@
     }
 
     $("jja-ultima").innerHTML = ultimaPartida
-      ? `<div class="jja-placar">${escapar(ultimaPartida.resumo)}</div><p>${escapar(ultimaPartida.detalhes)}</p>${feedbackColetiva}${ultimaPartida.participou ? estatisticaUltimaPartida : ""}${blocoPenaltisUltima}`
+      ? `<div class="jja-resumo-placar">${escapar(ultimaPartida.resumo)}</div>
+         <section class="jja-resumo-secao">
+           <h4>${ultimaPartida.participou ? "Sua atuação" : "Participação"}</h4>
+           <div class="jja-resumo-estatisticas jja-resumo-estatisticas-destaque">
+             <div class="jja-resumo-stat"><strong>${Number(ultimaPartida.golsJogador) || 0}</strong><span>Gols</span></div>
+             <div class="jja-resumo-stat"><strong>${Number(ultimaPartida.assistJogador) || 0}</strong><span>Assistências</span></div>
+           </div>
+           ${ultimaPartida.hatTrick || ultimaPartida.motm ? `<p class="jja-resumo-destaques">${[ultimaPartida.hatTrick ? "Hat-trick" : "", ultimaPartida.motm ? "Melhor em campo" : ""].filter(Boolean).join(" · ")}</p>` : ""}
+         </section>
+         ${ultimaPartida.participou ? estatisticaUltimaPartida : ""}
+         ${ultimaPartida.resumoTorneio || ultimaPartida.situacaoAdicional?.length ? `<section class="jja-resumo-secao jja-resumo-situacao"><h4>Situação</h4>${ultimaPartida.resumoTorneio ? `<p>${escapar(ultimaPartida.resumoTorneio)}</p>` : ""}${(ultimaPartida.situacaoAdicional || []).map(item => `<p>${escapar(item)}</p>`).join("")}</section>` : ""}
+         ${blocoPenaltisUltima}${feedbackColetiva}`
       : "Nenhuma partida disputada.";
 
     $("jogos").textContent = String(Number(e.jogos) || 0);
