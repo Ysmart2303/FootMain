@@ -138,6 +138,7 @@
     function setup() {
         ensureModal();
         document.querySelectorAll("select").forEach((select) => {
+            if (select.dataset.nativeSelect === "true") return;
             if (select.classList.contains("select-modal-source")) {
                 updateButton(select);
                 return;

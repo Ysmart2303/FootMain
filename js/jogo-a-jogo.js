@@ -7363,7 +7363,7 @@
             b[desempate] - a[desempate] ||
             a.nome.localeCompare(b.nome, "pt-BR"),
         )
-        .slice(0, 50)
+        .slice(0, 10)
         .map((jogador, indice) => ({
           ...jogador,
           posicao: indice + 1,
