@@ -364,7 +364,8 @@ function ligarAcoesAvancadas() {
         try {
             await navigator.clipboard.writeText(exportarConfigJSON());
             mostrarNotificacao("JSON copiado.", "ok");
-        } catch {
+        } catch (erro) {
+            console.error("[FootMain] Não foi possível copiar o JSON:", erro);
             mostrarNotificacao("Não foi possível copiar.", "erro");
         }
     });

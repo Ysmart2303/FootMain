@@ -3,7 +3,7 @@
  */
 
 const STORAGE_KEY_CONFIG = "footmain_config_v1";
-const VERSAO_APP = "2.11.11";
+const VERSAO_APP = "2.11.12";
 
 /* ---------- Definições base (as "de fábrica") ---------- */
 const POSICOES_PADRAO = {
@@ -1249,6 +1249,7 @@ function importarConfigJSON(texto) {
         aplicarConfiguracoes();
         return { ok: true };
     } catch (erro) {
+        console.error("Erro ao importar configurações:", erro);
         return { ok: false, erro: erro.message };
     }
 }

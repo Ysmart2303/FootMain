@@ -9,7 +9,8 @@
     <link rel="stylesheet" href="css/dev.css">
     <link rel="icon" type="image/png" href="images/favicon.png">
 
-    <script src="js/theme-menu.js" defer></script>
+    <script src="js/diagnostico/error-logger.js"></script>
+    <script src="js/menus/theme-menu.js" defer></script>
     <title>FootMain</title>
 </head>
 <body>
@@ -206,7 +207,7 @@
                 <div id="jja-conteudo-temporada" hidden>
                 <div id="jja-proximo" class="jja-proximo"></div>
                 <details class="jja-recolhivel jja-classificacao">
-                    <summary>Classificação da liga</summary>
+                    <summary>Classificação</summary>
                     <div id="jja-tabela">Inicie uma temporada para ver a tabela.</div>
                 </details>
                 <details id="jja-ranking-liga" class="jja-recolhivel jja-ranking-liga" aria-label="Rankings da temporada" hidden>
@@ -219,34 +220,37 @@
                         </label>
                         <div class="jja-ranking-tabs" role="group" aria-label="Categoria do ranking">
                             <button type="button" class="is-active" aria-pressed="true" data-ranking-metrica="artilharia">Artilharia</button>
-                            <button type="button" aria-pressed="false" aria-label="Assistências" title="Assistências" data-ranking-metrica="assistencias">Assist.</button>
+                            <button type="button" aria-pressed="false" aria-label="Assistências" title="Assistências" data-ranking-metrica="assistencias">Assistencias</button>
                         </div>
                         <div id="jja-ranking-painel" class="jja-ranking-painel"></div>
                     </div>
                 </details>
-                <details id="jja-elenco-clube" class="jja-recolhivel jja-elenco-clube" aria-label="Elenco do clube atual" hidden>
-                    <summary>Elenco do clube</summary>
+                <details id="jja-elencos" class="jja-recolhivel jja-elenco-clube" aria-label="Elencos" hidden>
+                    <summary>Elencos</summary>
                     <div class="jja-elenco-conteudo">
-                        <p id="jja-elenco-resumo" class="jja-elenco-resumo"></p>
-                        <div id="jja-elenco-painel" class="jja-elenco-painel"></div>
-                    </div>
-                </details>
-                <details id="jja-elenco-selecao" class="jja-recolhivel jja-elenco-clube" aria-label="Elenco da seleção" hidden>
-                    <summary>Elenco da seleção</summary>
-                    <div class="jja-elenco-conteudo">
-                        <p id="jja-elenco-selecao-resumo" class="jja-elenco-resumo"></p>
-                        <div id="jja-elenco-selecao-painel" class="jja-elenco-painel"></div>
+                        <div class="jja-ranking-tabs" role="group" aria-label="Tipo de elenco">
+                            <button type="button" class="is-active" aria-pressed="true" data-elenco-tipo="clube">Elenco do clube</button>
+                            <button type="button" aria-pressed="false" data-elenco-tipo="selecao">Elenco da seleção</button>
+                        </div>
+                        <section id="jja-elenco-clube" class="jja-elenco-secao">
+                            <p id="jja-elenco-resumo" class="jja-elenco-resumo"></p>
+                            <div id="jja-elenco-painel" class="jja-elenco-painel"></div>
+                        </section>
+                        <section id="jja-elenco-selecao" class="jja-elenco-secao" hidden>
+                            <p id="jja-elenco-selecao-resumo" class="jja-elenco-resumo"></p>
+                            <div id="jja-elenco-selecao-painel" class="jja-elenco-painel"></div>
+                        </section>
                     </div>
                 </details>
                 <details class="jja-recolhivel jja-calendario-painel">
-                    <summary>Calendário completo</summary>
+                    <summary>Calendário</summary>
                     <div id="jja-calendario">As partidas aparecerão aqui.</div>
                 </details>
                 <details class="jja-recolhivel jja-desempenho-painel" open>
-                    <summary>Desempenho na temporada</summary>
+                    <summary>Desempenho</summary>
                     <div id="resultados">
                         <div class="resultados-cabecalho">
-                            <span>Desempenho</span>
+                            <!-- <span>Desempenho</span> -->
                             <h2>Estatísticas da temporada</h2>
                         </div>
                         <div class="resultado-estatistica" hidden>
@@ -768,12 +772,12 @@
         </section>
     </div>
     
-    <script src="js/config.js"></script>
-    <script src="js/jogadores-reais.js"></script>
-    <script src="js/career-analysis-core.js" defer></script>
-    <script src="js/select-modal.js" defer></script>
-    <script src="js/script.js" defer></script>
-    <script src="js/dev-tools.js" defer></script>
-    <script src="js/jogo-a-jogo.js" defer></script>
+    <script src="js/configuracoes/config.js"></script>
+    <script src="js/dados/jogadores-reais.js"></script>
+    <script src="js/otimizacao/career-analysis-core.js" defer></script>
+    <script src="js/menus/select-modal.js" defer></script>
+    <script src="js/simulacao/script.js" defer></script>
+    <script src="js/desenvolvimento/dev-tools.js" defer></script>
+    <script src="js/simulacao/jogo-a-jogo.js" defer></script>
     </body>
 </html>

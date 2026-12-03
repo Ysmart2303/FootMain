@@ -5584,7 +5584,7 @@
     "Zouma",
   ];
 
-  // JOGADORES_REAIS ? definido em js/jogadores-reais.js.
+  // JOGADORES_REAIS ? definido em js/dados/jogadores-reais.js.
 
   function hashIdentificador(texto) {
     return Array.from(String(texto)).reduce(
@@ -8213,9 +8213,22 @@
       0,
     );
 
+    const ligasElegiveisBolaDeOuro = new Set([
+      "Premier League",
+      "La Liga",
+      "Serie A",
+      "Bundesliga",
+      "Ligue 1",
+      "Brasileirão",
+    ]);
     const avaliados = [...candidatos.values()]
       .filter(
-        (jogador) => jogador.id && obterClube(jogador.clubeId)?.tipo !== "base",
+        (jogador) =>
+          jogador.id &&
+          obterClube(jogador.clubeId)?.tipo !== "base" &&
+          ligasElegiveisBolaDeOuro.has(
+            obterClube(jogador.clubeId)?.liga || "",
+          ),
       )
       .map((jogador) => {
         const clube = obterClube(jogador.clubeId);
@@ -11942,11 +11955,19 @@
     const painel = $("jja-elenco-painel");
     const resumo = $("jja-elenco-resumo");
     if (!secao || !painel || !resumo) return;
+    const elencos = $("jja-elencos");
     const clube = clubesDisponiveis().find(
       (item) => item.id === estado?.clubeId,
     );
     secao.hidden = !estado || !clube;
-    if (secao.hidden || !secao.open) return;
+    if (
+      secao.hidden ||
+      !elencos?.open ||
+      !elencos
+        .querySelector("[data-elenco-tipo='clube']")
+        ?.classList.contains("is-active")
+    )
+      return;
 
     prepararElencosLiga();
     const elenco = estado.elencosLiga?.[estado.clubeId] || [];
@@ -12024,6 +12045,7 @@
     const painel = $("jja-elenco-selecao-painel");
     const resumo = $("jja-elenco-selecao-resumo");
     if (!secao || !painel || !resumo) return;
+    const elencos = $("jja-elencos");
     const selecao = (typeof SELECOES !== "undefined" ? SELECOES : []).find(
       (item) => item.id === estado?.nacionalidade,
     );
@@ -12035,7 +12057,14 @@
       (typeof ehClubeBase === "function" && ehClubeBase(estado.clubeId))
     );
     secao.hidden = !estado || !selecao || jogadorNaBase;
-    if (secao.hidden || !secao.open) return;
+    if (
+      secao.hidden ||
+      !elencos?.open ||
+      !elencos
+        .querySelector("[data-elenco-tipo='selecao']")
+        ?.classList.contains("is-active")
+    )
+      return;
 
     const estatisticasUsuario = estado.estatisticas || {};
     const usuarioConvocado =
@@ -12075,6 +12104,47 @@
     const reservas = elenco.slice(11);
     resumo.textContent = `${selecao.nome} · Temporada ${estado.ano} · ${elenco.length} convocados (${quantidadeReais} reais, ${quantidadeGerados} gerados para completar os titulares${jogadorUsuario ? ", incluindo você" : ""}) · estatísticas simuladas por jogador e ano.`;
     painel.innerHTML = `<section class="jja-elenco-grupo"><h3>Titulares</h3>${renderTabela(titulares)}</section><section class="jja-elenco-grupo"><h3>Reservas</h3>${renderTabela(reservas)}</section>`;
+  }
+
+  function renderizarElencos() {
+    const elencos = $("jja-elencos");
+    const botaoClube = elencos?.querySelector("[data-elenco-tipo='clube']");
+    const botaoSelecao = elencos?.querySelector("[data-elenco-tipo='selecao']");
+    const secaoClube = $("jja-elenco-clube");
+    const secaoSelecao = $("jja-elenco-selecao");
+    if (!elencos || !botaoClube || !botaoSelecao || !secaoClube || !secaoSelecao)
+      return;
+
+    const ativoAnterior = botaoSelecao.classList.contains("is-active")
+      ? "selecao"
+      : "clube";
+    renderizarElencoClube();
+    renderizarElencoSelecao();
+
+    const clubeDisponivel = !secaoClube.hidden;
+    const selecaoDisponivel = !secaoSelecao.hidden;
+    botaoClube.hidden = !clubeDisponivel;
+    botaoSelecao.hidden = !selecaoDisponivel;
+    elencos.hidden = !clubeDisponivel && !selecaoDisponivel;
+    if (elencos.hidden) return;
+
+    let ativo = botaoSelecao.classList.contains("is-active")
+      ? "selecao"
+      : "clube";
+    if (ativo === "clube" && !clubeDisponivel) ativo = "selecao";
+    if (ativo === "selecao" && !selecaoDisponivel) ativo = "clube";
+    [botaoClube, botaoSelecao].forEach((botao) => {
+      const selecionado = botao.dataset.elencoTipo === ativo;
+      botao.classList.toggle("is-active", selecionado);
+      botao.setAttribute("aria-pressed", String(selecionado));
+    });
+    secaoClube.hidden = ativo !== "clube";
+    secaoSelecao.hidden = ativo !== "selecao";
+
+    if (elencos.open && ativo !== ativoAnterior) {
+      if (ativo === "clube") renderizarElencoClube();
+      else renderizarElencoSelecao();
+    }
   }
 
   function renderizarRankingLiga() {
@@ -12163,7 +12233,7 @@
         .rankingMetrica || "artilharia";
     const metrica =
       metricaSelecionada === "assistencias" ? "assistencias" : "gols";
-    const rotulo = metrica === "gols" ? "Gols" : "Assistências";
+    const rotulo = metrica === "gols" ? "Nº" : "Nº";
     const renderTabela = (lista) =>
       lista.length
         ? `<div class="jja-ranking-wrap"><table class="jja-ranking-tabela"><thead><tr><th>#</th><th>Jogador</th><th>Clube</th><th>${rotulo}</th></tr></thead><tbody>${lista
@@ -12315,8 +12385,7 @@
       return;
     }
     renderizarRankingLiga();
-    renderizarElencoClube();
-    renderizarElencoSelecao();
+    renderizarElencos();
 
     const clube = clubesDisponiveis().find((c) => c.id === estado.clubeId);
     const equipeSelecao =
@@ -12703,7 +12772,12 @@
 
     try {
       localStorage.removeItem(KEY);
-    } catch {}
+    } catch (erro) {
+      console.error(
+        "[FootMain] Não foi possível limpar o progresso salvo da carreira de teste:",
+        erro,
+      );
+    }
 
     const clube = clubesDisponiveis().find((c) => c.id === clubeId);
     if (!clube) throw new Error("Clube inválido: " + clubeId);
@@ -12915,11 +12989,20 @@
     $("jja-ranking-liga")?.addEventListener("toggle", () => {
       if ($("jja-ranking-liga").open) renderizarRankingLiga();
     });
-    $("jja-elenco-clube")?.addEventListener("toggle", () => {
-      if ($("jja-elenco-clube").open) renderizarElencoClube();
+    $("jja-elencos")?.addEventListener("toggle", () => {
+      if ($("jja-elencos").open) renderizarElencos();
     });
-    $("jja-elenco-selecao")?.addEventListener("toggle", () => {
-      if ($("jja-elenco-selecao").open) renderizarElencoSelecao();
+    $("jja-elencos")?.addEventListener("click", (evento) => {
+      const botao = evento.target.closest("[data-elenco-tipo]");
+      if (!botao) return;
+      $("jja-elencos")
+        .querySelectorAll("[data-elenco-tipo]")
+        .forEach((item) => {
+          const selecionado = item === botao;
+          item.classList.toggle("is-active", selecionado);
+          item.setAttribute("aria-pressed", String(selecionado));
+        });
+      renderizarElencos();
     });
     $("jja-ranking-liga")?.addEventListener("click", (evento) => {
       const botao = evento.target.closest("[data-ranking-metrica]");
@@ -13082,7 +13165,7 @@
 
   /* ============================================================
        API DE DESENVOLVIMENTO (FootMain Dev Tools)
-       Ativada apenas quando js/dev-tools.js define window.__FOOTMAIN_DEV__ = true
+       Ativada apenas quando js/desenvolvimento/dev-tools.js define window.__FOOTMAIN_DEV__ = true
        (via ?dev=1 na URL). Nada é exposto em produção.
        ============================================================ */
   if (window.__FOOTMAIN_DEV__) {

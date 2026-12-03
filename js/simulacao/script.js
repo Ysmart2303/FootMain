@@ -64,7 +64,9 @@ function calcularRecordesNoWorker(carreiras) {
     let id;
     try {
       if (!workerAnaliseCarreiras) {
-        workerAnaliseCarreiras = new Worker("js/career-analysis-worker.js");
+        workerAnaliseCarreiras = new Worker(
+          "js/otimizacao/career-analysis-worker.js",
+        );
         workerAnaliseCarreiras.addEventListener("message", (evento) => {
           const mensagem = evento.data;
           const pendente = calculosCarreiraPendentes.get(mensagem?.id);
@@ -814,7 +816,8 @@ function resolverFallbackEscudo(imagem) {
   let candidatos = [];
   try {
     candidatos = JSON.parse(imagem.dataset.escudoCandidatos || "[]");
-  } catch {
+  } catch (erro) {
+    console.error("[FootMain] Não foi possível ler candidatos de escudos:", erro);
     candidatos = [];
   }
   const proximo = Number(imagem.dataset.escudoCandidatoIndice ?? 0) + 1;
@@ -1013,7 +1016,11 @@ function resolverEscudosPendentes(pais) {
           }
         });
     })
-    .catch(() => {
+    .catch((erro) => {
+      console.error(
+        `[FootMain] Não foi possível consultar os escudos de ${pais}:`,
+        erro,
+      );
       document
         .querySelectorAll(
           `img[data-escudo-pais="${pais}"][data-escudo-pendente="1"]`,
@@ -7985,7 +7992,11 @@ function haTemporadaJogoAJogoEmAndamento() {
       Array.isArray(estadoJJA.partidas) &&
       Number(estadoJJA.rodada) < estadoJJA.partidas.length
     );
-  } catch (_) {
+  } catch (erro) {
+    console.error(
+      "[FootMain] Não foi possível verificar o progresso jogo a jogo:",
+      erro,
+    );
     return false;
   }
 }
