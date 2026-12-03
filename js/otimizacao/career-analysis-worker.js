@@ -22,6 +22,7 @@ self.addEventListener("message", (evento) => {
       ),
     });
   } catch (erro) {
+    console.error("[FootMain] Erro no Worker de análise:", erro);
     self.postMessage({
       id,
       erro: erro instanceof Error ? erro.message : String(erro),

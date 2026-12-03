@@ -7,7 +7,6 @@
 [![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/HTML)
 [![CSS3](https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/CSS)
 [![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
-![Versão](https://img.shields.io/badge/vers%C3%A3o-2.10.12-16a34a?style=for-the-badge)
 
 *Crie seu jogador, escolha uma posição no 4-3-3, suba de overall e construa uma lenda.*
 
@@ -125,10 +124,13 @@ FootMain/
 ├── css/
 │   └── style.css           # Estilos globais, temas e responsividade
 └── js/
-    ├── config.js           # Configurações, seleções, clubes e presets
-    ├── configuracoes.js    # Renderização da página de configurações
-    ├── script.js           # Lógica principal do jogo
-    └── theme-menu.js       # Tema e menu lateral
+    ├── configuracoes/      # Configuração global e tela de configurações
+    ├── dados/              # Dados de jogadores
+    ├── desenvolvimento/    # Ferramentas de desenvolvimento
+    ├── diagnostico/        # Logs de erros
+    ├── menus/              # Tema, navegação e modais de seleção
+    ├── otimizacao/         # Cálculos de recordes e Web Worker
+    └── simulacao/          # Simulação principal e jogo a jogo
 ```
 
 ---
