@@ -12249,7 +12249,10 @@
                   item.nome.toLocaleLowerCase("pt-BR") ===
                   String(jogador.clube).toLocaleLowerCase("pt-BR"),
               );
-              return `<tr><td>${jogador.posicao}</td><td>${escapar(jogador.nome)}</td><td><span class="jja-ranking-clube" title="${escapar(jogador.clube)}">${htmlEscudoClube(clubeRanking || { nome: jogador.clube }, "mini")}<span>${escapar(jogador.clube)}</span></span></td><td><strong>${jogador[metrica]}</strong></td></tr>`;
+              const marcadorReal = String(jogador.id).startsWith("real:")
+                ? ' <span class="jja-elenco-real" title="Jogador real">★</span>'
+                : "";
+              return `<tr><td>${jogador.posicao}</td><td>${escapar(jogador.nome)}${marcadorReal}</td><td><span class="jja-ranking-clube" title="${escapar(jogador.clube)}">${htmlEscudoClube(clubeRanking || { nome: jogador.clube }, "mini")}<span>${escapar(jogador.clube)}</span></span></td><td><strong>${jogador[metrica]}</strong></td></tr>`;
             })
             .join("")}</tbody></table></div>`
         : `<p class="jja-ranking-vazio">Nenhum ${rotulo.toLowerCase()} registrado nesta temporada.</p>`;
