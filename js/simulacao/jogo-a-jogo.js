@@ -6419,37 +6419,6 @@
     return quantidade - 1;
   }
 
-  function obterClubesPrincipaisRankingNpc() {
-    const clubesPorLiga = new Map();
-    clubesDisponiveis().forEach((clube) => {
-      if (!clube.id || !clube.liga || clube.tipo === "base") return;
-      if (!clubesPorLiga.has(clube.liga)) clubesPorLiga.set(clube.liga, []);
-      clubesPorLiga.get(clube.liga).push(clube);
-    });
-
-    return [...clubesPorLiga.entries()]
-      .map(([liga, clubes]) => {
-        const clubesOrdenados = [...clubes].sort(
-          (a, b) =>
-            forcaClube(b) - forcaClube(a) ||
-            String(a.id).localeCompare(String(b.id)),
-        );
-        const tresMelhores = clubesOrdenados.slice(0, 3);
-        const forcaMedia = tresMelhores.length
-          ? tresMelhores.reduce((total, clube) => total + forcaClube(clube), 0) /
-            tresMelhores.length
-          : 0;
-        return { liga, clubes: clubesOrdenados, forcaMedia };
-      })
-      .filter(({ clubes }) => clubes.length >= 3)
-      .sort(
-        (a, b) =>
-          b.forcaMedia - a.forcaMedia || a.liga.localeCompare(b.liga, "pt-BR"),
-      )
-      .slice(0, 10)
-      .flatMap(({ clubes }) => clubes.slice(0, 3));
-  }
-
   function limitarNumeroRanking(valor, minimo, maximo) {
     return Math.max(minimo, Math.min(maximo, Number(valor) || 0));
   }
@@ -6636,7 +6605,11 @@
     ],
     gol: [
       ["GOL", 0.015], ["ZCE", 0.16], ["ZCD", 0.16], ["LE", 0.28], ["LD", 0.28],
-      ["ME", 0.78], ["MC", 0.68], ["MD", 0.78], ["PE", 2.0], ["CA", 2.8], ["PD", 2.0],
+      ["ME", 0.78], ["MC", 0.68], ["MD", 0.78],
+      // Pontas
+      ["PE", 2.0], ["PD", 2.0],
+      // Atacante central
+      ["CA", 4.5],
     ],
   };
 
@@ -7042,6 +7015,48 @@
     return [...jogadoresPorId.values()];
   }
 
+  function obterClubesAlvoRankingNpc(base) {
+    if (base) {
+      return (estado.tabela || [])
+        .map((time) => obterClube(time.id) || time)
+        .filter((clube) => clube.tipo === "base" && clube.id);
+    }
+
+    const clubesPorLiga = new Map();
+    clubesDisponiveis().forEach((clube) => {
+      if (
+        !clube.id ||
+        !clube.liga ||
+        clube.tipo === "base" ||
+        clube.liga === estado.liga
+      ) {
+        return;
+      }
+      if (!clubesPorLiga.has(clube.liga)) clubesPorLiga.set(clube.liga, []);
+      clubesPorLiga.get(clube.liga).push(clube);
+    });
+
+    return [...clubesPorLiga.values()].flatMap((clubes) => {
+      const ordenados = [...clubes].sort(
+        (a, b) =>
+          forcaClube(b) - forcaClube(a) ||
+          String(a.id).localeCompare(String(b.id)),
+      );
+      const clubesComJogadoresReais = clubes.filter(
+        (clube) =>
+          obterJogadoresReaisDoClube(clube.id, estado.ano).length > 0,
+      );
+      return [
+        ...new Map(
+          [...ordenados.slice(0, 3), ...clubesComJogadoresReais].map((clube) => [
+            clube.id,
+            clube,
+          ]),
+        ).values(),
+      ];
+    });
+  }
+
   function obterRankingOutrasLigas() {
     const finalizarMedicao = window.FootMainPerformance?.start(
       "simulacao_outras_ligas_e_clubes",
@@ -7051,7 +7066,7 @@
     const jogosUsuario = contarJogosConcluidosTemporada();
     const cache = estado.rankingGlobalOutrasLigas;
     const cacheValido =
-      cache?.versao === 20 &&
+      cache?.versao === 21 &&
       cache?.ano === estado.ano &&
       Array.isArray(cache.jogadores);
     if (cacheValido && cache.jogosUsuario === jogosUsuario) {
@@ -7063,7 +7078,7 @@
     // para comparar. Evita simulações e criação de atletas desnecessárias.
     if (jogosUsuario === 0) {
       estado.rankingGlobalOutrasLigas = {
-        versao: 20,
+        versao: 21,
         ano: estado.ano,
         jogosUsuario: 0,
         jogadores: [],
@@ -7072,13 +7087,7 @@
       return [];
     }
 
-    const clubesAlvo = base
-      ? (estado.tabela || [])
-          .map((time) => obterClube(time.id) || time)
-          .filter((clube) => clube.tipo === "base" && clube.id)
-      : obterClubesPrincipaisRankingNpc().filter(
-          (clube) => clube.liga !== estado.liga,
-        );
+    const clubesAlvo = obterClubesAlvoRankingNpc(base);
 
     const estatisticasPorClube = new Map(
       clubesAlvo.map((clube) => [
@@ -7159,7 +7168,7 @@
     });
 
     estado.rankingGlobalOutrasLigas = {
-      versao: 20,
+      versao: 21,
       ano: estado.ano,
       jogosUsuario,
       jogadores,
@@ -7177,7 +7186,7 @@
     const jogosUsuario = contarJogosConcluidosTemporada();
     const cache = estado.rankingGlobalOutrasLigas;
     if (
-      cache?.versao === 20 &&
+      cache?.versao === 21 &&
       cache?.ano === estado.ano &&
       cache?.jogosUsuario === jogosUsuario &&
       Array.isArray(cache.jogadores)
@@ -7189,19 +7198,13 @@
     const base = typeof ehClubeBase === "function" && ehClubeBase(estado.clubeId);
     if (jogosUsuario === 0) {
       estado.rankingGlobalOutrasLigas = {
-        versao: 20, ano: estado.ano, jogosUsuario: 0, jogadores: [],
+        versao: 21, ano: estado.ano, jogosUsuario: 0, jogadores: [],
       };
       finalizarMedicao?.();
       return;
     }
 
-    const clubesAlvo = base
-      ? (estado.tabela || [])
-          .map((time) => obterClube(time.id) || time)
-          .filter((clube) => clube.tipo === "base" && clube.id)
-      : obterClubesPrincipaisRankingNpc().filter(
-          (clube) => clube.liga !== estado.liga,
-        );
+    const clubesAlvo = obterClubesAlvoRankingNpc(base);
     const estatisticasPorClube = new Map(
       clubesAlvo.map((clube) => [clube.id, {
         gols: 0, golsSofridos: 0, jogos: 0, vitorias: 0,
@@ -7267,7 +7270,7 @@
       }
     }
     estado.rankingGlobalOutrasLigas = {
-      versao: 20, ano: estado.ano, jogosUsuario, jogadores,
+      versao: 21, ano: estado.ano, jogosUsuario, jogadores,
     };
     finalizarMedicao?.();
   }
@@ -7382,7 +7385,7 @@
             b[desempate] - a[desempate] ||
             a.nome.localeCompare(b.nome, "pt-BR"),
         )
-        .slice(0, 10)
+        .slice(0, 97)
         .map((jogador, indice) => ({
           ...jogador,
           posicao: indice + 1,
@@ -8213,23 +8216,11 @@
       0,
     );
 
-    const ligasElegiveisBolaDeOuro = new Set([
-      "Premier League",
-      "La Liga",
-      "Serie A",
-      "Bundesliga",
-      "Ligue 1",
-      "Brasileirão",
-    ]);
     const avaliados = [...candidatos.values()]
-      .filter(
-        (jogador) =>
-          jogador.id &&
-          obterClube(jogador.clubeId)?.tipo !== "base" &&
-          ligasElegiveisBolaDeOuro.has(
-            obterClube(jogador.clubeId)?.liga || "",
-          ),
-      )
+      .filter((jogador) => {
+        const clube = obterClube(jogador.clubeId);
+        return jogador.id && clube && clube.tipo !== "base";
+      })
       .map((jogador) => {
         const clube = obterClube(jogador.clubeId);
         const liga = clube?.liga || "";
@@ -8375,7 +8366,7 @@
         (jogador) =>
           ["atacante", "meio-campista"].includes(jogador.categoria) &&
           jogador.jogosReferencia > 0 &&
-          jogador.jogosLiga >= Math.ceil(jogador.jogosReferencia * 0.4) &&
+          jogador.jogosLiga >= Math.ceil(jogador.jogosReferencia * 0.3) &&
           jogador.temContribuicaoIndividual,
       )
       .sort((a, b) => {
@@ -12182,7 +12173,7 @@
     }
     const competicao = seletor?.value || "global";
     const cacheRankingGlobalValido =
-      estado.rankingGlobalOutrasLigas?.versao === 20 &&
+      estado.rankingGlobalOutrasLigas?.versao === 21 &&
       estado.rankingGlobalOutrasLigas?.ano === estado.ano &&
       estado.rankingGlobalOutrasLigas?.jogosUsuario ===
         contarJogosConcluidosTemporada() &&
