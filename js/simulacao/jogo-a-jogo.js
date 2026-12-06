@@ -1125,10 +1125,8 @@
           ? ranking.chuteira || []
           : ranking.jogadores || [];
         const nomeVencedor = exibindoChuteira
-          ? ranking.chuteiraVencedor?.nome ||
-            (!ranking.modoRapido ? jogadores[0]?.nome : null)
-          : ranking.vencedor?.nome ||
-            (!ranking.modoRapido ? jogadores[0]?.nome : null);
+          ? ranking.chuteiraVencedor?.nome || jogadores[0]?.nome
+          : ranking.vencedor?.nome || jogadores[0]?.nome;
 
         abaBola.setAttribute("aria-pressed", String(!exibindoChuteira));
         abaChuteira.setAttribute("aria-pressed", String(exibindoChuteira));
@@ -1138,21 +1136,10 @@
             ? "jja-chuteira-de-ouro-titulo"
             : "jja-bola-de-ouro-titulo",
         );
-        colunaPontos.textContent = ranking.modoRapido
-          ? "Chance"
-          : exibindoChuteira
-            ? "Gols pond."
-            : "Pontos";
+        colunaPontos.textContent = exibindoChuteira ? "Gols pond." : "Pontos";
 
         if (exibindoChuteira) {
-          if (ranking.modoRapido && !ranking.chuteiraElegivel) {
-            mensagem.textContent =
-              "Você não teve mais gols do que jogos e não foi elegível à Chuteira de Ouro.";
-          } else if (ranking.modoRapido && ranking.chuteiraVencedor) {
-            mensagem.textContent = `Você venceu a Chuteira de Ouro com ${ranking.chanceChuteira}% de chance.`;
-          } else if (ranking.modoRapido) {
-            mensagem.textContent = `Você era elegível e tinha ${ranking.chanceChuteira}% de chance, mas não venceu a Chuteira de Ouro.`;
-          } else if (!nomeVencedor) {
+          if (!nomeVencedor) {
             mensagem.textContent =
               "A temporada terminou sem jogadores elegíveis à Chuteira de Ouro.";
           } else if (ranking.chuteiraPosicaoUsuario === 1) {
@@ -1169,13 +1156,7 @@
             vitorias.textContent = `Chuteira de Ouro na carreira: ${ranking.totalVitoriasChuteira} ${vezes}`;
           }
         } else {
-          if (ranking.modoRapido && !ranking.bolaElegivel) {
-            mensagem.textContent = `Você ganhou ${ranking.titulosGanhos} de ${ranking.titulosDisputados} títulos disputados e não foi elegível à Bola de Ouro.`;
-          } else if (ranking.modoRapido && ranking.venceuNestaTemporada) {
-            mensagem.textContent = `Você venceu a Bola de Ouro com ${ranking.chanceBolaOuro}% de chance.`;
-          } else if (ranking.modoRapido) {
-            mensagem.textContent = `Você era elegível e tinha ${ranking.chanceBolaOuro}% de chance, mas não venceu a Bola de Ouro.`;
-          } else if (ranking.venceuNestaTemporada) {
+          if (ranking.venceuNestaTemporada) {
             mensagem.textContent =
               "Você venceu a Bola de Ouro nesta temporada.";
           } else if (ranking.posicaoUsuario > 0 && nomeVencedor) {
@@ -1227,16 +1208,14 @@
             "aria-label",
             `Exibir detalhes de ${jogador.nome}`,
           );
-          pontos.textContent = ranking.modoRapido
-            ? `${jogador.chancePremio}%`
-            : exibindoChuteira
-              ? Math.round(Number(jogador.golsPonderados) || 0).toLocaleString(
-                  "pt-BR",
-                )
-              : Number(jogador.pontuacao).toLocaleString("pt-BR", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                });
+          pontos.textContent = exibindoChuteira
+            ? Math.round(Number(jogador.golsPonderados) || 0).toLocaleString(
+                "pt-BR",
+              )
+            : Number(jogador.pontuacao).toLocaleString("pt-BR", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              });
           const adicionarDetalhe = (rotulo, valores) => {
             const grupo = document.createElement("div");
             const titulo = document.createElement("strong");
@@ -8612,139 +8591,131 @@
     return new Map(resultados);
   }
 
-  function premiarBolaDeOuroRapida(temporada, estatisticas, historicoCarreira) {
-    const clube = obterClube(estado.clubeId);
-    const usuarioElegivel = !!clube && clube.tipo !== "base";
-    const competicoesDisputadas = new Set(
-      [
-        estado.liga,
-        ...(estado.partidas || [])
-          .filter(
-            (partida) =>
-              partida.status !== "bloqueada" &&
-              !String(partida.tipo || "").includes("selecao"),
-          )
-          .map((partida) => partida.competicao),
-      ].filter(Boolean),
-    );
-    const titulosGanhos = [...new Set(estado.trofeusClube || [])].filter(
-      (titulo) => competicoesDisputadas.has(titulo),
-    );
-    const bolaElegivel =
-      usuarioElegivel &&
-      competicoesDisputadas.size > 0 &&
-      titulosGanhos.length * 2 >= competicoesDisputadas.size;
-    const gols = Math.max(
-      0,
-      Number(estatisticas.golsClube ?? estatisticas.gols) || 0,
-    );
-    const jogos = Math.max(
-      0,
-      Number(estatisticas.jogosClube ?? estatisticas.jogos) || 0,
-    );
-    const chuteiraElegivel = usuarioElegivel && gols > jogos;
-    const posicao = String(estado.posicao || "").toUpperCase();
-    const nomePosicao =
-      typeof POSICOES_CAMPO !== "undefined"
-        ? String(POSICOES_CAMPO[estado.posicao]?.nome || "").toLowerCase()
-        : "";
-    const categoriaPosicao =
-      typeof POSICOES_CAMPO !== "undefined"
-        ? POSICOES_CAMPO[estado.posicao]?.categoria
-        : "";
-    const ehAtacante =
-      categoriaPosicao === "ata" ||
-      ["ATA", "PE", "CA", "PD"].includes(posicao) ||
-      nomePosicao.includes("atacante") ||
-      nomePosicao.includes("ponta") ||
-      nomePosicao.includes("centroavante");
-    const ehMeioCampista =
-      categoriaPosicao === "me" ||
-      ["MEI", "ME", "MC", "MD", "VOL"].includes(posicao) ||
-      nomePosicao.includes("meio");
-    const chance = ehAtacante
-      ? 0.6
-      : ehMeioCampista
-        ? 0.4
-        : 0.2;
-    let sorteio = estado.premiosSimulacaoRapida;
-    if (sorteio?.ano !== estado.ano) {
-      sorteio = {
-        ano: estado.ano,
-        venceuBola: bolaElegivel && Math.random() < chance,
-        venceuChuteira: chuteiraElegivel && Math.random() < chance,
-      };
-      estado.premiosSimulacaoRapida = sorteio;
+  function gerarCandidatosBolaDeOuroRapida() {
+    const cache = estado.premiosSimulacaoRapida;
+    if (cache?.ano === estado.ano && Array.isArray(cache.candidatos)) {
+      return cache.candidatos;
     }
-    const venceuBola = bolaElegivel && !!sorteio.venceuBola;
-    const venceuChuteira = chuteiraElegivel && !!sorteio.venceuChuteira;
-    temporada.trofeusIndividuais = (temporada.trofeusIndividuais || []).filter(
-      (titulo) =>
-        titulo !== "Bola de Ouro" && titulo !== "Chuteira de Ouro",
-    );
-    if (venceuBola) temporada.trofeusIndividuais.push("Bola de Ouro");
-    if (venceuChuteira) temporada.trofeusIndividuais.push("Chuteira de Ouro");
 
-    const resumoUsuario = {
-      nome: estado.nome || "Jogador",
-      clube: clube?.nome || estado.clubeId || "Clube não informado",
-      posicao: nomePosicao || estado.posicao || "Não informada",
-      categoria: ehAtacante
-        ? "atacante"
-        : ehMeioCampista
-          ? "meio-campista"
-          : "defensor",
-      ehUsuario: true,
-      pontuacao: chance * 100,
-      chancePremio: chance * 100,
-      gols,
-      assistencias:
-        Number(estatisticas.assistenciasClube ?? estatisticas.assistencias) || 0,
-      jogos,
-      golsPonderados: gols,
-      campanhasColetivas: titulosGanhos,
-      titulosColetivos: titulosGanhos,
-      titulosIndividuais: temporada.trofeusIndividuais,
-    };
-    const vitoriasAnteriores = historicoCarreira.filter((item) =>
-      (item.trofeusIndividuais || []).includes("Bola de Ouro"),
-    ).length;
-    const vitoriasAnterioresChuteira = historicoCarreira.filter((item) =>
-      (item.trofeusIndividuais || []).includes("Chuteira de Ouro"),
-    ).length;
+    const ligasPrincipais = [
+      "Premier League",
+      "La Liga",
+      "Serie A",
+      "Bundesliga",
+      "Ligue 1",
+      "Brasileirão",
+    ];
+    const posicoesPorLiga = ["CA", "PE", "PD", "MC", "CA"];
+    const candidatos = [];
+    let indiceNomeFicticio = 0;
 
-    return {
-      modoRapido: true,
-      bolaElegivel,
-      chuteiraElegivel,
-      chanceBolaOuro: bolaElegivel ? chance * 100 : 0,
-      chanceChuteira: chuteiraElegivel ? chance * 100 : 0,
-      titulosGanhos: titulosGanhos.length,
-      titulosDisputados: competicoesDisputadas.size,
-      vencedor: venceuBola ? { nome: resumoUsuario.nome } : null,
-      chuteiraVencedor: venceuChuteira
-        ? { nome: resumoUsuario.nome }
-        : null,
-      jogadores: bolaElegivel ? [resumoUsuario] : [],
-      chuteira: chuteiraElegivel ? [resumoUsuario] : [],
-      posicaoUsuario: bolaElegivel ? 1 : 0,
-      chuteiraPosicaoUsuario: chuteiraElegivel ? 1 : 0,
-      venceuNestaTemporada: venceuBola,
-      totalVitorias: vitoriasAnteriores + (venceuBola ? 1 : 0),
-      totalVitoriasChuteira:
-        vitoriasAnterioresChuteira + (venceuChuteira ? 1 : 0),
+    ligasPrincipais.forEach((liga, indiceLiga) => {
+      const clubes = clubesDisponiveis().filter(
+        (clube) => clube.tipo !== "base" && clube.liga === liga,
+      );
+      if (!clubes.length) return;
+
+      const reaisPorPosicao = new Map();
+      clubes.forEach((clube) => {
+        obterJogadoresReaisDoClube(clube.id, estado.ano).forEach((jogador) => {
+          const posicao = String(jogador.posicao || "").toUpperCase();
+          if (!posicoesPorLiga.includes(posicao)) return;
+          if (!reaisPorPosicao.has(posicao)) reaisPorPosicao.set(posicao, []);
+          reaisPorPosicao.get(posicao).push({ ...jogador, clubeId: clube.id });
+        });
+      });
+      reaisPorPosicao.forEach((jogadores) =>
+        jogadores.sort(
+          (a, b) =>
+            (Number(b.pesoRanking) || 0) - (Number(a.pesoRanking) || 0) ||
+            String(a.id).localeCompare(String(b.id)),
+        ),
+      );
+
+      posicoesPorLiga.forEach((posicao, indiceVaga) => {
+        const reaisDisponiveis = reaisPorPosicao.get(posicao) || [];
+        const jogadorReal = reaisDisponiveis.shift();
+        const clube = jogadorReal
+          ? obterClube(jogadorReal.clubeId)
+          : clubes[(indiceLiga * 5 + indiceVaga * 7) % clubes.length];
+        if (!clube) return;
+
+        const referenciaPadrao = liga === "Bundesliga" ? 34 : 38;
+        const jogosReferencia = Math.max(
+          1,
+          obterJogosReferenciaClube(clube.id) || referenciaPadrao,
+        );
+        const jogos = Math.max(
+          Math.ceil(jogosReferencia * 0.3),
+          Math.round(jogosReferencia * (0.72 + Math.random() * 0.28)),
+        );
+        const intervalos = {
+          CA: { gols: [10, 50], assistencias: [5, 30] },
+          PE: { gols: [8, 35], assistencias: [8, 30] },
+          PD: { gols: [8, 35], assistencias: [8, 30] },
+          MC: { gols: [3, 20], assistencias: [10, 35] },
+        }[posicao];
+        const sortearInteiro = ([minimo, maximo]) =>
+          minimo + Math.floor(Math.random() * (maximo - minimo + 1));
+        const idBase = jogadorReal?.id || `${liga}:${indiceVaga}`;
+        const id = `premio-rapido:${estado.ano}:${idBase}`;
+        const gols = sortearInteiro(intervalos.gols);
+        const assistencias = sortearInteiro(intervalos.assistencias);
+        const estatisticas = {
+          clubeId: clube.id,
+          gols,
+          assistencias,
+          golsPonderados: 0,
+          assistenciasPonderadas: 0,
+          jogos,
+          jogosLiga: jogos,
+          jogosReferencia,
+          vitorias: Math.round(jogos * 0.5),
+          jogosSemSofrer: 0,
+          desarmes:
+            posicao === "MC"
+              ? Math.round(jogos * (1.1 + Math.random() * 0.9))
+              : 0,
+          defesas: 0,
+        };
+        candidatos.push({
+          jogador: {
+            id,
+            nome:
+              jogadorReal?.nome ||
+              obterNomeFicticio(
+                clube.id,
+                POSICOES_ELENCO_LIGA.length + indiceNomeFicticio++,
+                estado.ano,
+              ),
+            clubeId: clube.id,
+            posicao,
+            overall: jogadorReal
+              ? Math.max(
+                  70,
+                  Math.min(
+                    95,
+                    Math.round(72 + (Number(jogadorReal.pesoRanking) || 1) * 5),
+                  ),
+                )
+              : 68 + Math.floor(Math.random() * 19),
+          },
+          estatisticas,
+        });
+      });
+    });
+
+    estado.premiosSimulacaoRapida = {
+      ano: estado.ano,
+      candidatos,
     };
+    return candidatos;
   }
 
   function premiarBolaDeOuro(temporada, estatisticas, historicoCarreira = []) {
-    if (modoRapidoAtivo()) {
-      return premiarBolaDeOuroRapida(
-        temporada,
-        estatisticas,
-        historicoCarreira,
-      );
-    }
-
+    const candidatosRapidos = modoRapidoAtivo()
+      ? gerarCandidatosBolaDeOuroRapida()
+      : [];
     const rankings = obterRankingsCompeticao("global");
     const candidatos = new Map();
     const adicionarCandidato = (jogador) => {
@@ -8783,6 +8754,7 @@
         adicionarCandidato({ ...jogador, clubeId }),
       );
     });
+    candidatosRapidos.forEach(({ jogador }) => adicionarCandidato(jogador));
 
     const idUsuario = String(estado.carreiraId);
     const clubeUsuario = obterClube(estado.clubeId);
@@ -8806,7 +8778,12 @@
     }
 
     const campanhasPorClube = obterResultadosColetivosTemporada();
-    const estatisticasPonderadas = obterEstatisticasPonderadasBolaDeOuro();
+    const estatisticasPonderadas = new Map(
+      obterEstatisticasPonderadasBolaDeOuro(),
+    );
+    candidatosRapidos.forEach(({ jogador, estatisticas }) => {
+      estatisticasPonderadas.set(String(jogador.id), estatisticas);
+    });
     temporada.trofeusIndividuais = (temporada.trofeusIndividuais || []).filter(
       (titulo) => titulo !== "Chuteira de Ouro",
     );
