@@ -1823,6 +1823,148 @@ html[data-theme="light"] .trajetoria-vazio {
     display: none;
 }
 
+.modal-caixa--negociacao-contrato {
+    width: min(100%, 560px);
+    align-items: stretch;
+}
+
+.modal-caixa--negociacao-contrato h3,
+.modal-caixa--negociacao-contrato p {
+    text-align: center;
+}
+
+.contrato-negociacao {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    color: #e2e8f0;
+}
+
+.contrato-negociacao__resumo {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 5px 12px;
+    padding: 11px 13px;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    border-radius: 8px;
+    background: rgba(15, 23, 42, 0.6);
+    font-size: 0.86rem;
+}
+
+.contrato-negociacao__resumo strong {
+    text-align: right;
+    color: #facc15;
+}
+
+.contrato-negociacao__campo {
+    display: grid;
+    align-content: start;
+    gap: 6px;
+    min-width: 0;
+    font-size: 0.88rem;
+    font-weight: 700;
+}
+
+.contrato-negociacao__campo input,
+.contrato-negociacao__campo select {
+    width: 100%;
+    min-width: 0;
+    padding: 10px 11px;
+    border: 1px solid rgba(148, 163, 184, 0.4);
+    border-radius: 8px;
+    background: #0f172a;
+    color: #f8fafc;
+    font: inherit;
+}
+
+.contrato-negociacao__abas {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.35);
+}
+
+.contrato-negociacao__abas button {
+    padding: 9px 8px;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: #cbd5e1;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.contrato-negociacao__abas button[aria-selected="true"] {
+    border-bottom-color: #facc15;
+    color: #facc15;
+}
+
+.contrato-negociacao__painel {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: 10px;
+}
+
+.contrato-negociacao__painel[hidden] {
+    display: none;
+}
+
+.contrato-negociacao__painel fieldset {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 10px;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    border-radius: 8px;
+}
+
+.contrato-negociacao__painel legend {
+    padding: 0 5px;
+    color: #facc15;
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+.contrato-negociacao__painel fieldset label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    font-size: 0.84rem;
+}
+
+.contrato-negociacao__painel fieldset input {
+    flex: 0 0 auto;
+    accent-color: #16a34a;
+}
+
+html[data-theme="light"] .contrato-negociacao {
+    color: #1e293b;
+}
+
+html[data-theme="light"] .contrato-negociacao__resumo,
+html[data-theme="light"] .contrato-negociacao__campo input,
+html[data-theme="light"] .contrato-negociacao__campo select {
+    background: #fff;
+    color: #1e293b;
+}
+
+html[data-theme="light"] .contrato-negociacao__abas button {
+    color: #475569;
+}
+
+@media (max-width: 520px) {
+    .modal-caixa--negociacao-contrato {
+        padding: 20px 14px 16px;
+    }
+
+    .contrato-negociacao__painel fieldset {
+        grid-template-columns: 1fr;
+    }
+}
+
 .opcao-clube {
     display: flex;
     align-items: center;

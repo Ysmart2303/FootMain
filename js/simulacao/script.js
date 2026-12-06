@@ -1663,7 +1663,7 @@ function validarTemporada(temporada) {
   const salario = Math.max(0, Math.floor(Number(temporada.salario) || 0));
   const anosContrato = Math.max(
     0,
-    Math.min(5, Math.floor(Number(temporada.anosContrato) || 0)),
+    Math.min(10, Math.floor(Number(temporada.anosContrato) || 0)),
   );
 
   return {
@@ -2006,6 +2006,58 @@ function normalizarEstatisticasPorClube(estatisticas) {
   );
 }
 
+function normalizarObjetivosContrato(objetivos) {
+  if (!objetivos || typeof objetivos !== "object") {
+    return { competicoes: [], gols: 0, assistencias: 0 };
+  }
+  return {
+    competicoes: Array.isArray(objetivos.competicoes)
+      ? [...new Set(objetivos.competicoes.filter((item) => typeof item === "string"))]
+      : [],
+    gols: Math.max(0, Math.floor(Number(objetivos.gols) || 0)),
+    assistencias: Math.max(0, Math.floor(Number(objetivos.assistencias) || 0)),
+  };
+}
+
+function reiniciarContratoCarreira(carreira) {
+  carreira.anosContratoRestantes = 0;
+  carreira.rompimentosContratoUsados = 0;
+  carreira.salarioAtual = 0;
+  carreira.confiancaClube = 5;
+  carreira.objetivosContrato = { competicoes: [], gols: 0, assistencias: 0 };
+  carreira.anoObjetivosAvaliados = 0;
+  carreira.rescisaoPeloClube = false;
+}
+
+function atualizarConfiancaContrato(carreira, temporada) {
+  if (!carreira || !temporada || !carreira.objetivosContrato) return;
+  const ano = Number(temporada.ano) || 0;
+  if (!ano || Number(carreira.anoObjetivosAvaliados) === ano) return;
+
+  const objetivos = normalizarObjetivosContrato(carreira.objetivosContrato);
+  if (!objetivos.competicoes.length && objetivos.gols === 0 && objetivos.assistencias === 0)
+    return;
+  const trofeus = [
+    ...(Array.isArray(temporada.trofeusColetivos) ? temporada.trofeusColetivos : []),
+    ...(Array.isArray(temporada.trofeusClube) ? temporada.trofeusClube : []),
+  ];
+  let variacao = objetivos.competicoes.reduce(
+    (total, competicao) => total + (trofeus.includes(competicao) ? 1 : -1),
+    0,
+  );
+  variacao += (Number(temporada.golsClube ?? temporada.gols) || 0) >= objetivos.gols ? 1 : -1;
+  variacao += (Number(temporada.assistenciasClube ?? temporada.assistencias) || 0) >= objetivos.assistencias ? 1 : -1;
+  carreira.confiancaClube = Math.max(
+    0,
+    Math.min(10, (Number(carreira.confiancaClube) || 0) + variacao),
+  );
+  carreira.anoObjetivosAvaliados = ano;
+  if (carreira.confiancaClube === 0 && Number(carreira.anosContratoRestantes) > 0) {
+    carreira.anosContratoRestantes = 0;
+    carreira.rescisaoPeloClube = true;
+  }
+}
+
 function obterCarreiraAtual() {
   const carreiraRaw = safeStorageGet(STORAGE_KEY_CARREIRA_ATUAL);
   const carreiraPadrao = {
@@ -2021,6 +2073,10 @@ function obterCarreiraAtual() {
     clubeAlvo: "",
     anosContratoRestantes: 0,
     rompimentosContratoUsados: 0,
+    confiancaClube: 5,
+    objetivosContrato: { competicoes: [], gols: 0, assistencias: 0 },
+    anoObjetivosAvaliados: 0,
+    rescisaoPeloClube: false,
     saldo: 0,
     reputacaoGeral: 0,
     clubeQualificado: "",
@@ -2081,7 +2137,7 @@ function obterCarreiraAtual() {
       )
         ? Math.max(
             0,
-            Math.min(5, Math.floor(Number(carreira.anosContratoRestantes))),
+            Math.min(10, Math.floor(Number(carreira.anosContratoRestantes))),
           )
         : 0,
       rompimentosContratoUsados: Number.isFinite(
@@ -2095,6 +2151,12 @@ function obterCarreiraAtual() {
             ),
           )
         : 0,
+      confiancaClube: Number.isFinite(Number(carreira.confiancaClube))
+        ? Math.max(0, Math.min(10, Math.floor(Number(carreira.confiancaClube))))
+        : 5,
+      objetivosContrato: normalizarObjetivosContrato(carreira.objetivosContrato),
+      anoObjetivosAvaliados: Math.max(0, Math.floor(Number(carreira.anoObjetivosAvaliados) || 0)),
+      rescisaoPeloClube: !!carreira.rescisaoPeloClube,
       potencial: calcularPotencialDaCarreira(carreira),
       reputacaoGeral: Number.isFinite(Number(carreira.reputacaoGeral))
         ? Math.max(
@@ -2181,7 +2243,7 @@ function salvarCarreiraAtual(carreira) {
         ? Math.max(
             0,
             Math.min(
-              5,
+              10,
               Math.floor(Number(carreiraAtual.anosContratoRestantes)),
             ),
           )
@@ -2197,6 +2259,10 @@ function salvarCarreiraAtual(carreira) {
             ),
           )
         : 0,
+      confiancaClube: Math.max(0, Math.min(10, Math.floor(Number(carreiraAtual.confiancaClube ?? 5)))),
+      objetivosContrato: normalizarObjetivosContrato(carreiraAtual.objetivosContrato),
+      anoObjetivosAvaliados: Math.max(0, Math.floor(Number(carreiraAtual.anoObjetivosAvaliados) || 0)),
+      rescisaoPeloClube: !!carreiraAtual.rescisaoPeloClube,
       potencial: calcularPotencialDaCarreira(carreiraAtual),
       reputacaoGeral: Math.max(
         0,
@@ -4660,9 +4726,9 @@ function atualizarResumoJogador(
   if (perfilContrato) {
     const contrato =
       carreiraAtual.anosContratoRestantes > 0
-        ? `${carreiraAtual.anosContratoRestantes} ${carreiraAtual.anosContratoRestantes === 1 ? "temporada" : "temporadas"} restantes`
+        ? `${carreiraAtual.anosContratoRestantes} ${carreiraAtual.anosContratoRestantes === 1 ? "temporada" : "temporadas"} restantes · Confiança ${carreiraAtual.confiancaClube}/10`
         : clube
-          ? "Vencido"
+          ? `Vencido · Confiança ${carreiraAtual.confiancaClube}/10`
           : "Sem contrato";
     perfilContrato.textContent = contrato;
   }
@@ -6714,7 +6780,7 @@ async function exibirEscolhaClube(
 function obterLimiteDuracaoContrato(idade, idadeLimite) {
   return Math.max(
     1,
-    Math.min(5, Math.floor(idadeLimite) - Math.floor(idade) + 1),
+    Math.min(10, Math.floor(idadeLimite) - Math.floor(idade) + 1),
   );
 }
 
@@ -6761,6 +6827,238 @@ function criarOfertaContrato(
     salarioAnterior,
     detalheContrato: `Contrato por ${anosContrato} ${anosContrato === 1 ? "ano" : "anos"}`,
   };
+}
+
+function obterCompeticoesContrato(clube, carreiraAtual) {
+  const copasPorLiga = {
+    "Premier League": ["Carabao Cup"],
+    "La Liga": ["Copa del Rey"],
+    "Serie A": ["Coppa Italia"],
+    Bundesliga: ["DFB-Pokal"],
+    "Ligue 1": ["Coupe de France"],
+    "Primeira Liga": ["Taça de Portugal"],
+    Eredivisie: ["KNVB Beker"],
+    "Brasileirão": ["Copa do Brasil"],
+    "Série A Br": ["Copa do Brasil"],
+    "Argentine Primera División": ["Copa Argentina"],
+    "Serie A Argentina": ["Copa Argentina"],
+    "Colombian Primera A": ["Copa Colombia"],
+    "Liga BetPlay": ["Copa Colombia"],
+    "Chilean Primera División": ["Copa Chile"],
+    "Uruguayan Primera División": ["Copa Uruguay"],
+    "Ecuadorian Serie A": ["Copa Ecuador"],
+    "Paraguayan Primera División": ["Copa Paraguay"],
+    MLS: ["US Open Cup"],
+    "Liga MX": ["Copa MX"],
+    "Saudi Pro League": ["King's Cup"],
+    "J1 League": ["Emperor's Cup"],
+    "K League 1": ["Korean FA Cup"],
+    "Chinese Super League": ["Chinese FA Cup"],
+    "Egyptian Premier League": ["Egypt Cup"],
+    "South African Premier Division": ["Nedbank Cup"],
+    "Moroccan Botola": ["Coupe du Trône"],
+    "Australian A-League": ["Australia Cup"],
+  };
+  const competicoes = [clube?.liga, ...(copasPorLiga[clube?.liga] || [])];
+  if (clube?.id === carreiraAtual?.clube) {
+    competicoes.push(...(carreiraAtual.competicoesQualificadas || []));
+  }
+  return [...new Set(competicoes.filter((nome) => typeof nome === "string" && nome))];
+}
+
+function obterMetasPadraoContrato(carreiraAtual) {
+  const categoria = categoriaPosicao(carreiraAtual?.posicaoDetalhe || carreiraAtual?.posicao);
+  return {
+    ata: { gols: 20, assistencias: 5 },
+    me: { gols: 8, assistencias: 10 },
+    zag: { gols: 3, assistencias: 2 },
+    go: { gols: 0, assistencias: 1 },
+  }[categoria] || { gols: 10, assistencias: 5 };
+}
+
+function criarObjetivosFixosContrato(clube, carreiraAtual) {
+  const metas = obterMetasPadraoContrato(carreiraAtual);
+  return {
+    competicoes: obterCompeticoesContrato(clube, carreiraAtual).slice(0, 2),
+    gols: metas.gols,
+    assistencias: metas.assistencias,
+  };
+}
+
+async function negociarContrato(contrato, carreiraAtual, idade, idadeLimite) {
+  await aguardarCarregamentosFootMain();
+  const overlay = document.getElementById("modal-confirmacao");
+  const caixa = overlay?.querySelector(".modal-caixa");
+  const titulo = document.getElementById("modal-titulo");
+  const mensagem = document.getElementById("modal-mensagem");
+  const cancelar = document.getElementById("modal-cancelar");
+  const confirmar = document.getElementById("modal-confirmar");
+  const acoes = caixa?.querySelector(".modal-acoes");
+  if (!overlay || !caixa || !titulo || !mensagem || !cancelar || !confirmar || !acoes)
+    return null;
+
+  const clube = obterClube(contrato.clube || contrato.id);
+  const salarioBase = Math.max(
+    1,
+    Number(carreiraAtual.salarioAtual) ||
+      Number(contrato.salarioAnterior) ||
+      Number(contrato.salarioProposto) ||
+      1,
+  );
+  const confiancaInformada = Number(carreiraAtual.confiancaClube);
+  const confianca = Math.max(
+    0,
+    Math.min(10, Number.isFinite(confiancaInformada) ? confiancaInformada : 5),
+  );
+  const tetoConfianca = confianca <= 2 ? 1.1 : confianca <= 5 ? 1.5 : 2;
+  const salarioMaximo = Math.round(salarioBase * 2);
+  const salarioAceito = Math.round(salarioBase * tetoConfianca);
+  const chanceAceite = Math.max(0.15, Math.min(0.95, 0.15 + confianca * 0.08));
+  const salarioInicial = Math.min(
+    salarioAceito,
+    Math.max(1, Math.round(salarioBase * (0.9 + Math.random() * 0.2))),
+  );
+  const anosMaximos = obterLimiteDuracaoContrato(idade, idadeLimite);
+  const objetivosAtuais = normalizarObjetivosContrato(carreiraAtual.objetivosContrato);
+  const possuiMetasAnteriores = Number(carreiraAtual.anoObjetivosAvaliados) > 0;
+  const metasPadrao = obterMetasPadraoContrato(carreiraAtual);
+  const competicoes = obterCompeticoesContrato(clube || contrato, carreiraAtual);
+  const estadoAnterior = {
+    titulo: titulo.textContent,
+    mensagem: mensagem.textContent,
+    cancelar: cancelar.textContent,
+    confirmar: confirmar.textContent,
+    classeCaixa: caixa.className,
+    classeConfirmar: confirmar.className,
+    icone: overlay.querySelector(".modal-icone")?.textContent,
+  };
+  const formulario = document.createElement("div");
+  formulario.className = "contrato-negociacao";
+  formulario.innerHTML = `
+    <div class="contrato-negociacao__resumo">
+      <span>Salário atual</span><strong>${formatarValorEuro(salarioBase)}/ano</strong>
+      <span>Limite aceito</span><strong>${formatarValorEuro(salarioAceito)}/ano (+${Math.round((salarioAceito / salarioBase - 1) * 100)}%)</strong>
+    </div>
+    <label class="contrato-negociacao__campo" for="contrato-salario">
+      <span>Salário proposto</span>
+      <input id="contrato-salario" type="number" min="1" max="${salarioMaximo}" step="1000" value="${salarioInicial}">
+    </label>
+    <label class="contrato-negociacao__campo" for="contrato-anos">
+      <span>Tempo de contrato</span>
+      <select id="contrato-anos">${Array.from({ length: anosMaximos }, (_, i) => i + 1)
+        .map((anos) => `<option value="${anos}" ${anos === Math.min(Number(contrato.anosContrato) || 3, anosMaximos) ? "selected" : ""}>${anos} ${anos === 1 ? "temporada" : "temporadas"}</option>`)
+        .join("")}</select>
+    </label>
+    <div class="contrato-negociacao__abas" role="tablist" aria-label="Objetivos do contrato">
+      <button type="button" role="tab" aria-selected="true" data-aba-contrato="competicoes">Competições</button>
+      <button type="button" role="tab" aria-selected="false" data-aba-contrato="desempenho">Metas individuais</button>
+    </div>
+    <div class="contrato-negociacao__painel" data-painel-contrato="competicoes">
+      <fieldset><legend>Conquistar títulos em:</legend>
+        ${competicoes.map((nome) => `<label><input type="checkbox" name="contrato-competicao" value="${escaparHTML(nome)}" ${objetivosAtuais.competicoes.includes(nome) ? "checked" : ""}><span>${escaparHTML(nome)}</span></label>`).join("") || "<small>Não há competições disponíveis para este clube.</small>"}
+      </fieldset>
+    </div>
+    <div class="contrato-negociacao__painel" data-painel-contrato="desempenho" hidden>
+      <label class="contrato-negociacao__campo" for="contrato-gols"><span>Gols na temporada</span><input id="contrato-gols" type="number" min="0" max="99" value="${possuiMetasAnteriores ? objetivosAtuais.gols : metasPadrao.gols}"></label>
+      <label class="contrato-negociacao__campo" for="contrato-assistencias"><span>Assistências na temporada</span><input id="contrato-assistencias" type="number" min="0" max="99" value="${possuiMetasAnteriores ? objetivosAtuais.assistencias : metasPadrao.assistencias}"></label>
+    </div>`;
+  caixa.insertBefore(formulario, acoes);
+
+  return new Promise((resolve) => {
+    const fechar = (resultado) => {
+      overlay.hidden = true;
+      document.removeEventListener("keydown", aoTeclar);
+      cancelar.removeEventListener("click", aoCancelar);
+      confirmar.removeEventListener("click", aoConfirmar);
+      overlay.removeEventListener("click", aoClicarFora);
+      formulario.removeEventListener("click", aoMudarAba);
+      formulario.remove();
+      titulo.textContent = estadoAnterior.titulo;
+      mensagem.textContent = estadoAnterior.mensagem;
+      cancelar.textContent = estadoAnterior.cancelar;
+      confirmar.textContent = estadoAnterior.confirmar;
+      caixa.className = estadoAnterior.classeCaixa;
+      confirmar.className = estadoAnterior.classeConfirmar;
+      const icone = overlay.querySelector(".modal-icone");
+      if (icone) icone.textContent = estadoAnterior.icone;
+      resolve(resultado);
+    };
+    const aoCancelar = () => fechar(null);
+    const aoConfirmar = () => {
+      const salario = Math.max(1, Math.floor(Number(formulario.querySelector("#contrato-salario").value) || 0));
+      const competicoesEscolhidas = [
+        ...formulario.querySelectorAll('input[name="contrato-competicao"]:checked'),
+      ].map((input) => input.value);
+      if (!competicoesEscolhidas.length) {
+        window.alert("Selecione ao menos uma competição para definir os objetivos do contrato.");
+        return;
+      }
+      if (salario > salarioAceito || Math.random() > chanceAceite) {
+        const aceitouOferta = window.confirm(
+          `${clube?.nome || "O clube"} recusou sua proposta com a confiança atual (${confianca}/10). Deseja aceitar os termos originais do clube?`,
+        );
+        if (aceitouOferta) {
+          fechar({
+            ...contrato,
+            clube: contrato.clube || contrato.id,
+            salarioProposto: Math.min(
+              salarioAceito,
+              Number(contrato.salarioProposto) || salarioBase,
+            ),
+            objetivosContrato: criarObjetivosFixosContrato(
+              clube || contrato,
+              carreiraAtual,
+            ),
+          });
+        }
+        return;
+      }
+      fechar({
+        ...contrato,
+        clube: contrato.clube || contrato.id,
+        salarioProposto: salario,
+        anosContrato: Math.max(1, Math.min(anosMaximos, Math.floor(Number(formulario.querySelector("#contrato-anos").value) || 1))),
+        objetivosContrato: {
+          competicoes: competicoesEscolhidas,
+          gols: Math.max(0, Math.floor(Number(formulario.querySelector("#contrato-gols")?.value) || 0)),
+          assistencias: Math.max(0, Math.floor(Number(formulario.querySelector("#contrato-assistencias")?.value) || 0)),
+        },
+      });
+    };
+    const aoClicarFora = (evento) => {
+      if (evento.target === overlay) fechar(null);
+    };
+    const aoTeclar = (evento) => {
+      if (evento.key === "Escape") fechar(null);
+      else if (evento.key === "Enter" && !evento.target.matches("button, select")) aoConfirmar();
+    };
+    const aoMudarAba = (evento) => {
+      const botao = evento.target.closest("[data-aba-contrato]");
+      if (!botao) return;
+      const aba = botao.dataset.abaContrato;
+      formulario.querySelectorAll("[data-aba-contrato]").forEach((item) => {
+        item.setAttribute("aria-selected", String(item === botao));
+      });
+      formulario.querySelectorAll("[data-painel-contrato]").forEach((painel) => {
+        painel.hidden = painel.dataset.painelContrato !== aba;
+      });
+    };
+
+    titulo.textContent = `Negociação com ${clube?.nome || contrato.nome || "o clube"}`;
+    mensagem.textContent = `Confiança do clube: ${confianca}/10. Defina seu salário, duração e objetivos.`;
+    cancelar.textContent = "Recusar";
+    confirmar.textContent = "Enviar proposta";
+    confirmar.className = "modal-btn modal-btn--confirmar modal-btn--clube";
+    caixa.classList.add("modal-caixa--negociacao-contrato");
+    if (overlay.querySelector(".modal-icone")) overlay.querySelector(".modal-icone").textContent = "📝";
+    cancelar.addEventListener("click", aoCancelar);
+    confirmar.addEventListener("click", aoConfirmar);
+    overlay.addEventListener("click", aoClicarFora);
+    formulario.addEventListener("click", aoMudarAba);
+    document.addEventListener("keydown", aoTeclar);
+    overlay.hidden = false;
+    formulario.querySelector("#contrato-salario").focus();
+  });
 }
 
 async function exibirConfirmacaoContrato(contrato) {
@@ -6954,6 +7252,7 @@ async function escolherContratoParaTemporada(
         rompeContrato: false,
         salarioProposto: convite.salarioProposto,
         valorMercado: convite.valorMercado,
+        objetivosContrato: criarObjetivosFixosContrato(convite, carreiraAtual),
       },
       clubeAtual,
     );
@@ -7136,6 +7435,7 @@ async function escolherContratoParaTemporada(
           rompeContrato: false,
           salarioProposto: contrato.salarioProposto,
           valorMercado: contrato.valorMercado,
+          objetivosContrato: criarObjetivosFixosContrato(clubePedido, carreiraAtual),
         },
         clubeAtual,
         contratoAtivo,
@@ -7158,14 +7458,36 @@ async function escolherContratoParaTemporada(
   );
   if (!ofertaEscolhida) return null;
 
+  let contratoFinal = {
+    clube: ofertaEscolhida.id,
+    anosContrato: ofertaEscolhida.anosContrato,
+    rompeContrato: contratoAtivo && ofertaEscolhida.id !== clubeAtual,
+    salarioProposto: ofertaEscolhida.salarioProposto || 0,
+    valorMercado: ofertaEscolhida.valorMercado || 0,
+  };
+  const novoClubeAoVencer =
+    !temporadaInicial && !contratoAtivo && ofertaEscolhida.id !== clubeAtual;
+  if (novoClubeAoVencer) {
+    contratoFinal.objetivosContrato = criarObjetivosFixosContrato(
+      ofertaEscolhida,
+      carreiraAtual,
+    );
+  } else if (!ehClubeBase(ofertaEscolhida.id)) {
+    const carreiraNegociacao =
+      ofertaEscolhida.id === clubeAtual
+        ? carreiraAtual
+        : { ...carreiraAtual, confiancaClube: 10 };
+    contratoFinal = await negociarContrato(
+      contratoFinal,
+      carreiraNegociacao,
+      idade,
+      idadeLimite,
+    );
+    if (!contratoFinal) return null;
+  }
+
   return confirmarContratoFechado(
-    {
-      clube: ofertaEscolhida.id,
-      anosContrato: ofertaEscolhida.anosContrato,
-      rompeContrato: contratoAtivo && ofertaEscolhida.id !== clubeAtual,
-      salarioProposto: ofertaEscolhida.salarioProposto || 0,
-      valorMercado: ofertaEscolhida.valorMercado || 0,
-    },
+    contratoFinal,
     clubeAtual,
     contratoAtivo,
   );
@@ -8065,7 +8387,7 @@ async function gerar() {
       carreiraAtual.clube = "";
       carreiraAtual.subiuProfissional = false;
       carreiraAtual.clubeBaseDestinoPendente = "";
-      carreiraAtual.anosContratoRestantes = 0;
+      reiniciarContratoCarreira(carreiraAtual);
       carreiraAtual.rompimentosContratoUsados = 0;
       carreiraAtual.aposentadoriaSelecao = false;
       carreiraAtual.aposentadoriaVoluntaria = false;
@@ -8083,6 +8405,13 @@ async function gerar() {
     carreiraAtual.posicaoDetalhe = posicaoDetalhe;
     carreiraAtual.idadeLimite = idadeLimite;
     carreiraAtual.nacionalidade = nacionalidade;
+    if (historico.length) {
+      atualizarConfiancaContrato(carreiraAtual, historico[historico.length - 1]);
+      if (carreiraAtual.rescisaoPeloClube) {
+        alert("Seu clube rescindiu o contrato por falta de confiança. Você precisa buscar outro clube.");
+        carreiraAtual.rescisaoPeloClube = false;
+      }
+    }
     if (
       !carreiraAtual.subiuProfissional &&
       !obterBasesDaNacionalidade(nacionalidade).some(
@@ -8159,7 +8488,17 @@ async function gerar() {
     }
     if (!contratoEscolhido) return;
 
+    const clubeAnteriorContrato = clubeAtual || carreiraAtual.clube;
     carreiraAtual.clube = contratoEscolhido.clube;
+    if (contratoEscolhido.objetivosContrato) {
+      carreiraAtual.objetivosContrato = normalizarObjetivosContrato(
+        contratoEscolhido.objetivosContrato,
+      );
+    }
+    if (contratoEscolhido.clube !== clubeAnteriorContrato) {
+      carreiraAtual.confiancaClube = 5;
+      carreiraAtual.rescisaoPeloClube = false;
+    }
     if (ehClubeBase(contratoEscolhido.clube))
       carreiraAtual.baseClube = contratoEscolhido.clube;
     carreiraAtual.anosContratoRestantes = Math.max(
@@ -8494,7 +8833,7 @@ async function simularTudo() {
       carreiraAtual.clube = "";
       carreiraAtual.subiuProfissional = false;
       carreiraAtual.clubeBaseDestinoPendente = "";
-      carreiraAtual.anosContratoRestantes = 0;
+      reiniciarContratoCarreira(carreiraAtual);
     }
     salvarCarreiraAtual(carreiraAtual);
 

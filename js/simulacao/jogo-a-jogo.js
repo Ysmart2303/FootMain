@@ -4744,7 +4744,9 @@
     if (!historicoCarreira.length) {
       carreira.clube = "";
       carreira.subiuProfissional = false;
-      carreira.anosContratoRestantes = 0;
+      if (typeof reiniciarContratoCarreira === "function")
+        reiniciarContratoCarreira(carreira);
+      else carreira.anosContratoRestantes = 0;
     }
     let ultimaTemporada = historicoCarreira[historicoCarreira.length - 1];
     if (ultimaTemporada?.lesaoCarreira) {
@@ -4800,6 +4802,8 @@
       (carreira.subiuProfissional &&
         typeof temporadaDaBase === "function" &&
         temporadaDaBase(ultimaTemporada));
+    if (ultimaTemporada && typeof atualizarConfiancaContrato === "function")
+      atualizarConfiancaContrato(carreira, ultimaTemporada);
     const contratoAtivo =
       !temporadaInicial && Number(carreira.anosContratoRestantes) > 0;
     let contratoEscolhido = null;
@@ -4813,6 +4817,7 @@
         posicao;
       carreira.nacionalidade = nacionalidade;
       carreira.idadeLimite = idadeLimite;
+      const clubeAnteriorContrato = clubeId;
       if (!Number.isFinite(Number(carreira.rompimentosContratoUsados)))
         carreira.rompimentosContratoUsados = 0;
 
@@ -4936,11 +4941,21 @@
         }
       } else if (!contratoAtivo && simulandoCarreira) {
         const clubeAtual = clubesDisponiveis().find((c) => c.id === clubeId);
+        if (carreira.rescisaoPeloClube && clubeAtual?.tipo !== "base") {
+          const clubeDestino = sortearClubesParaCarreira(
+            1,
+            clubeId,
+            carreira.clubeAlvo,
+            historicoCarreira,
+          )[0];
+          if (clubeDestino) clubeId = clubeDestino.id;
+        }
+        const clubeContrato = clubesDisponiveis().find((c) => c.id === clubeId);
         contratoEscolhido =
-          !carreira.subiuProfissional && clubeAtual?.tipo === "base"
-            ? obterOfertaBase(clubeAtual, ultimaTemporada)
+          !carreira.subiuProfissional && clubeContrato?.tipo === "base"
+            ? obterOfertaBase(clubeContrato, ultimaTemporada)
             : criarOfertaContrato(
-                clubeAtual,
+                clubeContrato,
                 idade,
                 idadeLimite,
                 ultimaTemporada,
@@ -4951,7 +4966,7 @@
           Number(contratoEscolhido.anosContrato) || 0,
         );
         carreira.salarioAtual =
-          clubeAtual?.tipo === "base"
+          clubeContrato?.tipo === "base"
             ? 0
             : Number(contratoEscolhido.salarioProposto) ||
               carreira.salarioAtual ||
@@ -4975,6 +4990,31 @@
           Number(contratoEscolhido.salarioProposto) ||
           carreira.salarioAtual ||
           0;
+      }
+      if (contratoEscolhido?.objetivosContrato) {
+        carreira.objetivosContrato = normalizarObjetivosContrato(
+          contratoEscolhido.objetivosContrato,
+        );
+      } else if (
+        typeof criarObjetivosFixosContrato === "function" &&
+        !ehClubeBase(clubeId) &&
+        (!contratoAtivo ||
+          clubeId !== clubeAnteriorContrato ||
+          (!carreira.objetivosContrato?.gols &&
+            !carreira.objetivosContrato?.assistencias))
+      ) {
+        carreira.objetivosContrato = criarObjetivosFixosContrato(
+          obterClube(clubeId),
+          carreira,
+        );
+      }
+      if (clubeId !== clubeAnteriorContrato) carreira.confiancaClube = 5;
+      if (carreira.rescisaoPeloClube) {
+        if (!simulandoCarreira)
+          informar(
+            "Seu clube rescindiu o contrato por falta de confiança. Você precisou buscar outro clube.",
+          );
+        carreira.rescisaoPeloClube = false;
       }
       const clube = clubesDisponiveis().find((c) => c.id === clubeId);
       if (!clube) {
@@ -5032,6 +5072,8 @@
           carreira.anosContratoRestantes > 0
             ? `Contrato ativo · ${carreira.anosContratoRestantes} temporada(s)`
             : "Contrato até o fim da temporada";
+      if (perfilContrato)
+        perfilContrato.textContent += ` · Confiança ${carreira.confiancaClube}/10`;
       const perfilRompimentos = $("perfil-rompimentos");
       if (perfilRompimentos)
         perfilRompimentos.textContent = `Rompimentos: ${Number(carreira.rompimentosContratoUsados) || 0}/${Number(getConfig()?.geral?.limiteRompimentosContrato) || 3}`;
@@ -9361,19 +9403,21 @@
 
     if (!pelaSelecao && partida.tipo === "liga") {
       registrarResultado(casa, fora, golsCasa, golsFora);
-      gerarEventosIndividuaisLiga(
-        `${estado.ano}:${partida.rodadaLiga}:${casa.id}:${fora.id}`,
-        casa.id,
-        fora.id,
-        golsCasa,
-        golsFora,
-        {
-          jogadorParticipou: participou,
-          golsJogador,
-          assistenciasJogador: assistJogador,
-          partida,
-        },
-      );
+      if (!estado.simulacaoRapida) {
+        gerarEventosIndividuaisLiga(
+          `${estado.ano}:${partida.rodadaLiga}:${casa.id}:${fora.id}`,
+          casa.id,
+          fora.id,
+          golsCasa,
+          golsFora,
+          {
+            jogadorParticipou: participou,
+            golsJogador,
+            assistenciasJogador: assistJogador,
+            partida,
+          },
+        );
+      }
       const confrontoLiga = localizarConfrontoLiga(partida, casa.id, fora.id);
       if (confrontoLiga) {
         confrontoLiga.status = "concluido";
@@ -9384,7 +9428,7 @@
         confrontoLiga.estatisticasColetivasProcessadas = true;
         confrontoLiga.estatisticasJogadorTemporarias = null;
       }
-    } else {
+    } else if (!estado.simulacaoRapida) {
       gerarEventosIndividuaisLiga(
         `${estado.ano}:${partida.torneioId || partida.competicao}:${partida.numero}:${partida.casaId}:${partida.foraId}`,
         partida.casaId,
@@ -9442,14 +9486,16 @@
         jogoIA.golsFora = sortearPoisson(Math.max(0.25, 1.15 - deltaIA * 0.45));
         jogoIA.status = "concluida";
         jogoIA.simulacaoRapida = true;
-        gerarEventosIndividuaisLiga(
-          `${estado.ano}:${jogoIA.torneioId}:${jogoIA.rodadaGrupo}:${jogoIA.casaId}:${jogoIA.foraId}`,
-          jogoIA.casaId,
-          jogoIA.foraId,
-          jogoIA.golsCasa,
-          jogoIA.golsFora,
-          { partida: jogoIA },
-        );
+        if (!estado.simulacaoRapida) {
+          gerarEventosIndividuaisLiga(
+            `${estado.ano}:${jogoIA.torneioId}:${jogoIA.rodadaGrupo}:${jogoIA.casaId}:${jogoIA.foraId}`,
+            jogoIA.casaId,
+            jogoIA.foraId,
+            jogoIA.golsCasa,
+            jogoIA.golsFora,
+            { partida: jogoIA },
+          );
+        }
       });
       resumoTorneio = partida.faseGrupo
         ? verificarClassificacaoGrupoSelecao(partida)
@@ -9471,7 +9517,9 @@
       }
       resumoTorneio = processarEliminatoria(partida, golsCasa, golsFora);
     }
-    invalidarCachesDerivados();
+    if (!estado?.simulacaoRapida) {
+      invalidarCachesDerivados();
+    }
     estado.rodada++;
     estado.ultima = {
       resumo: `${casa.nome} ${golsCasa} × ${golsFora} ${fora.nome}`,
@@ -9946,9 +9994,11 @@
           const delta = (forcaClube(timeCasa) - forcaClube(timeFora)) / 25;
           jogoIA.golsCasa = sortearPoisson(Math.max(0.25, 1.35 + delta * 0.55));
           jogoIA.golsFora = sortearPoisson(Math.max(0.25, 1.15 - delta * 0.45));
-          invalidarCachesDerivados();
+          if (!estado?.simulacaoRapida) invalidarCachesDerivados();
           jogoIA.status = "concluida";
-          jogoIA.eventosIndividuais = gerarEventosIndividuaisLiga(
+          jogoIA.eventosIndividuais = estado?.simulacaoRapida
+            ? []
+            : gerarEventosIndividuaisLiga(
             `${estado.ano}:${jogoIA.torneioId}:${jogoIA.rodadaGrupo}:${jogoIA.casaId}:${jogoIA.foraId}`,
             jogoIA.casaId,
             jogoIA.foraId,
@@ -10185,9 +10235,11 @@
           const delta = (forcaClube(timeCasa) - forcaClube(timeFora)) / 25;
           jogoIA.golsCasa = sortearPoisson(Math.max(0.25, 1.35 + delta * 0.55));
           jogoIA.golsFora = sortearPoisson(Math.max(0.25, 1.15 - delta * 0.45));
-          invalidarCachesDerivados();
+          if (!estado?.simulacaoRapida) invalidarCachesDerivados();
           jogoIA.status = "concluida";
-          jogoIA.eventosIndividuais = gerarEventosIndividuaisLiga(
+          jogoIA.eventosIndividuais = estado?.simulacaoRapida
+            ? []
+            : gerarEventosIndividuaisLiga(
             `${estado.ano}:${jogoIA.torneioId}:${jogoIA.rodadaGrupo}:${jogoIA.casaId}:${jogoIA.foraId}`,
             jogoIA.casaId,
             jogoIA.foraId,
@@ -10238,15 +10290,19 @@
       const delta = (forcaClube(casa) - forcaClube(fora)) / 25;
       const gc = sortearPoisson(Math.max(0.25, 1.3 + delta * 0.48));
       const gf = sortearPoisson(Math.max(0.25, 1.2 - delta * 0.42));
-      const partidaId = `${estado.ano}:${indiceRodada}:${casa.id}:${fora.id}`;
-      j.eventosIndividuais = gerarEventosIndividuaisLiga(
-        partidaId,
-        casa.id,
-        fora.id,
-        gc,
-        gf,
-        { partida: j },
-      );
+      if (!estado.simulacaoRapida) {
+        const partidaId = `${estado.ano}:${indiceRodada}:${casa.id}:${fora.id}`;
+        j.eventosIndividuais = gerarEventosIndividuaisLiga(
+          partidaId,
+          casa.id,
+          fora.id,
+          gc,
+          gf,
+          { partida: j },
+        );
+      } else {
+        j.eventosIndividuais = [];
+      }
       registrarResultado(casa, fora, gc, gf);
       j.status = "concluido";
       j.simulacaoRapida = !!estado.simulacaoRapida;
@@ -10259,6 +10315,7 @@
         j.simulacaoRapida = !!estado.simulacaoRapida;
       }
     });
+    invalidarCachesDerivados();
     finalizarMedicao?.();
   }
   function criarLancesDaPartida() {
@@ -11561,7 +11618,7 @@
           return;
         }
         partidasSimuladas++;
-        if (partidasSimuladas % 5 === 0) {
+        if (partidasSimuladas % (simulacaoRapida ? 25 : 5) === 0) {
           const agendadas = estado.partidas.filter((p) => p.status === "agendada" && !ehPartidaDeIA(p)).length;
           atualizarProgressoCarregamento(
             Math.min(65, partidasSimuladas / Math.max(1, partidasSimuladas + agendadas) * 65),
@@ -11855,9 +11912,10 @@
           : 0;
       temporada.salario = temporada.base
         ? 0
-        : typeof calcularSalario === "function"
-          ? calcularSalario(temporada.valorMercado, reputacao, estado.clubeId)
-          : 0;
+        : Number(carreira.salarioAtual) ||
+          (typeof calcularSalario === "function"
+            ? calcularSalario(temporada.valorMercado, reputacao, estado.clubeId)
+            : 0);
 
       temporada.anosContrato = Math.max(
         0,
@@ -11954,6 +12012,8 @@
           carreira.anosContratoRestantes > 0
             ? `Contrato ativo · ${carreira.anosContratoRestantes} temporada(s)`
             : "Contrato encerrado; negociar na próxima temporada";
+      if (perfilContrato)
+        perfilContrato.textContent += ` · Confiança ${carreira.confiancaClube}/10`;
       atualizarResumoCarreira(carreira, historicoCarreira, temporada);
       const novoHistorico = [...historicoCompleto, temporada];
       if (
