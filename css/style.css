@@ -240,6 +240,41 @@ header p {
     background: rgba(16, 185, 129, 0.25);
 }
 
+.simulation-mode {
+    display: grid;
+    gap: 12px;
+    margin-top: 24px;
+    border-top: 1px solid rgba(148, 163, 184, 0.25);
+    padding-top: 18px;
+}
+
+.simulation-mode p {
+    color: #94a3b8;
+    font-size: 0.9rem;
+    line-height: 1.45;
+}
+
+.simulation-mode__toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 42px;
+    font-weight: 700;
+}
+
+.simulation-mode__toggle input {
+    width: 44px;
+    height: 24px;
+    accent-color: #16a34a;
+    cursor: pointer;
+}
+
+html[data-fast-simulation="true"] #links a[href="#ranking"],
+html[data-fast-simulation="true"] #ranking {
+    display: none !important;
+}
+
 .storage-reset {
     display: grid;
     gap: 12px;

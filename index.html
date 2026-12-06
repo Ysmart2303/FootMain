@@ -55,6 +55,14 @@
                 <button type="button" data-theme-choice="light" aria-pressed="false">Claro</button>
             </div>
         </section>
+        <section class="simulation-mode" aria-labelledby="simulation-mode-title">
+            <h3 id="simulation-mode-title">Simulação rápida</h3>
+            <p>Simula sua liga e competições continentais do clube. O Ranking fica oculto.</p>
+            <label class="simulation-mode__toggle" for="fast-simulation-toggle">
+                <span>Ativar modo rápido</span>
+                <input type="checkbox" id="fast-simulation-toggle" role="switch" aria-label="Ativar simulação rápida">
+            </label>
+        </section>
         <section class="storage-reset" aria-labelledby="storage-reset-title">
             <h3 id="storage-reset-title">Dados salvos</h3>
             <p>Apaga carreiras, histórico, ranking e preferências deste navegador.</p>
@@ -586,7 +594,6 @@
             <p id="jja-simulacao-contexto">Como deseja avançar na carreira?</p>
             <div class="jja-proxima-opcoes">
                 <button type="button" class="jja-decisao-opcao" id="jja-simular-restantes" disabled>Simular restante da temporada</button>
-                <button type="button" class="jja-decisao-opcao" id="jja-simular-restantes-rapido" disabled>Simular restante (rápido)</button>
                 <button type="button" class="jja-decisao-opcao jja-proxima-simular" id="jja-simular-carreira" disabled>Simular fim de carreira</button>
             </div>
             <div class="jja-decisao-acoes">

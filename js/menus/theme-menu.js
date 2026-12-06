@@ -1,11 +1,13 @@
 (() => {
     const themeKey = "footmain-theme";
+    const fastSimulationKey = "footmain-fast-simulation";
     const menu = document.getElementById("side-menu");
     const menuToggle = document.getElementById("menu-toggle");
     const menuClose = document.getElementById("menu-close");
     const backdrop = document.getElementById("menu-backdrop");
     const themeButtons = document.querySelectorAll("[data-theme-choice]");
     const clearStorageButton = document.getElementById("clear-storage");
+    const fastSimulationToggle = document.getElementById("fast-simulation-toggle");
 
     function readSavedTheme() {
         try {
@@ -14,6 +16,15 @@
         } catch (error) {
             console.error("Não foi possível carregar o tema salvo:", error);
             return "dark";
+        }
+    }
+
+    function readFastSimulation() {
+        try {
+            return localStorage.getItem(fastSimulationKey) === "true";
+        } catch (error) {
+            console.error("Não foi possível carregar o modo de simulação:", error);
+            return false;
         }
     }
 
@@ -33,6 +44,19 @@
         }
     }
 
+    function applyFastSimulation(isEnabled, save = true) {
+        document.documentElement.dataset.fastSimulation = String(isEnabled);
+        if (fastSimulationToggle) fastSimulationToggle.checked = isEnabled;
+
+        if (save) {
+            try {
+                localStorage.setItem(fastSimulationKey, String(isEnabled));
+            } catch (error) {
+                console.error("Não foi possível salvar o modo de simulação:", error);
+            }
+        }
+    }
+
     function setMenuOpen(isOpen) {
         menu.classList.toggle("is-open", isOpen);
         menu.setAttribute("aria-hidden", String(!isOpen));
@@ -48,6 +72,7 @@
     }
 
     applyTheme(readSavedTheme(), false);
+    applyFastSimulation(readFastSimulation(), false);
 
     menuToggle.addEventListener("click", () => setMenuOpen(true));
     menuClose.addEventListener("click", () => setMenuOpen(false));
@@ -55,6 +80,10 @@
 
     themeButtons.forEach((button) => {
         button.addEventListener("click", () => applyTheme(button.dataset.themeChoice));
+    });
+
+    fastSimulationToggle?.addEventListener("change", () => {
+        applyFastSimulation(fastSimulationToggle.checked);
     });
 
     clearStorageButton.addEventListener("click", () => {

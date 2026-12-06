@@ -47,8 +47,18 @@
     color: #dcfce7;
 }
 
+.footmain-loading-progresso-linha {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: min(460px, 82vw);
+}
+
+.footmain-loading-progresso-linha[hidden] { display: none; }
+
 .footmain-loading-progresso {
-    width: min(420px, 82vw);
+    flex: 1;
+    min-width: 0;
     height: 14px;
     border: 0;
     border-radius: 999px;
@@ -56,6 +66,14 @@
     appearance: none;
     background: rgba(148, 163, 184, 0.28);
     accent-color: #4ade80;
+}
+
+.footmain-loading-percentual {
+    min-width: 3.5ch;
+    color: #f0fdf4;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.95rem;
+    text-align: right;
 }
 
 .footmain-loading-progresso::-webkit-progress-bar {
