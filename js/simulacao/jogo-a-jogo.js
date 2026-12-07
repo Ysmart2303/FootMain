@@ -6013,10 +6013,12 @@
           ...jogador,
           gols: 0,
           assistencias: 0,
-          jogos: etapasConcluidas.length,
-          jogosLiga: etapasJogadas.filter(
-            (etapa) => etapa.competicao === estado.liga,
-          ).length,
+          jogos: Math.min(70, etapasConcluidas.length),
+          jogosLiga: Math.min(
+            70,
+            etapasJogadas.filter((etapa) => etapa.competicao === estado.liga)
+              .length,
+          ),
         },
       ]),
     );
@@ -7266,8 +7268,14 @@
       const candidato = obterJogadoresPosicaoDistribuicao(clube.id, posicao)[0];
       if (candidato) obterRegistro(candidato);
     });
-    const jogosTime = Math.max(0, Math.round(Number(resumo.jogos) || 0));
-    const jogosLiga = Math.max(0, Math.round(Number(resumo.jogosLiga) || 0));
+    const jogosTime = Math.min(
+      70,
+      Math.max(0, Math.round(Number(resumo.jogos) || 0)),
+    );
+    const jogosLiga = Math.min(
+      70,
+      Math.max(0, Math.round(Number(resumo.jogosLiga) || 0)),
+    );
     const proporcaoVitorias = jogosTime
       ? Math.max(0, Math.min(1, (Number(resumo.vitorias) || 0) / jogosTime))
       : 0;
@@ -7282,11 +7290,11 @@
       const reserva = jogador.statusElenco === "reserva";
       const proporcao = reserva ? 0.32 : 0.88;
       const posicao = String(jogador.posicao || "").toUpperCase();
-      jogador.jogos = Math.round(jogosTime * proporcao);
-      jogador.jogosLiga = Math.round(jogosLiga * proporcao);
-      jogador.jogosReferencia = Math.max(
-        0,
-        Number(resumo.jogosReferencia) || jogosLiga,
+      jogador.jogos = Math.min(70, Math.round(jogosTime * proporcao));
+      jogador.jogosLiga = Math.min(70, Math.round(jogosLiga * proporcao));
+      jogador.jogosReferencia = Math.min(
+        70,
+        Math.max(0, Number(resumo.jogosReferencia) || jogosLiga),
       );
       jogador.vitorias = Math.round(jogador.jogos * proporcaoVitorias);
       if (["GOL", "ZCE", "ZCD", "LE", "LD"].includes(posicao)) {
@@ -7395,7 +7403,7 @@
       );
     }
 
-    const jogosTime = Math.max(0, Math.round(jogosReferencia));
+    const jogosTime = Math.min(70, Math.max(0, Math.round(jogosReferencia)));
     const jogosTitular = Math.round(jogosTime * 0.88);
     const jogosReserva = Math.round(jogosTime * 0.32);
     jogadoresPorId.forEach((jogador) => {
@@ -8135,11 +8143,20 @@
           .filter((time) => !String(time.id).startsWith("__rodada__"))
           .map((time) => String(time.id)),
       );
+      const idsCandidatosRapidos =
+        competicao === "global" &&
+        modoRapidoAtivo() &&
+        estado.premiosSimulacaoRapida?.versao === 5
+          ? (estado.premiosSimulacaoRapida.candidatos || [])
+              .map(({ jogador }) => String(jogador?.id || ""))
+              .filter(Boolean)
+          : [];
       const idsConcorrentes = new Set([
         ...[...jogadores.values()]
           .filter((jogador) => idsClubesLiga.has(String(jogador.clubeId)))
           .map((jogador) => String(jogador.id)),
         ...estatisticasNpc.keys(),
+        ...idsCandidatosRapidos,
         String(estado?.carreiraId || ""),
       ]);
       return [...jogadores.values()]
@@ -8719,6 +8736,24 @@
     return pesoBase * (fatorCompeticao || obterFatorDificuldadeLiga(liga));
   }
 
+  function calcularNotaTitulosIndividuaisBolaDeOuro(titulos) {
+    const pontos = [...new Set((titulos || []).filter(Boolean))].reduce(
+      (total, titulo) => {
+        const nome = String(titulo).toLocaleLowerCase("pt-BR");
+        if (nome === "bola de ouro") return total;
+        if (/chuteira de ouro|artilheiro|artilheira|golden boot/.test(nome)) {
+          return total + 10;
+        }
+        if (/luva de ouro|goleiro do ano|defensor do ano/.test(nome)) {
+          return total + 8;
+        }
+        return total + 5;
+      },
+      0,
+    );
+    return Math.min(100, pontos * 10);
+  }
+
   function obterJogosReferenciaClube(clubeId, estatisticas = {}) {
     const partidasLiga = (estado?.rodadas || []).flatMap((rodada) => rodada);
     const jogosLiga = partidasLiga.filter(
@@ -8953,13 +8988,16 @@
         idsReaisAdicionados.add(idReal);
 
         const referenciaPadrao = clube.liga === "Bundesliga" ? 34 : 38;
-        const jogosReferencia = Math.max(
-          1,
-          obterJogosReferenciaClube(clube.id) || referenciaPadrao,
+        const jogosReferencia = Math.min(
+          70,
+          Math.max(1, obterJogosReferenciaClube(clube.id) || referenciaPadrao),
         );
-        const jogos = Math.max(
-          Math.ceil(jogosReferencia * 0.3),
-          Math.round(jogosReferencia * (0.72 + Math.random() * 0.28)),
+        const jogos = Math.min(
+          70,
+          Math.max(
+            Math.ceil(jogosReferencia * 0.3),
+            Math.round(jogosReferencia * (0.72 + Math.random() * 0.28)),
+          ),
         );
         const pesoReal = Math.max(
           1,
@@ -9047,13 +9085,16 @@
         if (!clube) break;
         const posicao = posicoesElegiveis[indiceFicticio % posicoesElegiveis.length];
         const referenciaPadrao = clube.liga === "Bundesliga" ? 34 : 38;
-        const jogosReferencia = Math.max(
-          1,
-          obterJogosReferenciaClube(clube.id) || referenciaPadrao,
+        const jogosReferencia = Math.min(
+          70,
+          Math.max(1, obterJogosReferenciaClube(clube.id) || referenciaPadrao),
         );
-        const jogos = Math.max(
-          Math.ceil(jogosReferencia * 0.3),
-          Math.round(jogosReferencia * (0.72 + Math.random() * 0.28)),
+        const jogos = Math.min(
+          70,
+          Math.max(
+            Math.ceil(jogosReferencia * 0.3),
+            Math.round(jogosReferencia * (0.72 + Math.random() * 0.28)),
+          ),
         );
         const intervalos = {
           CA: { gols: [8, 34], assistencias: [3, 18] },
@@ -9362,8 +9403,34 @@
             : 0;
         const notaParticipacao = participacao * 100;
         const notaIndividual = desempenho.notaIndividual;
+        const titulosIndividuais = jogador.ehUsuario
+          ? (temporada.trofeusIndividuais || []).filter(
+              (titulo) => titulo !== "Bola de Ouro",
+            )
+          : Array.isArray(jogador.titulosIndividuais)
+            ? [...jogador.titulosIndividuais]
+            : [];
+        if (
+          rankingChuteira[0] &&
+          Math.abs(
+            rankingChuteira[0].golsPonderados -
+              (estatisticasPonderadas.get(String(jogador.id))?.golsPonderados || 0),
+          ) <= 1e-9 &&
+          Number(estatisticasPonderadas.get(String(jogador.id))?.gols) > 0
+        ) {
+          titulosIndividuais.push("Chuteira de Ouro");
+        }
+        const notaTitulosIndividuais =
+          calcularNotaTitulosIndividuaisBolaDeOuro(titulosIndividuais);
         const pontuacao =
-          notaIndividual * 0.75 + notaColetiva * 0.15 + notaParticipacao * 0.1;
+          Math.min(
+            100,
+            notaIndividual * 0.65 +
+              notaColetiva * 0.15 +
+              notaParticipacao * 0.1 +
+              notaTitulosIndividuais * 0.1 +
+              (jogador.ehUsuario ? 2 : 0),
+          );
         const campanhasComResultado = campanhas
           .filter((campanha) => campanha.nivel > 0)
           .map((campanha) => {
@@ -9405,17 +9472,12 @@
           notaIndividual,
           notaColetiva,
           notaParticipacao,
+          notaTitulosIndividuais,
           temContribuicaoIndividual: desempenho.temContribuicaoIndividual,
           campanhasColetivas: campanhasComResultado,
           pontuacao,
           titulosColetivos: campanhasComResultado,
-          titulosIndividuais: jogador.ehUsuario
-            ? (temporada.trofeusIndividuais || []).filter(
-                (titulo) => titulo !== "Bola de Ouro",
-              )
-            : Array.isArray(jogador.titulosIndividuais)
-              ? jogador.titulosIndividuais
-              : [],
+          titulosIndividuais: [...new Set(titulosIndividuais)],
         };
       })
       .filter(
