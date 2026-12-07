@@ -1449,6 +1449,10 @@
   async function processarFilaModaisTitulos() {
     // Na simulação da temporada completa, as conquistas ficam no resumo final.
     // Os modais individuais de títulos são reservados para a simulação partida a partida.
+    if (simulandoCarreira) {
+      filaModaisPartida = [];
+      return;
+    }
     const tiposPermitidos = new Set(["bola-de-ouro", "resumo-temporada"]);
     filaModaisPartida = filaModaisPartida.filter((item) =>
       tiposPermitidos.has(item.tipo),
@@ -4880,10 +4884,10 @@
           ultimaTemporada,
           historicoCarreira,
         );
-        contratoEscolhido = await confirmarContratoFechado(
-          contratoEscolhido,
-          ultimaTemporada?.clube || carreira.clube,
-        );
+        contratoEscolhido = {
+          ...contratoEscolhido,
+          clube: contratoEscolhido.clube || contratoEscolhido.id || "",
+        };
         clubeId = contratoEscolhido.clube;
         carreira.clube = clubeId;
         carreira.subiuProfissional = true;
@@ -4927,10 +4931,10 @@
           ultimaTemporada,
           historicoCarreira,
         );
-        contratoEscolhido = await confirmarContratoFechado(
-          contratoEscolhido,
-          ultimaTemporada?.clube || carreira.clube,
-        );
+        contratoEscolhido = {
+          ...contratoEscolhido,
+          clube: contratoEscolhido.clube || contratoEscolhido.id || "",
+        };
         clubeId = contratoEscolhido.clube;
         carreira.clube = clubeId;
         carreira.anosContratoRestantes = Math.max(
@@ -10132,6 +10136,22 @@
           assistenciasSorteadas,
         )
       : 0;
+    const ehMeia = ["ME", "MC", "MD"].includes(posicao);
+    const ehPonta = ["PE", "PD"].includes(posicao);
+    const ehDefensor = ["ZCE", "ZCD", "LE", "LD"].includes(posicao);
+    const driblesCompletos = participou
+      ? sortearPoisson(ehMeia || ehPonta ? 1.15 : ehDefensor ? 0.35 : 0.2)
+      : 0;
+    const desarmes = participou
+      ? sortearPoisson(ehDefensor ? 1.7 : ehMeia ? 0.75 : 0.25)
+      : 0;
+    const defesas = participou && posicao === "GOL" ? sortearPoisson(2.1) : 0;
+    const jogadasCriadas = participou
+      ? sortearPoisson(ehMeia ? 1.25 : ehPonta ? 0.8 : 0.35)
+      : 0;
+    const hatTrick = golsJogador >= 3;
+    const motm =
+      participou && Math.random() < (hatTrick ? 0.9 : golsJogador > 0 ? 0.3 : 0.08);
 
     if (participou) {
       const prefixo = pelaSelecao ? "Selecao" : "Clube";
@@ -10142,6 +10162,11 @@
         (estatisticas[`gols${prefixo}`] || 0) + golsJogador;
       estatisticas[`assistencias${prefixo}`] =
         (estatisticas[`assistencias${prefixo}`] || 0) + assistJogador;
+      estatisticas.driblesCompletos += driblesCompletos;
+      estatisticas.desarmes += desarmes;
+      estatisticas.defesas += defesas;
+      estatisticas.jogadasCriadas += jogadasCriadas;
+      if (motm) estatisticas.motm = (estatisticas.motm || 0) + 1;
       estatisticas.jogos++;
       estatisticas.gols += golsJogador;
       estatisticas.assistencias += assistJogador;
@@ -10190,9 +10215,20 @@
     partida.assistenciasJogador = assistJogador;
     partida.amarelo = 0;
     partida.vermelho = 0;
-    partida.motmJogador = false;
+    partida.motmJogador = motm;
+    partida.driblesCompletos = driblesCompletos;
+    partida.desarmes = desarmes;
+    partida.defesas = defesas;
+    partida.jogadasCriadas = jogadasCriadas;
     partida.simulacaoRapida = true;
     partida.eventosIndividuais = [];
+    if (hatTrick) {
+      estado.eventos ||= [];
+      estado.eventos.push({
+        tipo: "hat-trick",
+        jogo: estado.estatisticas.jogos,
+      });
+    }
 
     if (!pelaSelecao && partida.tipo === "liga") {
       registrarResultado(casa, fora, golsCasa, golsFora);
@@ -10322,6 +10358,12 @@
       participou,
       golsJogador,
       assistJogador,
+      driblesCompletos,
+      desarmes,
+      defesas,
+      jogadasCriadas,
+      motm,
+      hatTrick,
       resumoTorneio,
     };
   }
@@ -12661,7 +12703,7 @@
       }
     }
 
-    if (!simulandoCarreira) await processarFilaModaisTitulos();
+    await processarFilaModaisTitulos();
     filaModaisPartida = [];
   }
 
@@ -13073,11 +13115,7 @@
       const carreiraEncerradaAgora =
         estado.idade >= estado.idadeLimite || temporada.lesaoCarreira;
       atualizarCampoAnoInicial(carreira, [...historicoCarreira, temporada]);
-      if (
-        carreiraEncerradaAgora &&
-        !simulandoCarreira &&
-        typeof mostrarResumoFinal === "function"
-      ) {
+      if (carreiraEncerradaAgora && typeof mostrarResumoFinal === "function") {
         mostrarResumoFinal(
           estado.nome,
           estado.idadeLimite,
@@ -14486,69 +14524,381 @@
       atualizarVisibilidadeEstatisticasTemporada();
   }
 
-  async function simularFimCarreira() {
+  async function simularFimCarreira({ retomadaAutomatica = false } = {}) {
     if (decisaoEmAndamento) return;
-    if (typeof confirmarAcao !== "function") {
-      informar(
-        "O modal de confirmação não está disponível nesta página.",
-        true,
+    if (simulandoCarreira) return;
+    if (!retomadaAutomatica) {
+      if (typeof confirmarAcao !== "function") {
+        informar(
+          "O modal de confirmação não está disponível nesta página.",
+          true,
+        );
+        return;
+      }
+
+      const confirmado = await confirmarAcao(
+        "Deseja simular automaticamente todas as temporadas restantes até a aposentadoria?\n\nA simulação continuará a partir da temporada atual e pode levar alguns segundos.",
+        "Simular fim de carreira",
       );
-      return;
+      if (!confirmado) return;
     }
 
-    const confirmado = await confirmarAcao(
-      "Deseja simular automaticamente todas as temporadas restantes até a aposentadoria?\n\nA simulação continuará a partir da temporada atual e pode levar alguns segundos.",
-      "Simular fim de carreira",
-    );
-    if (!confirmado) return;
-
     try {
-      if (!estado) {
-        await iniciar();
-        if (!estado) return;
-      }
       simulandoCarreira = true;
-
-      while (estado && estado.idade <= estado.idadeLimite) {
-        if (!estado.salvaOficialmente) {
-          await mostrarCarregamento(`Simulando a temporada ${estado.ano}...`);
-          try {
-            await simularRestantes(true, false, true);
-          } finally {
-            ocultarCarregamento();
-          }
-        }
-        if (
-          !estado.salvaOficialmente ||
-          estado.idade >= estado.idadeLimite ||
-          estado.disponibilidade?.lesaoCarreira
-        )
-          break;
-
-        const temporadaAnterior = estado;
-        await iniciar();
-        if (estado === temporadaAnterior) break;
-      }
-
-      ocultarCarregamento();
       const carreira =
         typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : {};
-      const historico = obterHistoricoCarreira(carreira);
-      const temporadaFinal = historico[historico.length - 1];
-      if (temporadaFinal && typeof mostrarResumoFinal === "function") {
+      if (!carreira.id && estado?.carreiraId) carreira.id = estado.carreiraId;
+      if (!carreira.id && typeof gerarIdRanking === "function")
+        carreira.id = gerarIdRanking();
+      const historicoCompleto =
+        typeof lerHistorico === "function" ? lerHistorico() : [];
+      let historico = historicoCompleto
+        .filter((temporada) => String(temporada.carreiraId) === String(carreira.id))
+        .sort((a, b) => Number(a.ano) - Number(b.ano));
+      const estadoAtual =
+        estado && String(estado.carreiraId) === String(carreira.id) &&
+        !estado.salvaOficialmente
+          ? estado
+          : null;
+      let marcador = carreira.simulacaoCarreiraPendente;
+      if (!marcador || typeof marcador !== "object") marcador = {};
+
+      const posicao = String(
+        marcador.posicao ||
+          estadoAtual?.posicao ||
+          carreira.posicaoDetalhe ||
+          document.querySelector('input[name="posicao"]:checked')?.id ||
+          "CA",
+      ).toUpperCase();
+      const nome =
+        marcador.nome ||
+        estadoAtual?.nome ||
+        carreira.nome ||
+        (typeof normalizarNome === "function"
+          ? normalizarNome($("nome")?.value)
+          : $("nome")?.value?.trim()) ||
+        "Jogador";
+      const nacionalidade =
+        marcador.nacionalidade ||
+        estadoAtual?.nacionalidade ||
+        carreira.nacionalidade ||
+        $("nacionalidade")?.value ||
+        "";
+      const idadeLimite = Math.max(
+        1,
+        Math.min(
+          50,
+          Number(carreira.idadeLimite) ||
+            Number(estadoAtual?.idadeLimite) ||
+            Number($("idade-limite")?.value) ||
+            40,
+        ),
+      );
+      carreira.nome = nome;
+      carreira.posicaoDetalhe = posicao;
+      carreira.posicao = POSICOES_CAMPO[posicao]?.nome || posicao;
+      carreira.nacionalidade = nacionalidade;
+      carreira.idadeLimite = idadeLimite;
+
+      let idade =
+        Number(marcador.idade) ||
+        Number(estadoAtual?.idade) ||
+        (historico.length
+          ? Number(historico[historico.length - 1].idade) + 1
+          : Number($("idade")?.value) || 18);
+      let ano =
+        Number(marcador.ano) ||
+        Number(estadoAtual?.ano) ||
+        (historico.length
+          ? typeof proximoAno === "function"
+            ? proximoAno(historico)
+            : Number(historico[historico.length - 1].ano) + 1
+          : Number($("ano-inicial-carreira")?.value) ||
+            Number(typeof ANO_INICIAL !== "undefined" ? ANO_INICIAL : 2026));
+      let clubeId =
+        marcador.clubeId ||
+        estadoAtual?.clubeId ||
+        historico[historico.length - 1]?.clube ||
+        carreira.clube ||
+        "";
+      let anosContratoRestantes = Math.max(
+        0,
+        Number(
+          marcador.anosContratoRestantes ?? carreira.anosContratoRestantes,
+        ) || 0,
+      );
+      let salarioAtual = Math.max(
+        0,
+        Number(marcador.salarioAtual ?? carreira.salarioAtual) || 0,
+      );
+      let temporadaFinal = historico[historico.length - 1] || null;
+
+      const temporadaMarcadaJaSalva = historico.find(
+        (temporada) => Number(temporada.ano) === ano,
+      );
+      if (temporadaMarcadaJaSalva) {
+        temporadaFinal = temporadaMarcadaJaSalva;
+        idade = Number(temporadaMarcadaJaSalva.idade) + 1;
+        ano =
+          typeof proximoAno === "function"
+            ? proximoAno(historico)
+            : Number(temporadaMarcadaJaSalva.ano) + 1;
+        clubeId = temporadaMarcadaJaSalva.clube || carreira.clube || clubeId;
+        anosContratoRestantes = Math.max(
+          0,
+          (Number(temporadaMarcadaJaSalva.anosContrato) || 0) - 1,
+        );
+        salarioAtual = Number(temporadaMarcadaJaSalva.salario) || salarioAtual;
+      }
+
+      const escolherClube = (clubeExcluir = "") => {
+        const ofertas =
+          typeof sortearClubesParaCarreira === "function"
+            ? sortearClubesParaCarreira(
+                3,
+                clubeExcluir,
+                carreira.clubeAlvo || "",
+                historico,
+              )
+            : [];
+        return ofertas[0] || null;
+      };
+      if (!clubeId || !obterClube(clubeId)) {
+        const clubeInicial = escolherClube("");
+        if (!clubeInicial)
+          throw new Error("Não foi possível sortear um clube para a carreira.");
+        clubeId = clubeInicial.id;
+      }
+      if (anosContratoRestantes <= 0) {
+        const clubeInicial = obterClube(clubeId);
+        const oferta =
+          typeof criarOfertaContrato === "function"
+            ? criarOfertaContrato(
+                clubeInicial,
+                idade,
+                idadeLimite,
+                historico[historico.length - 1] || null,
+                historico,
+              )
+            : null;
+        anosContratoRestantes = Math.max(1, Number(oferta?.anosContrato) || 1);
+        salarioAtual = Math.max(0, Number(oferta?.salarioProposto) || salarioAtual);
+      }
+
+      const salvarMarcador = () => {
+        carreira.simulacaoCarreiraPendente = {
+          ano,
+          idade,
+          idadeLimite,
+          clubeId,
+          anosContratoRestantes,
+          salarioAtual,
+          nome,
+          posicao,
+          nacionalidade,
+        };
+        carreira.clube = clubeId;
+        carreira.anosContratoRestantes = anosContratoRestantes;
+        carreira.salarioAtual = salarioAtual;
+        if (typeof salvarCarreiraAtual === "function")
+          salvarCarreiraAtual(carreira);
+      };
+
+      estado = null;
+      try {
+        localStorage.removeItem(KEY);
+      } catch (erro) {
+        console.warn("Não foi possível limpar o calendário anterior:", erro);
+      }
+      salvarMarcador();
+      await mostrarCarregamento("Preparando simulação numérica da carreira...");
+
+      while (idade <= idadeLimite) {
+        const clube = obterClube(clubeId);
+        if (!clube)
+          throw new Error(`O clube ${clubeId || "atual"} não está disponível.`);
+        carreira.clube = clubeId;
+        carreira.anosContratoRestantes = anosContratoRestantes;
+        carreira.salarioAtual = salarioAtual;
+        salvarMarcador();
+        const textoCarregamento = loadingEl?.querySelector(
+          ".footmain-loading-texto",
+        );
+        if (textoCarregamento)
+          textoCarregamento.textContent = `Simulando ${ano}, temporada de ${idade} anos...`;
+
+        const temporada = criarTemporada(
+          nome,
+          idade,
+          ano,
+          posicao,
+          historico,
+          nacionalidade,
+          clubeId,
+        );
+        const jogosClube = Number(temporada.jogosClube) || 0;
+        const categoria = categoriaPosicao(posicao);
+        const taxaDribles =
+          categoria === "ata" ? 0.75 : categoria === "me" ? 0.9 : categoria === "zag" ? 0.25 : 0.03;
+        const taxaDesarmes =
+          categoria === "ata" ? 0.3 : categoria === "me" ? 0.8 : categoria === "zag" ? 1.45 : 0.08;
+        const taxaDefesas = categoria === "go" ? 2.1 : 0;
+        const taxaJogadasCriadas =
+          categoria === "ata" ? 0.45 : categoria === "me" ? 1.1 : categoria === "zag" ? 0.25 : 0.08;
+        temporada.driblesCompletos = sortearPoisson(jogosClube * taxaDribles);
+        temporada.desarmes = sortearPoisson(jogosClube * taxaDesarmes);
+        temporada.defesas = sortearPoisson(jogosClube * taxaDefesas);
+        temporada.jogadasCriadas = sortearPoisson(
+          jogosClube * taxaJogadasCriadas,
+        );
+        temporada.anosContrato = anosContratoRestantes;
+        temporada.salario = salarioAtual;
+        temporada.valorMercado =
+          typeof calcularValorMercado === "function"
+            ? calcularValorMercado(
+                temporada.overall,
+                idade,
+                Number(carreira.reputacaoGeral) || 0,
+                anosContratoRestantes,
+              )
+            : 0;
+        temporada.premioFinanceiro =
+          (temporada.trofeusColetivos || []).length * 50000 +
+          (temporada.trofeusIndividuais || []).length * 50000;
+        temporada.rendaTemporada = salarioAtual + temporada.premioFinanceiro;
+        temporada.reputacao =
+          typeof consolidarReputacaoTemporada === "function"
+            ? consolidarReputacaoTemporada(carreira, temporada)
+            : typeof calcularReputacao === "function"
+              ? calcularReputacao(carreira, [...historico, temporada])
+              : 0;
+        temporada.carreiraId = carreira.id;
+        carreira.saldo =
+          Math.max(0, Number(carreira.saldo) || 0) + temporada.rendaTemporada;
+
+        const historicoCompletoAtual =
+          typeof lerHistorico === "function" ? lerHistorico() : historicoCompleto;
+        const historicoAtualizado = [
+          ...historicoCompletoAtual.filter(
+            (item) =>
+              !(
+                String(item.carreiraId) === String(carreira.id) &&
+                Number(item.ano) === ano
+              ),
+          ),
+          temporada,
+        ];
+        if (
+          typeof salvarHistorico !== "function" ||
+          !salvarHistorico(historicoAtualizado)
+        )
+          throw new Error("Falha ao salvar a temporada no Histórico oficial.");
+        historico = [...historico, temporada].sort(
+          (a, b) => Number(a.ano) - Number(b.ano),
+        );
+        temporadaFinal = temporada;
+        carreira.resumoEstatisticas =
+          typeof somarTotaisHistorico === "function"
+            ? somarTotaisHistorico(historico)
+            : carreira.resumoEstatisticas;
+        carreira.estatisticasPorClube = {};
+        historico.forEach((item) => {
+          if (!item.clube) return;
+          const estatisticas = (carreira.estatisticasPorClube[item.clube] ||= {
+            jogos: 0,
+            gols: 0,
+            assistencias: 0,
+          });
+          estatisticas.jogos += Number(item.jogosClube ?? item.jogos) || 0;
+          estatisticas.gols += Number(item.golsClube ?? item.gols) || 0;
+          estatisticas.assistencias +=
+            Number(item.assistenciasClube ?? item.assistencias) || 0;
+        });
+        carreira.clube = clubeId;
+        carreira.idade = idade;
+        carreira.anosContratoRestantes = Math.max(
+          0,
+          anosContratoRestantes - 1,
+        );
+        carreira.salarioAtual = salarioAtual;
+        if (typeof salvarCarreiraAtual === "function")
+          salvarCarreiraAtual(carreira);
+        if (typeof renderHistorico === "function") renderHistorico();
+        if (typeof renderAtributos === "function") renderAtributos(temporada);
+        mostrarDesempenhoTemporada(temporada);
+
+        if (idade >= idadeLimite || temporada.lesaoCarreira) break;
+
+        const proximaIdade = idade + 1;
+        ano =
+          typeof proximoAno === "function"
+            ? proximoAno(historico)
+            : Number(ano) + 1;
+        idade = proximaIdade;
+        anosContratoRestantes = Math.max(0, anosContratoRestantes - 1);
+        const precisaPromocao =
+          obterClube(clubeId)?.tipo === "base" && proximaIdade >= 20;
+        if (anosContratoRestantes <= 0 || precisaPromocao) {
+          const transferir =
+            precisaPromocao || Math.random() < 0.45;
+          let clubeProximaTemporada = obterClube(clubeId);
+          if (transferir) {
+            const clubeOfertado = escolherClube(clubeId);
+            if (clubeOfertado) clubeProximaTemporada = clubeOfertado;
+          }
+          if (clubeProximaTemporada) {
+            clubeId = clubeProximaTemporada.id;
+            const oferta =
+              typeof criarOfertaContrato === "function"
+                ? criarOfertaContrato(
+                    clubeProximaTemporada,
+                    idade,
+                    idadeLimite,
+                    temporada,
+                    historico,
+                  )
+                : null;
+            anosContratoRestantes = Math.max(
+              1,
+              Number(oferta?.anosContrato) || 1,
+            );
+            salarioAtual = Math.max(
+              0,
+              Number(oferta?.salarioProposto) || salarioAtual,
+            );
+            carreira.clube = clubeId;
+            carreira.subiuProfissional =
+              carreira.subiuProfissional || clubeProximaTemporada.tipo !== "base";
+          }
+        }
+        salvarMarcador();
+        await cederTempoAoNavegador();
+      }
+
+      delete carreira.simulacaoCarreiraPendente;
+      if (typeof salvarCarreiraAtual === "function")
+        salvarCarreiraAtual(carreira);
+      ocultarCarregamento();
+      const carreiraConcluida = !!temporadaFinal;
+      const historicoDaCarreira = obterHistoricoCarreira(carreira);
+      if (
+        carreiraConcluida &&
+        temporadaFinal &&
+        typeof mostrarResumoFinal === "function"
+      ) {
         mostrarResumoFinal(
           carreira.nome || temporadaFinal.nome,
-          carreira.idadeLimite || temporadaFinal.idade,
+          carreira.idadeLimite || idadeLimite,
           temporadaFinal.ano,
-          historico,
+          historicoDaCarreira,
           temporadaFinal.posicao,
         );
         mostrarDesempenhoTemporada(temporadaFinal);
         abrirModalFimCarreira();
       }
-      atualizarCampoAnoInicial(carreira, historico);
+      atualizarCampoAnoInicial(carreira, historicoDaCarreira);
       informar(
-        `Fim da carreira simulada até ${temporadaFinal?.idade || estado?.idade || "a última temporada"} anos. O Histórico contém o resumo de cada temporada.`,
+        `Fim da carreira simulada até ${temporadaFinal?.idade || idade} anos. O Histórico contém o resumo de cada temporada.`,
       );
     } catch (erro) {
       console.error("Falha ao simular o fim da carreira:", erro);
@@ -14950,6 +15300,8 @@
     } else renderizar();
     if (
       carreiraEncerrada(carreira, historicoCarreira) &&
+      !carreira.simulacaoCarreiraPendente &&
+      !estado?.simulacaoCarreiraPendente &&
       typeof mostrarResumoFinal === "function"
     ) {
       const temporadaFinal = historicoCarreira[historicoCarreira.length - 1];
@@ -14961,6 +15313,28 @@
         temporadaFinal.posicao,
       );
       abrirModalFimCarreira();
+    }
+    const simulacaoPendente =
+      carreira.simulacaoCarreiraPendente || estado?.simulacaoCarreiraPendente;
+    if (simulacaoPendente && !carreira.simulacaoCarreiraPendente) {
+      carreira.simulacaoCarreiraPendente = {
+        ano: estado?.ano,
+        idade: estado?.idade,
+        idadeLimite: estado?.idadeLimite,
+        clubeId: estado?.clubeId,
+        anosContratoRestantes: carreira.anosContratoRestantes,
+        salarioAtual: carreira.salarioAtual,
+        nome: estado?.nome || carreira.nome,
+        posicao: estado?.posicao || carreira.posicaoDetalhe,
+        nacionalidade: estado?.nacionalidade || carreira.nacionalidade,
+      };
+      if (typeof salvarCarreiraAtual === "function")
+        salvarCarreiraAtual(carreira);
+    }
+    if (simulacaoPendente) {
+      window.setTimeout(() => {
+        void simularFimCarreira({ retomadaAutomatica: true });
+      }, 0);
     }
   }
   if (document.readyState === "loading")
