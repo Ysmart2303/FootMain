@@ -5592,10 +5592,26 @@ html[data-theme="light"] .jja-tabela-grupo tr.meu-clube { background: #e1f0e2; c
 @media (max-width: 600px) {
     main { padding-bottom: 112px; }
 
+    .modal-overlay,
+    .modal-comparacao,
+    .penaltis-overlay {
+        box-sizing: border-box;
+        padding: max(12px, env(safe-area-inset-top)) 12px calc(96px + env(safe-area-inset-bottom));
+    }
+
+    .modal-overlay > [role="dialog"],
+    .modal-comparacao__painel,
+    .penaltis-overlay > .penaltis-container {
+        box-sizing: border-box;
+        max-height: calc(100dvh - 108px - env(safe-area-inset-bottom));
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
     .mobile-action-bar {
         position: fixed;
         inset: auto 0 0;
-        z-index: 1200;
+        z-index: 900;
         display: flex;
         align-items: center;
         gap: 8px;

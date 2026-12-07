@@ -6316,7 +6316,69 @@
       (a, b) =>
         b.pesoRanking - a.pesoRanking || a.nome.localeCompare(b.nome, "pt-BR"),
     );
-    return [...titulares, ...restantes];
+    const elenco = [...titulares, ...restantes];
+    const jogadoresPorId = new Map(
+      elenco.map((jogador) => [String(jogador.id), jogador]),
+    );
+    const idsUsuario = new Set([
+      String(estado?.carreiraId || ""),
+      `usuario:${estado?.carreiraId || "carreira"}`,
+    ]);
+    const obterJogadorDoElenco = (id, nome, posicao) => {
+      if (!id || idsUsuario.has(String(id))) return null;
+      const chave = String(id);
+      let jogador = jogadoresPorId.get(chave);
+      if (!jogador) {
+        jogador = {
+          id,
+          nome: nome || "Jogador",
+          posicao: String(posicao || "CA").toUpperCase(),
+          jogos: 0,
+          gols: 0,
+          assistencias: 0,
+          pesoRanking: 0,
+          real: false,
+        };
+        jogadoresPorId.set(chave, jogador);
+        elenco.push(jogador);
+      }
+      return jogador;
+    };
+    (estado?.partidas || []).forEach((partida) => {
+      if (partida.status !== "concluida" && partida.status !== "concluido")
+        return;
+      const casaId = partida.casaId || partida.clubeCasaId;
+      const foraId = partida.foraId || partida.clubeForaId;
+      if (
+        String(casaId) !== String(selecaoId) &&
+        String(foraId) !== String(selecaoId)
+      ) return;
+
+      (partida.jogadoresParticipantes || []).forEach((participante) => {
+        if (String(participante.clubeId) !== String(selecaoId)) return;
+        const jogador = jogadoresPorId.get(String(participante.id));
+        if (jogador && !idsUsuario.has(String(participante.id))) jogador.jogos++;
+      });
+      (partida.eventosIndividuais || []).forEach((evento) => {
+        const clubeEventoId =
+          evento.clubeId ||
+          (evento.lado === "casa" ? casaId : evento.lado === "fora" ? foraId : "");
+        if (String(clubeEventoId) !== String(selecaoId)) return;
+        const autor = obterJogadorDoElenco(
+          evento.autorId,
+          evento.autorNome,
+          evento.autorPosicao,
+        );
+        if (autor) autor.gols++;
+        const assistente = obterJogadorDoElenco(
+          evento.assistenteId,
+          evento.assistenteNome,
+          evento.assistentePosicao,
+        );
+        if (assistente) assistente.assistencias++;
+      });
+    });
+    return elenco;
   }
 
   function chaveIdentidadeRanking(jogadorId, nome) {
@@ -6536,16 +6598,45 @@
     ];
 
     times.forEach((time) => {
-      const elenco =
-        estado.elencosLiga[time.clubeId] ||
-        (estado.elencosLiga[time.clubeId] = criarElencoLiga(
-          obterClube(time.clubeId) || { id: time.clubeId },
-        ));
+      const ehSelecao =
+        typeof SELECOES !== "undefined" &&
+        SELECOES.some((selecao) => selecao.id === time.clubeId);
+      const jogadorUsuarioSelecao =
+        ehSelecao &&
+        time.clubeId === clubeJogadorId &&
+        opcoes.jogadorParticipou
+          ? {
+              id: jogadorId,
+              nome: nomeJogador || "Jogador",
+              posicao: String(estado.posicao || "CA").toUpperCase(),
+              clubeId: time.clubeId,
+              pesoRanking: Math.max(1, (Number(estado.overall) || 50) / 10),
+              usuario: true,
+            }
+          : null;
+      const elenco = ehSelecao
+        ? obterJogadoresReaisDaSelecao(
+            time.clubeId,
+            estado.ano,
+            jogadorUsuarioSelecao,
+          ).map((jogador, indice) => ({
+            ...jogador,
+            clubeId: time.clubeId,
+            statusElenco:
+              indice < POSICOES_ELENCO_LIGA.length ? "titular" : "reserva",
+          }))
+        : estado.elencosLiga[time.clubeId] ||
+          (estado.elencosLiga[time.clubeId] = criarElencoLiga(
+            obterClube(time.clubeId) || { id: time.clubeId },
+          ));
       let jogadorDoUsuario =
         time.clubeId === clubeJogadorId
-          ? elenco.find((jogador) => jogador.id === jogadorId)
+          ? elenco.find(
+              (jogador) => String(jogador.id) === String(jogadorId),
+            )
           : null;
       if (
+        !ehSelecao &&
         time.clubeId === clubeJogadorId &&
         opcoes.jogadorParticipou &&
         !jogadorDoUsuario
@@ -6560,21 +6651,25 @@
         elenco.push(jogadorDoUsuario);
       }
       const podeJogar = jogadorDoUsuario && opcoes.jogadorParticipou;
-      const jogadores = elenco.filter(
-        (jogador) =>
-          jogador.id !== jogadorId &&
-          jogador.statusElenco === "titular",
-      );
+      const jogadores = ehSelecao
+        ? elenco.slice(0, POSICOES_ELENCO_LIGA.length)
+        : elenco.filter(
+            (jogador) =>
+              jogador.id !== jogadorId &&
+              jogador.statusElenco === "titular",
+          );
       const elegiveis = jogadores.length ? jogadores : elenco;
-      const escalacao = POSICOES_ELENCO_LIGA.map((posicao) => {
-        const porPosicao = elegiveis.filter(
-          (jogador) =>
-            String(jogador.posicao || "").toUpperCase() === posicao,
-        );
-        return porPosicao.length
-          ? escolherJogadorLiga(porPosicao, pesosEscalacao)
-          : null;
-      }).filter(Boolean);
+      const escalacao = ehSelecao
+        ? [...jogadores]
+        : POSICOES_ELENCO_LIGA.map((posicao) => {
+            const porPosicao = elegiveis.filter(
+              (jogador) =>
+                String(jogador.posicao || "").toUpperCase() === posicao,
+            );
+            return porPosicao.length
+              ? escolherJogadorLiga(porPosicao, pesosEscalacao)
+              : null;
+          }).filter(Boolean);
       if (podeJogar) {
         const indicePosicao = escalacao.findIndex(
           (jogador) => jogador.posicao === jogadorDoUsuario.posicao,
@@ -6616,14 +6711,10 @@
       const golsTime = [];
 
       for (let indice = 0; indice < gols; indice++) {
-        const opcoesGoleadores = goleadoresAleatorios.length
-          ? goleadoresAleatorios
-          : escalacao;
         const autor =
           indice < golsForcadosUsuario && jogadorDoUsuario
             ? jogadorDoUsuario
-            : escolherJogadorLiga(opcoesGoleadores, pesosGols) ||
-              opcoesGoleadores[0] || escalacao[0];
+            : escolherJogadorLiga(goleadoresAleatorios, pesosGols);
         if (!autor) continue;
         golsTime.push({
           id: `${partidaId}:${time.lado}:${indice + 1}`,
@@ -10969,6 +11060,11 @@
       minutosGols: ["casa", "fora"].flatMap((lado) =>
         minutosGols[lado].map((minuto) => ({ lado, minuto })),
       ),
+      eventosGols: (partida.eventosIndividuais || []).map((evento) => ({
+        lado: evento.lado,
+        minuto: evento.minuto,
+        autorNome: evento.autorNome,
+      })),
       penaltis: partida.penaltis || null,
       resumoTorneio,
       situacaoAdicional: [
@@ -11838,7 +11934,7 @@
     atualizarBotaoVelocidade();
 
     fluxo.relogio = setInterval(() => {
-      const proximoMinuto = Math.min(90, fluxo.minuto + fluxo.velocidade);
+      const proximoMinuto = Math.min(90, fluxo.minuto + 1);
       const proximoEvento = fluxo.agenda[fluxo.indiceAgenda];
       fluxo.minuto =
         proximoEvento && proximoEvento.minuto <= proximoMinuto
@@ -11884,7 +11980,7 @@
         pararRelogioPartida();
         encerrarDecisoesPartida(true);
       }
-    }, 1000);
+    }, 1000 / (3 * fluxo.velocidade));
   }
 
   function exibirLanceDecisao() {
@@ -12143,8 +12239,14 @@
     });
     $("jja-decisao-velocidade")?.addEventListener("click", () => {
       if (!fluxoDecisao) return;
+      const relogioAtivo = !!fluxoDecisao.relogio;
       fluxoDecisao.velocidade = fluxoDecisao.velocidade === 1 ? 2 : 1;
-      atualizarBotaoVelocidade();
+      if (relogioAtivo) {
+        pararRelogioPartida();
+        iniciarRelogioPartida();
+      } else {
+        atualizarBotaoVelocidade();
+      }
     });
     $("jja-decisao-voltar")?.addEventListener("click", () =>
       encerrarDecisoesPartida(false),
@@ -13722,7 +13824,7 @@
       return;
 
     prepararElencosLiga();
-    const elenco = estado.elencosLiga?.[estado.clubeId] || [];
+    const elenco = [...(estado.elencosLiga?.[estado.clubeId] || [])];
     // O painel do elenco só precisa das estatísticas da liga atual.
     // Usar "global" aqui disparava a simulação de todas as outras ligas
     // ao abrir o elenco, mesmo sem o usuário ter disputado uma partida.
@@ -13738,6 +13840,70 @@
       );
       estatisticas.set(jogador.id, atual);
     });
+    const partidasClube = new Map();
+    [
+      ...(estado.rodadas || []).flat(),
+      ...(estado.partidas || []),
+    ].forEach((partida) => {
+      if (partida.status !== "concluida" && partida.status !== "concluido")
+        return;
+      const casaId = partida.casaId || partida.clubeCasaId;
+      const foraId = partida.foraId || partida.clubeForaId;
+      if (
+        String(casaId) !== String(estado.clubeId) &&
+        String(foraId) !== String(estado.clubeId)
+      ) return;
+      const chave = `${partida.torneioId || partida.competicao || ""}:${casaId}:${foraId}`;
+      const existente = partidasClube.get(chave);
+      if (
+        !existente ||
+        (partida.eventosIndividuais || []).length >
+          (existente.eventosIndividuais || []).length
+      ) partidasClube.set(chave, partida);
+    });
+    const estatisticasEventos = new Map();
+    const registrarEventoClube = (id, nome, posicao, metrica) => {
+      if (!id) return;
+      const chave = String(id);
+      if (!elenco.some((jogador) => String(jogador.id) === chave)) {
+        elenco.push({
+          id,
+          nome: nome || "Jogador",
+          posicao: String(posicao || "CA").toUpperCase(),
+          clubeId: estado.clubeId,
+          statusElenco: "reserva",
+          pesoRanking: 1,
+        });
+      }
+      const atual = estatisticasEventos.get(chave) || {
+        gols: 0,
+        assistencias: 0,
+      };
+      atual[metrica]++;
+      estatisticasEventos.set(chave, atual);
+    };
+    partidasClube.forEach((partida) => {
+      const casaId = partida.casaId || partida.clubeCasaId;
+      const foraId = partida.foraId || partida.clubeForaId;
+      (partida.eventosIndividuais || []).forEach((evento) => {
+        const clubeEventoId =
+          evento.clubeId ||
+          (evento.lado === "casa" ? casaId : evento.lado === "fora" ? foraId : "");
+        if (String(clubeEventoId) !== String(estado.clubeId)) return;
+        registrarEventoClube(
+          evento.autorId,
+          evento.autorNome,
+          evento.autorPosicao,
+          "gols",
+        );
+        registrarEventoClube(
+          evento.assistenteId,
+          evento.assistenteNome,
+          evento.assistentePosicao,
+          "assistencias",
+        );
+      });
+    });
 
     const renderTabelaElenco = (jogadores) => {
       const linhas = jogadores
@@ -13748,7 +13914,22 @@
           a.nome.localeCompare(b.nome, "pt-BR"),
         )
         .map((jogador) => {
-        const dados = estatisticas.get(jogador.id) || { gols: 0, assistencias: 0 };
+        const dadosRanking = estatisticas.get(jogador.id) || {
+          gols: 0,
+          assistencias: 0,
+        };
+        const dadosEventos =
+          estatisticasEventos.get(String(jogador.id)) || {
+            gols: 0,
+            assistencias: 0,
+          };
+        const dados = {
+          gols: Math.max(dadosRanking.gols, dadosEventos.gols),
+          assistencias: Math.max(
+            dadosRanking.assistencias,
+            dadosEventos.assistencias,
+          ),
+        };
         const real = String(jogador.id).startsWith("real:");
         const usuario = jogador.id === estado.carreiraId;
         return `<tr class="${usuario ? "meu-elenco" : ""}"><td>${escapar(jogador.nome)}${real ? ' <span class="jja-elenco-real" title="Jogador real">★</span>' : ""}</td><td>${escapar(jogador.posicao || "-")}</td><td>${dados.gols}</td><td>${dados.assistencias}</td></tr>`;
@@ -14111,6 +14292,7 @@
     const historicoCarreira = obterHistoricoCarreira(carreira);
     const encerrada = carreiraEncerrada(carreira, historicoCarreira);
     const emAndamento = temporadaEmAndamento(carreira);
+    const temporadaConcluida = historicoCarreira.length > 0 && !emAndamento;
     // Informações específicas da temporada só aparecem depois que uma carreira
     // foi iniciada. Mantém os painéis visíveis entre temporadas, mas os recolhe
     // ao encerrar e voltar à tela inicial.
@@ -14176,7 +14358,9 @@
     const mobileActive = $("mobile-action-active");
     const mobileStart = $("mobile-action-start");
     const mobileIsActive =
-      !encerrada && (!!estado || historicoCarreira.length > 0);
+      !encerrada &&
+      !temporadaConcluida &&
+      (!!estado || historicoCarreira.length > 0);
     if (mobileBar) mobileBar.hidden = false;
     if (mobileActive) mobileActive.hidden = !mobileIsActive;
     if (mobileStart) {
@@ -14289,30 +14473,57 @@
         : "❌ Derrota nos pênaltis";
       blocoPenaltisUltima = `<p class="jja-penaltis-resumo"><strong>Pênaltis:</strong> ${penaltisUltima.golsCasa} × ${penaltisUltima.golsFora} · ${resultadoTexto}</p>`;
     }
-    const eventosGolsUltima = Array.isArray(ultimaPartida?.minutosGols)
-      ? ultimaPartida.minutosGols
-      : Array.isArray(partidaSalva?.eventosIndividuais)
+    const eventosGolsUltima = ultimaPartida?.eventosGols?.length
+      ? ultimaPartida.eventosGols
+      : partidaSalva?.eventosIndividuais?.length
         ? partidaSalva.eventosIndividuais
-        : null;
-    const golsPorLadoUltima = { casa: [], fora: [] };
-    (eventosGolsUltima || []).forEach((gol) => {
-      if (gol?.lado !== "casa" && gol?.lado !== "fora") return;
-      const minuto = Math.floor(Number(gol.minuto));
-      if (Number.isFinite(minuto) && minuto >= 1 && minuto <= 90)
-        golsPorLadoUltima[gol.lado].push(minuto);
-    });
-    const resumoMinutosGols = ["casa", "fora"]
-      .filter((lado) => golsPorLadoUltima[lado].length)
-      .map(
-        (lado) =>
-          `${lado === "casa" ? "Casa" : "Fora"} ${golsPorLadoUltima[lado]
-            .sort((a, b) => a - b)
-            .map((minuto) => `${minuto}'`)
-            .join(", ")}`,
-      )
-      .join(" · ");
+        : Array.isArray(ultimaPartida?.minutosGols)
+          ? ultimaPartida.minutosGols
+          : null;
+    const golsDaUltimaPartida = (eventosGolsUltima || [])
+      .filter((gol) => gol?.lado === "casa" || gol?.lado === "fora")
+      .map((gol) => ({
+        lado: gol.lado,
+        minuto: Math.floor(Number(gol.minuto)),
+        autorNome: String(gol.autorNome || "").trim(),
+      }))
+      .filter((gol) => Number.isFinite(gol.minuto) && gol.minuto >= 1 && gol.minuto <= 90)
+      .sort((a, b) => a.minuto - b.minuto)
+    const golsCasaUltimaPartida = golsDaUltimaPartida.filter(
+      (gol) => gol.lado === "casa",
+    );
+    const golsForaUltimaPartida = golsDaUltimaPartida.filter(
+      (gol) => gol.lado === "fora",
+    );
+    const nomesTimesUltimaPartida = {
+      casa: partidaSalva?.casaNome || "Casa",
+      fora: partidaSalva?.foraNome || "Fora",
+    };
+    const renderizarGol = (gol, lado) => {
+      const minuto = `<span class="jja-resumo-gol-minuto">${gol.minuto}'</span>`;
+      const autor = gol.autorNome
+        ? `<span class="jja-resumo-gol-autor" title="${escapar(gol.autorNome)}">${escapar(gol.autorNome)}</span>`
+        : "";
+      return `<div class="jja-resumo-gol-linha jja-resumo-gol-linha--${lado}">${lado === "casa" ? `${minuto}${autor}` : `${autor}${minuto}`}</div>`;
+    };
+    const listaGolsRolavel =
+      golsCasaUltimaPartida.length > 3 || golsForaUltimaPartida.length > 3;
     const blocoMinutosGols = eventosGolsUltima
-      ? `<section class="jja-resumo-secao jja-resumo-gols"><h4>Minutos dos gols</h4><p>${resumoMinutosGols || "Sem gols"}</p></section>`
+      ? `<section class="jja-resumo-secao jja-resumo-gols" aria-label="Gols da partida">
+          <h4>Gols</h4>
+          <div class="jja-resumo-gols-times">
+            <strong>${escapar(nomesTimesUltimaPartida.casa)}</strong>
+            <span class="jja-resumo-gols-divisor" aria-hidden="true"></span>
+            <strong>${escapar(nomesTimesUltimaPartida.fora)}</strong>
+          </div>
+          <div class="jja-resumo-gols-eventos${listaGolsRolavel ? " jja-resumo-gols-eventos--rolavel" : ""}">
+            ${golsDaUltimaPartida.length
+              ? `<div class="jja-resumo-gols-coluna jja-resumo-gols-coluna--casa">${golsCasaUltimaPartida.map((gol) => renderizarGol(gol, "casa")).join("")}</div>
+                 <span class="jja-resumo-gols-divisor" aria-hidden="true"></span>
+                 <div class="jja-resumo-gols-coluna jja-resumo-gols-coluna--fora">${golsForaUltimaPartida.map((gol) => renderizarGol(gol, "fora")).join("")}</div>`
+              : `<p class="jja-resumo-gols-vazio">Sem gols</p>`}
+          </div>
+        </section>`
       : "";
 
     $("jja-ultima").innerHTML = ultimaPartida
