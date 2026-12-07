@@ -270,11 +270,6 @@ header p {
     cursor: pointer;
 }
 
-html[data-fast-simulation="true"] #links a[href="#ranking"],
-html[data-fast-simulation="true"] #ranking {
-    display: none !important;
-}
-
 .storage-reset {
     display: grid;
     gap: 12px;

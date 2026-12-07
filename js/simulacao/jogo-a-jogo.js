@@ -5676,6 +5676,10 @@
       .trim();
   }
 
+  function primeiroNomeElenco(nome) {
+    return normalizarNomeElenco(nome).split(" ")[0] || "";
+  }
+
   function obterNomeFicticio(clubeId, indiceJogador, ano = estado?.ano) {
     const anoTemporada = Number(ano) || 0;
     if (!cacheNomesElencoPorAno.has(anoTemporada)) {
@@ -5693,14 +5697,23 @@
 
       clubes.forEach((clube) => {
         const base = hashIdentificador(`${anoTemporada}:${clube.id}`);
+        const primeirosNomesUsados = new Set();
+        if (clube.id === estado?.clubeId) {
+          const primeiroNomeUsuario = primeiroNomeElenco(estado?.nome);
+          if (primeiroNomeUsuario) primeirosNomesUsados.add(primeiroNomeUsuario);
+        }
         POSICOES_ELENCO_LIGA.forEach((_, indice) => {
           let tentativa = (base + indice * 977) % combinacoes.length;
           let nome = combinacoes[tentativa];
-          while (usados.has(normalizarNomeElenco(nome))) {
+          while (
+            usados.has(normalizarNomeElenco(nome)) ||
+            primeirosNomesUsados.has(primeiroNomeElenco(nome))
+          ) {
             tentativa = (tentativa + 1) % combinacoes.length;
             nome = combinacoes[tentativa];
           }
           usados.add(normalizarNomeElenco(nome));
+          primeirosNomesUsados.add(primeiroNomeElenco(nome));
           nomes.set(`${clube.id}:${indice}`, nome);
         });
       });
@@ -5725,11 +5738,23 @@
       normalizarNomeElenco(estado?.nome),
       ...[...nomes.values()].map(normalizarNomeElenco),
     ]);
+    const primeirosNomesEquipe = new Set(
+      [...nomes.entries()]
+        .filter(([nomeChave]) => nomeChave.startsWith(`${clubeId}:`))
+        .map(([, nome]) => primeiroNomeElenco(nome)),
+    );
+    if (clubeId === estado?.clubeId) {
+      const primeiroNomeUsuario = primeiroNomeElenco(estado?.nome);
+      if (primeiroNomeUsuario) primeirosNomesEquipe.add(primeiroNomeUsuario);
+    }
     let tentativa =
       hashIdentificador(`${anoTemporada}:${chave}`) % combinacoes.length;
     for (let indice = 0; indice < combinacoes.length; indice++) {
       const nome = combinacoes[tentativa];
-      if (!usados.has(normalizarNomeElenco(nome))) {
+      if (
+        !usados.has(normalizarNomeElenco(nome)) &&
+        !primeirosNomesEquipe.has(primeiroNomeElenco(nome))
+      ) {
         nomes.set(chave, nome);
         return nome;
       }
@@ -7838,6 +7863,54 @@
       if (assistente) assistente.assistencias++;
     });
 
+    if (
+      competicao === "global" &&
+      modoRapidoAtivo() &&
+      estado.premiosSimulacaoRapida?.versao === 5
+    ) {
+      (estado.premiosSimulacaoRapida.candidatos || []).forEach(
+        ({ jogador, estatisticas }) => {
+          if (!jogador?.id) return;
+          const agregado = obterJogador(
+            jogador.id,
+            jogador.nome,
+            jogador.clubeId,
+            jogador.posicao,
+          );
+          if (!agregado) return;
+          agregado.gols = Math.max(
+            agregado.gols,
+            Number(estatisticas?.gols) || 0,
+          );
+          agregado.assistencias = Math.max(
+            agregado.assistencias,
+            Number(estatisticas?.assistencias) || 0,
+          );
+        },
+      );
+      const jogadorUsuario = obterJogador(
+        estado.carreiraId,
+        estado.nome,
+        estado.clubeId,
+        estado.posicao,
+      );
+      if (jogadorUsuario) {
+        jogadorUsuario.gols = Math.max(
+          jogadorUsuario.gols,
+          Number(
+            estado.estatisticas?.golsClube ?? estado.estatisticas?.gols,
+          ) || 0,
+        );
+        jogadorUsuario.assistencias = Math.max(
+          jogadorUsuario.assistencias,
+          Number(
+            estado.estatisticas?.assistenciasClube ??
+              estado.estatisticas?.assistencias,
+          ) || 0,
+        );
+      }
+    }
+
     const montarRanking = (metrica, desempate) =>
       [...jogadores.values()]
         .filter((jogador) => jogador[metrica] > 0)
@@ -7847,7 +7920,7 @@
             b[desempate] - a[desempate] ||
             a.nome.localeCompare(b.nome, "pt-BR"),
         )
-        .slice(0, 97)
+        .slice(0, modoRapidoAtivo() && competicao === "global" ? 10 : 97)
         .map((jogador, indice) => ({
           ...jogador,
           posicao: indice + 1,
@@ -8593,54 +8666,29 @@
 
   function gerarCandidatosBolaDeOuroRapida() {
     const cache = estado.premiosSimulacaoRapida;
-    if (cache?.ano === estado.ano && Array.isArray(cache.candidatos)) {
+    if (
+      cache?.versao === 5 &&
+      cache.ano === estado.ano &&
+      Array.isArray(cache.candidatos)
+    ) {
       return cache.candidatos;
     }
 
-    const ligasPrincipais = [
-      "Premier League",
-      "La Liga",
-      "Serie A",
-      "Bundesliga",
-      "Ligue 1",
-      "Brasileirão",
-    ];
-    const posicoesPorLiga = ["CA", "PE", "PD", "MC", "CA"];
     const candidatos = [];
-    let indiceNomeFicticio = 0;
+    const idsReaisAdicionados = new Set();
+    const posicoesElegiveis = ["CA", "PE", "PD", "ME", "MC", "MD"];
 
-    ligasPrincipais.forEach((liga, indiceLiga) => {
-      const clubes = clubesDisponiveis().filter(
-        (clube) => clube.tipo !== "base" && clube.liga === liga,
-      );
-      if (!clubes.length) return;
+    JOGADORES_REAIS.forEach((jogadorCadastro) => {
+        const posicao = String(jogadorCadastro.posicao || "").toUpperCase();
+        if (!posicoesElegiveis.includes(posicao)) return;
+        const idReal = `real:${jogadorCadastro.id}`;
+        if (idsReaisAdicionados.has(idReal)) return;
+        const clubeId = clubeJogadorRealNaTemporada(jogadorCadastro, estado.ano);
+        const clube = obterClube(clubeId);
+        if (!clube || clube.tipo === "base") return;
+        idsReaisAdicionados.add(idReal);
 
-      const reaisPorPosicao = new Map();
-      clubes.forEach((clube) => {
-        obterJogadoresReaisDoClube(clube.id, estado.ano).forEach((jogador) => {
-          const posicao = String(jogador.posicao || "").toUpperCase();
-          if (!posicoesPorLiga.includes(posicao)) return;
-          if (!reaisPorPosicao.has(posicao)) reaisPorPosicao.set(posicao, []);
-          reaisPorPosicao.get(posicao).push({ ...jogador, clubeId: clube.id });
-        });
-      });
-      reaisPorPosicao.forEach((jogadores) =>
-        jogadores.sort(
-          (a, b) =>
-            (Number(b.pesoRanking) || 0) - (Number(a.pesoRanking) || 0) ||
-            String(a.id).localeCompare(String(b.id)),
-        ),
-      );
-
-      posicoesPorLiga.forEach((posicao, indiceVaga) => {
-        const reaisDisponiveis = reaisPorPosicao.get(posicao) || [];
-        const jogadorReal = reaisDisponiveis.shift();
-        const clube = jogadorReal
-          ? obterClube(jogadorReal.clubeId)
-          : clubes[(indiceLiga * 5 + indiceVaga * 7) % clubes.length];
-        if (!clube) return;
-
-        const referenciaPadrao = liga === "Bundesliga" ? 34 : 38;
+        const referenciaPadrao = clube.liga === "Bundesliga" ? 34 : 38;
         const jogosReferencia = Math.max(
           1,
           obterJogosReferenciaClube(clube.id) || referenciaPadrao,
@@ -8649,24 +8697,45 @@
           Math.ceil(jogosReferencia * 0.3),
           Math.round(jogosReferencia * (0.72 + Math.random() * 0.28)),
         );
-        const intervalos = {
-          CA: { gols: [10, 50], assistencias: [5, 30] },
-          PE: { gols: [8, 35], assistencias: [8, 30] },
-          PD: { gols: [8, 35], assistencias: [8, 30] },
-          MC: { gols: [3, 20], assistencias: [10, 35] },
+        const pesoReal = Math.max(
+          1,
+          calcularPesoRankingReal(jogadorCadastro, estado.ano) || 1,
+        );
+        const intervaloPosicao = {
+          CA: { gols: [8, 36], assistencias: [3, 20] },
+          PE: { gols: [6, 26], assistencias: [5, 22] },
+          PD: { gols: [6, 26], assistencias: [5, 22] },
+          ME: { gols: [2, 17], assistencias: [7, 25] },
+          MC: { gols: [2, 17], assistencias: [7, 25] },
+          MD: { gols: [2, 17], assistencias: [7, 25] },
         }[posicao];
+        const intervaloElevado = pesoReal >= 8
+          ? 1.12
+          : pesoReal >= 6
+            ? 1.06
+            : 1;
+        const intervalos = {
+          gols: [
+            intervaloPosicao.gols[0],
+            Math.round(intervaloPosicao.gols[1] * intervaloElevado),
+          ],
+          assistencias: [
+            intervaloPosicao.assistencias[0],
+            Math.round(intervaloPosicao.assistencias[1] * intervaloElevado),
+          ],
+        };
         const sortearInteiro = ([minimo, maximo]) =>
           minimo + Math.floor(Math.random() * (maximo - minimo + 1));
-        const idBase = jogadorReal?.id || `${liga}:${indiceVaga}`;
-        const id = `premio-rapido:${estado.ano}:${idBase}`;
+        const id = idReal;
         const gols = sortearInteiro(intervalos.gols);
         const assistencias = sortearInteiro(intervalos.assistencias);
+        const fatorLiga = obterFatorDificuldadeLiga(clube.liga);
         const estatisticas = {
           clubeId: clube.id,
           gols,
           assistencias,
-          golsPonderados: 0,
-          assistenciasPonderadas: 0,
+          golsPonderados: gols * fatorLiga,
+          assistenciasPonderadas: assistencias * fatorLiga,
           jogos,
           jogosLiga: jogos,
           jogosReferencia,
@@ -8681,31 +8750,99 @@
         candidatos.push({
           jogador: {
             id,
-            nome:
-              jogadorReal?.nome ||
-              obterNomeFicticio(
-                clube.id,
-                POSICOES_ELENCO_LIGA.length + indiceNomeFicticio++,
-                estado.ano,
-              ),
+            nome: jogadorCadastro.nome,
             clubeId: clube.id,
             posicao,
-            overall: jogadorReal
-              ? Math.max(
-                  70,
-                  Math.min(
-                    95,
-                    Math.round(72 + (Number(jogadorReal.pesoRanking) || 1) * 5),
-                  ),
-                )
-              : 68 + Math.floor(Math.random() * 19),
+            overall: Math.max(
+              70,
+              Math.min(95, Math.round(72 + pesoReal * 5)),
+            ),
           },
           estatisticas,
         });
-      });
     });
 
+    const minimoCandidatosPool = 30;
+    if (candidatos.length < minimoCandidatosPool) {
+      const clubesProfessionais = clubesDisponiveis()
+        .filter((clube) => clube.tipo !== "base")
+        .sort((a, b) =>
+          forcaClube(b) - forcaClube(a) ||
+          String(a.nome || "").localeCompare(String(b.nome || ""), "pt-BR")
+        );
+      const clubesFallback = clubesProfessionais.length
+        ? clubesProfessionais
+        : CLUBES.filter((clube) => clube.id);
+
+      let indiceFicticio = 0;
+      while (
+        candidatos.length < minimoCandidatosPool &&
+        indiceFicticio < minimoCandidatosPool * 2
+      ) {
+        const clube = clubesFallback[indiceFicticio % clubesFallback.length];
+        if (!clube) break;
+        const posicao = posicoesElegiveis[indiceFicticio % posicoesElegiveis.length];
+        const referenciaPadrao = clube.liga === "Bundesliga" ? 34 : 38;
+        const jogosReferencia = Math.max(
+          1,
+          obterJogosReferenciaClube(clube.id) || referenciaPadrao,
+        );
+        const jogos = Math.max(
+          Math.ceil(jogosReferencia * 0.3),
+          Math.round(jogosReferencia * (0.72 + Math.random() * 0.28)),
+        );
+        const intervalos = {
+          CA: { gols: [8, 34], assistencias: [3, 18] },
+          PE: { gols: [6, 24], assistencias: [5, 20] },
+          PD: { gols: [6, 24], assistencias: [5, 20] },
+          ME: { gols: [2, 16], assistencias: [7, 24] },
+          MC: { gols: [2, 16], assistencias: [7, 24] },
+          MD: { gols: [2, 16], assistencias: [7, 24] },
+        }[posicao];
+        const sortearInteiro = ([minimo, maximo]) =>
+          minimo + Math.floor(Math.random() * (maximo - minimo + 1));
+        const gols = sortearInteiro(intervalos.gols);
+        const assistencias = sortearInteiro(intervalos.assistencias);
+        const fatorLiga = obterFatorDificuldadeLiga(clube.liga);
+        const id = `premio-ficticio:${estado.ano}:${indiceFicticio}`;
+
+        candidatos.push({
+          jogador: {
+            id,
+            nome: obterNomeFicticio(
+              clube.id,
+              POSICOES_ELENCO_LIGA.length + 20 + indiceFicticio,
+              estado.ano,
+            ),
+            clubeId: clube.id,
+            posicao,
+            idade: 18 + ((indiceFicticio * 7 + Number(estado.ano)) % 18),
+            overall: 68 + Math.floor(Math.random() * 19),
+          },
+          estatisticas: {
+            clubeId: clube.id,
+            gols,
+            assistencias,
+            golsPonderados: gols * fatorLiga,
+            assistenciasPonderadas: assistencias * fatorLiga,
+            jogos,
+            jogosLiga: jogos,
+            jogosReferencia,
+            vitorias: Math.round(jogos * 0.5),
+            jogosSemSofrer: posicao === "GOL" ? Math.round(jogos * 0.25) : 0,
+            desarmes:
+              ["ME", "MC", "MD"].includes(posicao)
+                ? Math.round(jogos * (1.1 + Math.random() * 0.9))
+                : 0,
+            defesas: 0,
+          },
+        });
+        indiceFicticio++;
+      }
+    }
+
     estado.premiosSimulacaoRapida = {
+      versao: 5,
       ano: estado.ano,
       candidatos,
     };
@@ -13026,6 +13163,67 @@
       if (casaId === estado.clubeId) golsDoTime += Number(partida.golsCasa) || 0;
       if (foraId === estado.clubeId) golsDoTime += Number(partida.golsFora) || 0;
     });
+    if (modoRapidoAtivo()) {
+      const golsUsuario = Math.max(
+        0,
+        Number(
+          estado.estatisticas?.golsClube ?? estado.estatisticas?.gols,
+        ) || 0,
+      );
+      const assistenciasUsuario = Math.max(
+        0,
+        Number(
+          estado.estatisticas?.assistenciasClube ??
+            estado.estatisticas?.assistencias,
+        ) || 0,
+      );
+      const golsJaRegistrados = [...estatisticas.entries()]
+        .filter(
+          ([id]) => String(id) !== String(estado.carreiraId),
+        )
+        .reduce((total, [, dados]) => total + (Number(dados.gols) || 0), 0);
+      const jogadoresPorIdElenco = new Map(
+        elenco.map((jogador) => [String(jogador.id), jogador]),
+      );
+      const jogadoresRapidos = distribuirRankingNpcRapido(clube, {
+        gols: Math.max(0, golsDoTime - golsUsuario - golsJaRegistrados),
+        jogos: contarJogosConcluidosTemporada(),
+        jogosLiga: contarJogosConcluidosTemporada(),
+        jogosReferencia: obterJogosReferenciaClube(estado.clubeId),
+        vitorias: 0,
+        jogosSemSofrer: 0,
+        desarmes: 0,
+        defesas: 0,
+      });
+      jogadoresRapidos.forEach((jogador) => {
+        const jogadorExibido =
+          jogadoresPorIdElenco.get(String(jogador.id)) ||
+          elenco.find(
+            (item) =>
+              String(item.posicao || "").toUpperCase() ===
+              String(jogador.posicao || "").toUpperCase(),
+          ) ||
+          elenco[0];
+        if (!jogadorExibido) return;
+        const atual = estatisticas.get(jogadorExibido.id) || {
+          gols: 0,
+          assistencias: 0,
+        };
+        atual.gols += Number(jogador.gols) || 0;
+        atual.assistencias += Number(jogador.assistencias) || 0;
+        estatisticas.set(jogadorExibido.id, atual);
+      });
+      const atualUsuario = estatisticas.get(estado.carreiraId) || {
+        gols: 0,
+        assistencias: 0,
+      };
+      atualUsuario.gols = Math.max(atualUsuario.gols, golsUsuario);
+      atualUsuario.assistencias = Math.max(
+        atualUsuario.assistencias,
+        assistenciasUsuario,
+      );
+      estatisticas.set(estado.carreiraId, atualUsuario);
+    }
     const somaGolsElenco = [...estatisticas.values()].reduce(
       (total, jogador) => total + jogador.gols,
       0,
