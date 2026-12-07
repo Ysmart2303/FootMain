@@ -12229,7 +12229,7 @@
     $("jja-simulacao-cancelar")?.addEventListener("click", fechar);
     $("jja-simular-restantes")?.addEventListener("click", () => {
       fechar();
-      simularRestantes(false, true);
+      simularRestantes(false, true, true);
     });
     $("jja-simular-carreira")?.addEventListener("click", () => {
       fechar();
