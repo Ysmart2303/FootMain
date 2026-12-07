@@ -5396,6 +5396,7 @@ html[data-theme="light"] .jja-fase {
 .jja-decisao-caixa > p { margin: 0 0 18px; color: #cbd5e1; line-height: 1.5; }
 .jja-decisao-caixa > .jja-decisao-aviso { margin: -8px 0 16px; color: #9ed0a5; font-size: .8rem; }
 .jja-decisao-opcoes { display: grid; gap: 9px; }
+.jja-decisao-opcoes[hidden] { display: none !important; pointer-events: none; }
 .jja-proxima-opcoes { display: grid; width: 100%; gap: 10px; }
 .jja-decisao-opcao,
 .jja-decisao-continuar,

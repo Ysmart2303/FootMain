@@ -11828,7 +11828,9 @@
         $("jja-decisao-contexto").textContent =
           "Uma oportunidade surgiu. Confirme para escolher sua ação.";
         $("jja-decisao-opcoes").hidden = true;
-        $("jja-decisao-confirmar-lance").hidden = false;
+        const confirmarLance = $("jja-decisao-confirmar-lance");
+        confirmarLance.disabled = false;
+        confirmarLance.hidden = false;
         $("jja-decisao-confirmar-lance").focus();
         return;
       }
@@ -11868,8 +11870,13 @@
           `<button type="button" class="jja-decisao-opcao" data-opcao="${indice}">${escapar(opcao.texto)}</button>`,
       )
       .join("");
+    opcoes.querySelectorAll("button").forEach((botao) => {
+      botao.disabled = false;
+    });
     opcoes.hidden = false;
-    $("jja-decisao-confirmar-lance").hidden = true;
+    const confirmarLance = $("jja-decisao-confirmar-lance");
+    confirmarLance.hidden = true;
+    confirmarLance.disabled = true;
     $("jja-decisao-voltar").hidden = fluxoDecisao.escolhaConfirmada;
     modal.hidden = false;
     opcoes.querySelector("button")?.focus();
@@ -12045,7 +12052,9 @@
   function configurarDecisoesPartida() {
     $("jja-decisao-confirmar-lance")?.addEventListener("click", () => {
       if (!fluxoDecisao || fluxoDecisao.decisaoRespondida) return;
-      $("jja-decisao-confirmar-lance").hidden = true;
+      const confirmarLance = $("jja-decisao-confirmar-lance");
+      confirmarLance.hidden = true;
+      confirmarLance.disabled = true;
       exibirLanceDecisao();
     });
     $("jja-decisao-opcoes")?.addEventListener("click", (evento) => {
@@ -12074,7 +12083,13 @@
           });
       }
       atualizarPlacarDecisao();
-      $("jja-decisao-opcoes").hidden = true;
+      const opcoes = $("jja-decisao-opcoes");
+      opcoes.hidden = true;
+      opcoes.querySelectorAll("button").forEach((opcao) => {
+        opcao.disabled = true;
+      });
+      $("jja-decisao-confirmar-lance").hidden = true;
+      $("jja-decisao-confirmar-lance").disabled = true;
       $("jja-decisao-voltar").hidden = true;
       $("jja-decisao-status").textContent = "Ação concluída";
       const fluxo = fluxoDecisao;
