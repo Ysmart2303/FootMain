@@ -8037,6 +8037,30 @@
       }
     });
 
+    if (competicao === "global" || competicao === "clube") {
+      const jogadorUsuario = obterJogador(
+        estado.carreiraId,
+        estado.nome,
+        estado.clubeId,
+        estado.posicao,
+      );
+      if (jogadorUsuario) {
+        jogadorUsuario.gols = Math.max(
+          jogadorUsuario.gols,
+          Number(
+            estado.estatisticas?.golsClube ?? estado.estatisticas?.gols,
+          ) || 0,
+        );
+        jogadorUsuario.assistencias = Math.max(
+          jogadorUsuario.assistencias,
+          Number(
+            estado.estatisticas?.assistenciasClube ??
+              estado.estatisticas?.assistencias,
+          ) || 0,
+        );
+      }
+    }
+
     if (
       competicao === "global" &&
       modoRapidoAtivo() &&
