@@ -1197,8 +1197,9 @@
           pontos.className = "jja-bola-de-ouro-pontos";
           detalhes.className = "jja-bola-de-ouro-detalhes";
           detalhes.hidden = true;
-          colocacao.textContent = `${indice + 1}º`;
-          colocacao.setAttribute("aria-label", `${indice + 1}º lugar`);
+          const posicaoRanking = Number(jogador.posicaoRanking) || indice + 1;
+          colocacao.textContent = `${posicaoRanking}º`;
+          colocacao.setAttribute("aria-label", `${posicaoRanking}º lugar`);
           nome.textContent = jogador.nome;
           clube.textContent = `${jogador.clube} · ${jogador.posicao}`;
           detalhesBotao.type = "button";
@@ -2078,7 +2079,7 @@
         )
       : 1;
     return Math.max(
-      0.03,
+      0.65,
       Math.min(
         0.99,
         chanceComAdaptacao *
@@ -2764,6 +2765,21 @@
             delete p.penaltis;
           }
         });
+        if (
+          estado.calendarioEstatisticoNpc?.versao !== 2 &&
+          estado.integrado &&
+          !estado.salvaOficialmente
+        ) {
+          const clubesTemporada = (estado.tabela || [])
+            .filter((time) => !String(time.id).startsWith("__rodada__"))
+            .map((time) => obterClube(time.id) || time)
+            .filter((clube) => clube.liga === estado.liga);
+          estado.calendarioEstatisticoNpc = gerarCalendarioEstatisticoNpc(
+            clubesTemporada,
+            estado.partidas,
+          );
+          salvar();
+        }
       }
     } catch (e) {
       console.warn("Save beta inválido; aguardando nova carreira.", e);
@@ -5220,6 +5236,10 @@
         salvaOficialmente: false,
       };
       prepararElencosLiga();
+      estado.calendarioEstatisticoNpc = gerarCalendarioEstatisticoNpc(
+        times,
+        partidas,
+      );
       salvar();
       renderizar();
       ocultarCarregamento();
@@ -5882,6 +5902,136 @@
         })),
     );
     return organizarElencoTitulares(elenco);
+  }
+
+  function gerarCalendarioEstatisticoNpc(clubes, partidas) {
+    const posicoesBolaDeOuro = new Set([
+      "CA",
+      "PE",
+      "PD",
+      "ME",
+      "MC",
+      "MD",
+    ]);
+    const jogadores = (clubes || [])
+      .flatMap((clube) => criarElencoLiga(clube))
+      .filter(
+        (jogador) =>
+          String(jogador.id) !== String(estado.carreiraId) &&
+          String(jogador.id).startsWith("real:") &&
+          posicoesBolaDeOuro.has(String(jogador.posicao || "").toUpperCase()),
+      )
+      .sort(
+        (a, b) =>
+          (Number(b.pesoRanking) || 1) - (Number(a.pesoRanking) || 1) ||
+          String(a.id).localeCompare(String(b.id)),
+      )
+      .slice(0, 15)
+      .map(({ id, nome, posicao, clubeId, pesoRanking, overall }) => ({
+        id,
+        nome,
+        posicao,
+        clubeId,
+        pesoRanking: Number(pesoRanking) || 1,
+        overall: Number(overall) || 0,
+      }));
+
+    const etapas = (partidas || []).map((partida, indice) => ({
+      indice,
+      competicao: partida.competicao || estado.liga,
+      jogadores: jogadores.map((jogador) => {
+        const posicao = String(jogador.posicao || "").toUpperCase();
+        const peso = Math.max(
+          0.7,
+          Math.min(1.4, Math.sqrt(jogador.pesoRanking) / 2.2),
+        );
+        const lambdaGols =
+          ({ CA: 0.2, PE: 0.14, PD: 0.14, ME: 0.07, MC: 0.06, MD: 0.07 }[
+            posicao
+          ] || 0.015) * peso;
+        const lambdaAssistencias =
+          ({ CA: 0.09, PE: 0.14, PD: 0.14, ME: 0.15, MC: 0.13, MD: 0.15 }[
+            posicao
+          ] || 0.035) * peso;
+        const sorteadorGols = criarSorteadorRanking(
+          `${estado.ano}:${estado.liga}:${indice}:${jogador.id}:gols`,
+        );
+        const sorteadorAssistencias = criarSorteadorRanking(
+          `${estado.ano}:${estado.liga}:${indice}:${jogador.id}:assistencias`,
+        );
+        return {
+          id: jogador.id,
+          gols: sortearPoissonRanking(lambdaGols, sorteadorGols),
+          assistencias: sortearPoissonRanking(
+            lambdaAssistencias,
+            sorteadorAssistencias,
+          ),
+        };
+      }),
+    }));
+
+    return {
+      versao: 2,
+      ano: Number(estado.ano),
+      liga: estado.liga,
+      jogadores,
+      etapas,
+    };
+  }
+
+  function obterEstatisticasCalendarioNpc(competicao = "global") {
+    const calendario = estado?.calendarioEstatisticoNpc;
+    if (
+      calendario?.versao !== 2 ||
+      Number(calendario.ano) !== Number(estado.ano) ||
+      !Array.isArray(calendario.jogadores) ||
+      !Array.isArray(calendario.etapas)
+    ) {
+      return new Map();
+    }
+
+    const etapasJogadas = calendario.etapas.filter((etapa) => {
+      const partida = estado.partidas?.[etapa.indice];
+      return (
+        partida?.status === "concluido" || partida?.status === "concluida"
+      );
+    });
+    const etapasConcluidas = etapasJogadas.filter(
+      (etapa) =>
+        competicao === "global" ||
+        competicao === "clube" ||
+        etapa.competicao === competicao,
+    );
+    const jogadoresCalendario = calendario.jogadores.filter(
+      (jogador) =>
+        competicao !== "clube" || String(jogador.clubeId) === String(estado.clubeId),
+    );
+    const totais = new Map(
+      jogadoresCalendario.map((jogador) => [
+        String(jogador.id),
+        {
+          ...jogador,
+          gols: 0,
+          assistencias: 0,
+          jogos: etapasConcluidas.length,
+          jogosLiga: etapasJogadas.filter(
+            (etapa) => etapa.competicao === estado.liga,
+          ).length,
+        },
+      ]),
+    );
+    etapasConcluidas.forEach((etapa) => {
+      (etapa.jogadores || []).forEach((estatistica) => {
+        const total = totais.get(String(estatistica.id));
+        if (!total) return;
+        total.gols += Math.max(0, Number(estatistica.gols) || 0);
+        total.assistencias += Math.max(
+          0,
+          Number(estatistica.assistencias) || 0,
+        );
+      });
+    });
+    return totais;
   }
 
   function calcularMultiplicadorAuge(idade) {
@@ -7763,7 +7913,12 @@
   }
 
   function eventosDaPartidaRanking(partidas) {
-    return partidas.flatMap((partida) => partida.eventosIndividuais || []);
+    return partidas.flatMap((partida) =>
+      (partida.eventosIndividuais || []).map((evento) => ({
+        ...evento,
+        competicao: partida.competicao || estado?.liga || "",
+      })),
+    );
   }
 
   function obterRankingsCompeticao(competicao) {
@@ -7812,6 +7967,7 @@
       (partida) =>
         partidaConcluida(partida) && partida.competicao !== estado?.liga,
     );
+    const estatisticasNpc = obterEstatisticasCalendarioNpc(competicao);
     let eventos = [];
     if (competicao === "global") {
       eventos = eventosDaPartidaRanking([...partidasLiga, ...partidasOutras]);
@@ -7853,14 +8009,32 @@
         evento.clubeId,
         evento.autorPosicao,
       );
-      if (autor) autor.gols++;
+      if (
+        autor &&
+        !(
+          (competicao === "global" || competicao === "clube" ||
+            evento.competicao === competicao) &&
+          estatisticasNpc.has(String(evento.autorId))
+        )
+      ) {
+        autor.gols++;
+      }
       const assistente = obterJogador(
         evento.assistenteId,
         evento.assistenteNome,
         evento.clubeId,
         evento.assistentePosicao,
       );
-      if (assistente) assistente.assistencias++;
+      if (
+        assistente &&
+        !(
+          (competicao === "global" || competicao === "clube" ||
+            evento.competicao === competicao) &&
+          estatisticasNpc.has(String(evento.assistenteId))
+        )
+      ) {
+        assistente.assistencias++;
+      }
     });
 
     if (
@@ -7911,16 +8085,52 @@
       }
     }
 
-    const montarRanking = (metrica, desempate) =>
-      [...jogadores.values()]
-        .filter((jogador) => jogador[metrica] > 0)
+    const calendarioDisponivelParaCompeticao =
+      competicao === "global" ||
+      competicao === "clube" ||
+      (estado?.partidas || []).some(
+        (partida) => (partida.competicao || estado?.liga) === competicao,
+      );
+    if (calendarioDisponivelParaCompeticao) {
+      estatisticasNpc.forEach((estatisticas) => {
+        const agregado = obterJogador(
+          estatisticas.id,
+          estatisticas.nome,
+          estatisticas.clubeId,
+          estatisticas.posicao,
+        );
+        if (!agregado) return;
+        agregado.gols = estatisticas.gols;
+        agregado.assistencias = estatisticas.assistencias;
+      });
+    }
+
+    const montarRanking = (metrica, desempate) => {
+      const idsClubesLiga = new Set(
+        (estado?.tabela || [])
+          .filter((time) => !String(time.id).startsWith("__rodada__"))
+          .map((time) => String(time.id)),
+      );
+      const idsConcorrentes = new Set([
+        ...[...jogadores.values()]
+          .filter((jogador) => idsClubesLiga.has(String(jogador.clubeId)))
+          .map((jogador) => String(jogador.id)),
+        ...estatisticasNpc.keys(),
+        String(estado?.carreiraId || ""),
+      ]);
+      return [...jogadores.values()]
+        .filter(
+          (jogador) =>
+            idsConcorrentes.has(String(jogador.id)) &&
+            (jogador[metrica] > 0 || estatisticasNpc.has(String(jogador.id))),
+        )
         .sort(
           (a, b) =>
             b[metrica] - a[metrica] ||
             b[desempate] - a[desempate] ||
             a.nome.localeCompare(b.nome, "pt-BR"),
         )
-        .slice(0, modoRapidoAtivo() && competicao === "global" ? 10 : 97)
+        .slice(0, 10)
         .map((jogador, indice) => ({
           ...jogador,
           posicao: indice + 1,
@@ -7930,6 +8140,7 @@
             jogador.clubeId ||
             "Clube",
         }));
+    };
 
     return {
       artilharia: montarRanking("gols", "assistencias"),
@@ -8149,6 +8360,7 @@
       (partida) =>
         partida.status === "concluida" || partida.status === "concluido",
     );
+      const estatisticasNpc = obterEstatisticasCalendarioNpc();
 
     partidas.forEach((partida) => {
       const competicao = partida.competicao || estado?.liga || "";
@@ -8201,12 +8413,24 @@
           obterClube(evento.clubeId)?.liga,
         );
         const autor = obterJogador(evento.autorId, evento.clubeId);
-        if (autor) {
+        if (
+          autor &&
+          !(
+            competicao === estado?.liga &&
+            estatisticasNpc.has(String(evento.autorId))
+          )
+        ) {
           autor.gols++;
           autor.golsPonderados += fator;
         }
         const assistente = obterJogador(evento.assistenteId, evento.clubeId);
-        if (assistente) {
+        if (
+          assistente &&
+          !(
+            competicao === estado?.liga &&
+            estatisticasNpc.has(String(evento.assistenteId))
+          )
+        ) {
           assistente.assistencias++;
           assistente.assistenciasPonderadas += fator;
         }
@@ -8297,6 +8521,22 @@
         agregado.defesas || 0,
         Number(jogador.defesas) || 0,
       );
+    });
+
+    estatisticasNpc.forEach((estatisticas) => {
+      const agregado = obterJogador(estatisticas.id, estatisticas.clubeId);
+      if (!agregado) return;
+      const fator = obterFatorDificuldadeCompeticao(
+        estado?.liga || "",
+        estado?.liga || "",
+      );
+      agregado.gols = estatisticas.gols;
+      agregado.assistencias = estatisticas.assistencias;
+      agregado.golsPonderados = estatisticas.gols * fator;
+      agregado.assistenciasPonderadas = estatisticas.assistencias * fator;
+      agregado.jogos = estatisticas.jogos;
+      agregado.jogosLiga = estatisticas.jogosLiga;
+      agregado.jogosReferencia = estado.rodadas.length;
     });
 
     cacheEstatisticasBolaDeOuro = { versao: versaoResultados, estatisticas };
@@ -8892,6 +9132,13 @@
       );
     });
     candidatosRapidos.forEach(({ jogador }) => adicionarCandidato(jogador));
+    const estatisticasNpc = obterEstatisticasCalendarioNpc();
+    estatisticasNpc.forEach((estatisticasNpcJogador) => {
+      adicionarCandidato(estatisticasNpcJogador);
+      const candidato = candidatos.get(String(estatisticasNpcJogador.id));
+      candidato.gols = estatisticasNpcJogador.gols;
+      candidato.assistencias = estatisticasNpcJogador.assistencias;
+    });
 
     const idUsuario = String(estado.carreiraId);
     const clubeUsuario = obterClube(estado.clubeId);
@@ -8920,6 +9167,25 @@
     );
     candidatosRapidos.forEach(({ jogador, estatisticas }) => {
       estatisticasPonderadas.set(String(jogador.id), estatisticas);
+    });
+    obterEstatisticasCalendarioNpc().forEach((estatisticasNpc) => {
+      const id = String(estatisticasNpc.id);
+      const dados = estatisticasPonderadas.get(id) || {};
+      const fatorLiga = obterFatorDificuldadeCompeticao(
+        estado.liga || "",
+        estado.liga || "",
+      );
+      estatisticasPonderadas.set(id, {
+        ...dados,
+        clubeId: estatisticasNpc.clubeId,
+        gols: estatisticasNpc.gols,
+        assistencias: estatisticasNpc.assistencias,
+        golsPonderados: estatisticasNpc.gols * fatorLiga,
+        assistenciasPonderadas: estatisticasNpc.assistencias * fatorLiga,
+        jogos: estatisticasNpc.jogos,
+        jogosLiga: estatisticasNpc.jogosLiga,
+        jogosReferencia: estado.rodadas.length,
+      });
     });
     temporada.trofeusIndividuais = (temporada.trofeusIndividuais || []).filter(
       (titulo) => titulo !== "Chuteira de Ouro",
@@ -9133,7 +9399,9 @@
           ["atacante", "meio-campista"].includes(jogador.categoria) &&
           jogador.jogosReferencia > 0 &&
           jogador.jogosLiga >= Math.ceil(jogador.jogosReferencia * 0.3) &&
-          jogador.temContribuicaoIndividual,
+          (jogador.temContribuicaoIndividual ||
+            jogador.ehUsuario ||
+            estatisticasNpc.has(String(jogador.id))),
       )
       .sort((a, b) => {
         const diferenca = b.pontuacao - a.pontuacao;
@@ -9189,6 +9457,7 @@
           ? 1
           : 0),
       jogadores: avaliados.slice(0, 10).map((jogador) => ({
+        posicaoRanking: avaliados.indexOf(jogador) + 1,
         nome: jogador.nome || "Jogador",
         clube: jogador.clube?.nome || jogador.clubeId || "Clube não informado",
         pontuacao: jogador.pontuacao,
@@ -11534,6 +11803,14 @@
             "[FootMain] Falha ao concluir partida com decisões:",
             erro,
           );
+          fluxoDecisao = null;
+          decisaoEmAndamento = false;
+          bloqueioAcoesPartida = false;
+          informar(
+            `Não foi possível concluir a partida: ${erro.message || erro}`,
+            true,
+          );
+          renderizar();
         }
       })();
     }
@@ -11616,7 +11893,18 @@
     $("jja-proxima-cancelar")?.addEventListener("click", fechar);
     $("jja-proxima-jogar")?.addEventListener("click", () => {
       fechar();
-      simularProxima();
+      simularProxima().catch((erro) => {
+        console.error("[FootMain] Falha ao iniciar a partida:", erro);
+        fluxoDecisao = null;
+        decisaoEmAndamento = false;
+        bloqueioAcoesPartida = false;
+        ocultarCarregamento();
+        informar(
+          `Não foi possível iniciar a partida: ${erro.message || erro}`,
+          true,
+        );
+        renderizar();
+      });
     });
     $("jja-proxima-simular")?.addEventListener("click", () => {
       fechar();
@@ -11855,13 +12143,25 @@
     const times = clubesDisponiveis();
     const meuClube = pelaSelecao
       ? typeof SELECOES !== "undefined"
-        ? SELECOES.find((selecao) => selecao.id === estado.nacionalidade)
+        ? SELECOES.find((selecao) => selecao.id === estado.nacionalidade) || {
+            id: estado.nacionalidade,
+            nome: estado.nacionalidade || "Seleção",
+          }
         : null
       : times.find((clube) => clube.id === estado.clubeId);
     const adversario =
+      (pelaSelecao && typeof SELECOES !== "undefined"
+        ? SELECOES.find((selecao) => selecao.id === partida.adversarioId)
+        : null) ||
       times.find((clube) => clube.id === partida.adversarioId) ||
       (typeof CLUBES_REGIONAIS !== "undefined"
         ? CLUBES_REGIONAIS.find((clube) => clube.id === partida.adversarioId)
+        : null) ||
+      (pelaSelecao
+        ? {
+            id: partida.adversarioId || `${estado.nacionalidade}-adversario`,
+            nome: partida.adversarioNome || "Seleção adversária",
+          }
         : null);
     if (!meuClube || (!pelaSelecao && !adversario)) {
       bloquearAcoesPartida();
@@ -11915,8 +12215,12 @@
       const placarInicial = {
         golsCasa: sortearPoisson(Math.max(0.25, 1.35 + deltaPlacar * 0.55)),
         golsFora: sortearPoisson(Math.max(0.25, 1.15 - deltaPlacar * 0.45)),
-        casaNome: partida.casa ? meuClube.nome : (adversario.nome || partida.adversarioNome || "Adversário"),
-        foraNome: partida.casa ? (adversario.nome || partida.adversarioNome || "Adversário") : meuClube.nome,
+        casaNome: partida.casa
+          ? meuClube.nome || "Seleção"
+          : adversario?.nome || partida.adversarioNome || "Adversário",
+        foraNome: partida.casa
+          ? adversario?.nome || partida.adversarioNome || "Adversário"
+          : meuClube.nome || "Seleção",
         meuLado: partida.casa ? "casa" : "fora",
       };
       fluxoDecisao = {
