@@ -12661,7 +12661,7 @@
       }
     }
 
-    await processarFilaModaisTitulos();
+    if (!simulandoCarreira) await processarFilaModaisTitulos();
     filaModaisPartida = [];
   }
 
@@ -13073,7 +13073,11 @@
       const carreiraEncerradaAgora =
         estado.idade >= estado.idadeLimite || temporada.lesaoCarreira;
       atualizarCampoAnoInicial(carreira, [...historicoCarreira, temporada]);
-      if (carreiraEncerradaAgora && typeof mostrarResumoFinal === "function") {
+      if (
+        carreiraEncerradaAgora &&
+        !simulandoCarreira &&
+        typeof mostrarResumoFinal === "function"
+      ) {
         mostrarResumoFinal(
           estado.nome,
           estado.idadeLimite,
@@ -14509,7 +14513,7 @@
         if (!estado.salvaOficialmente) {
           await mostrarCarregamento(`Simulando a temporada ${estado.ano}...`);
           try {
-            await simularRestantes(true);
+            await simularRestantes(true, false, true);
           } finally {
             ocultarCarregamento();
           }
