@@ -5349,6 +5349,29 @@ html[data-theme="light"] .jja-fase {
 .jja-decisao-placar strong { font-size: 1.55rem; white-space: nowrap; color: var(--text-primary, #f8fafc); }
 .jja-decisao-placar strong small { font-size: .9rem; opacity: .65; padding: 0 3px; }
 .jja-decisao-time { min-width: 0; overflow-wrap: anywhere; font-size: .82rem; font-weight: 650; color: var(--text-primary, #f8fafc); }
+.jja-decisao-relogio {
+    display: flex;
+    justify-content: center;
+    align-items: baseline;
+    gap: 9px;
+    margin: -6px 0 16px;
+    color: #9ed0a5;
+}
+.jja-decisao-relogio strong { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.jja-decisao-relogio span { font-size: .8rem; }
+.jja-decisao-velocidade {
+    min-width: 42px;
+    padding: 4px 8px;
+    border: 1px solid rgba(158, 208, 165, .5);
+    border-radius: 8px;
+    background: rgba(34, 197, 94, .12);
+    color: inherit;
+    font: inherit;
+    font-size: .8rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+.jja-decisao-velocidade:hover { background: rgba(34, 197, 94, .24); }
 .jja-decisao-progresso {
     display: block;
     margin-bottom: 12px;
@@ -5404,6 +5427,8 @@ html[data-theme="light"] .jja-decisao-caixa {
     box-shadow: 0 24px 60px rgba(44, 75, 48, .2);
 }
 html[data-theme="light"] .jja-decisao-progresso { color: #4b8155; }
+html[data-theme="light"] .jja-decisao-relogio { color: #4b8155; }
+html[data-theme="light"] .jja-decisao-velocidade { border-color: rgba(67, 126, 83, .4); }
 html[data-theme="light"] .jja-decisao-placar strong,
 html[data-theme="light"] .jja-decisao-time { color: #243326; }
 html[data-theme="light"] .jja-decisao-icone { border-color: rgba(67, 126, 83, .35); background: rgba(74, 145, 91, .1); }

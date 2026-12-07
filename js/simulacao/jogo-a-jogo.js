@@ -6432,6 +6432,29 @@
     );
   }
 
+  function agruparMinutosGols(minutosGols, golsCasa, golsFora) {
+    const minutosPorLado = { casa: [], fora: [] };
+    if (Array.isArray(minutosGols)) {
+      minutosGols.forEach((gol) => {
+        if (gol?.lado === "casa" || gol?.lado === "fora")
+          minutosPorLado[gol.lado].push(Number(gol.minuto));
+      });
+    }
+
+    ["casa", "fora"].forEach((lado) => {
+      const gols = lado === "casa" ? golsCasa : golsFora;
+      const minutos = minutosPorLado[lado]
+        .map((minuto) => Math.floor(minuto))
+        .filter((minuto) => Number.isFinite(minuto) && minuto >= 1 && minuto <= 90)
+        .slice(0, gols);
+      while (minutos.length < gols)
+        minutos.push(1 + Math.floor(Math.random() * 90));
+      minutos.sort((a, b) => a - b);
+      minutosPorLado[lado] = minutos;
+    });
+    return minutosPorLado;
+  }
+
   function gerarEventosIndividuaisLiga(
     partidaId,
     casaId,
@@ -6602,6 +6625,10 @@
           id: `${partidaId}:${time.lado}:${indice + 1}`,
           partidaId,
           clubeId: time.clubeId,
+          lado: time.lado,
+          minuto:
+            Number(opcoes.minutosGols?.[time.lado]?.[indice]) ||
+            1 + Math.floor(Math.random() * 90),
           autorId: autor.id,
           autorNome: autor.nome,
           autorPosicao: autor.posicao,
@@ -10536,6 +10563,11 @@
       }
     }
 
+    const minutosGols = agruparMinutosGols(
+      interacao?.minutosGols,
+      golsCasa,
+      golsFora,
+    );
     if (!pelaSelecao && partida.tipo === "liga")
       registrarResultado(casa, fora, golsCasa, golsFora);
     if (!pelaSelecao && partida.tipo === "liga") {
@@ -10550,6 +10582,7 @@
           jogadorParticipou: participou && !motivoAusencia,
           golsJogador,
           assistenciasJogador: assistJogador,
+          minutosGols,
           partida,
         },
       );
@@ -10601,6 +10634,7 @@
           jogadorParticipou: participou && !motivoAusencia,
           golsJogador,
           assistenciasJogador: assistJogador,
+          minutosGols,
           partida,
         },
       );
@@ -10890,6 +10924,9 @@
       hatTrick,
       amarelo,
       vermelho,
+      minutosGols: ["casa", "fora"].flatMap((lado) =>
+        minutosGols[lado].map((minuto) => ({ lado, minuto })),
+      ),
       penaltis: partida.penaltis || null,
       resumoTorneio,
       situacaoAdicional: [
@@ -11678,20 +11715,7 @@
   }
   function obterPlacarAtualDecisao() {
     const fluxo = fluxoDecisao;
-    if (!fluxo?.placarInicial) return null;
-    const base = fluxo.placarInicial;
-    const resultado = fluxo.resultado || {};
-    const golsCriadosPeloJogador =
-      Math.max(0, Number(resultado.gols) || 0) +
-      Math.max(0, Number(resultado.assistencias) || 0) +
-      Math.max(0, Number(resultado.golsEquipeCriados) || 0);
-    const meuLado = base.meuLado;
-    return {
-      // O placar-base é imutável: as decisões podem acrescentar gols,
-      // mas ações defensivas não removem gols já registrados.
-      golsCasa: Math.max(0, base.golsCasa + (meuLado === "casa" ? golsCriadosPeloJogador : 0)),
-      golsFora: Math.max(0, base.golsFora + (meuLado === "fora" ? golsCriadosPeloJogador : 0)),
-    };
+    return fluxo?.placarAoVivo || null;
   }
 
   function atualizarPlacarDecisao() {
@@ -11704,6 +11728,119 @@
       <strong>${placar.golsCasa} <small>×</small> ${placar.golsFora}</strong>
       <span class="jja-decisao-time">${escapar(base.foraNome)}</span>`;
     elemento.setAttribute("aria-label", `Placar: ${base.casaNome} ${placar.golsCasa}, ${base.foraNome} ${placar.golsFora}`);
+  }
+
+  function criarAgendaPartida(placarInicial, lances) {
+    const minutosOcupados = new Set();
+    const agenda = [];
+    const sortearMinuto = () => {
+      let minuto;
+      do {
+        minuto = 2 + Math.floor(Math.random() * 87);
+      } while (minutosOcupados.has(minuto));
+      minutosOcupados.add(minuto);
+      return minuto;
+    };
+
+    lances.forEach(() => {
+      agenda.push({ tipo: "lance", minuto: sortearMinuto() });
+    });
+    ["casa", "fora"].forEach((lado) => {
+      const gols = Math.max(0, Number(placarInicial[`gols${lado === "casa" ? "Casa" : "Fora"}`]) || 0);
+      for (let indiceGol = 0; indiceGol < gols; indiceGol++) {
+        agenda.push({ tipo: "gol", lado, minuto: sortearMinuto() });
+      }
+    });
+    agenda.sort((a, b) => a.minuto - b.minuto);
+    let indiceLance = 0;
+    agenda.forEach((evento) => {
+      if (evento.tipo === "lance") evento.indiceLance = indiceLance++;
+    });
+    return agenda;
+  }
+
+  function pararRelogioPartida() {
+    if (fluxoDecisao?.relogio) {
+      clearInterval(fluxoDecisao.relogio);
+      fluxoDecisao.relogio = null;
+    }
+  }
+
+  function atualizarRelogioPartida() {
+    const fluxo = fluxoDecisao;
+    if (!fluxo) return;
+    $("jja-decisao-minuto").textContent = `${fluxo.minuto}'`;
+  }
+
+  function atualizarBotaoVelocidade() {
+    const botao = $("jja-decisao-velocidade");
+    const velocidade = fluxoDecisao?.velocidade || 1;
+    botao.textContent = `${velocidade}×`;
+    botao.setAttribute("aria-label", `Velocidade do relógio: ${velocidade}×`);
+    botao.setAttribute("aria-pressed", String(velocidade === 2));
+  }
+
+  function iniciarRelogioPartida() {
+    const fluxo = fluxoDecisao;
+    if (!fluxo || fluxo.relogio) return;
+    $("jja-decisao-status").textContent = "Partida em andamento";
+    $("jja-decisao-titulo").textContent = "Partida em andamento";
+    $("jja-decisao-contexto").textContent =
+      "Acompanhe o jogo. Uma chance aparecerá para você decidir.";
+    $("jja-decisao-opcoes").hidden = true;
+    $("jja-decisao-confirmar-lance").hidden = true;
+    $("jja-decisao-feedback").textContent = "";
+    $("jja-decisao-progresso").textContent = "Relógio da partida";
+    atualizarPlacarDecisao();
+    atualizarRelogioPartida();
+    atualizarBotaoVelocidade();
+
+    fluxo.relogio = setInterval(() => {
+      const proximoMinuto = Math.min(90, fluxo.minuto + fluxo.velocidade);
+      const proximoEvento = fluxo.agenda[fluxo.indiceAgenda];
+      fluxo.minuto =
+        proximoEvento && proximoEvento.minuto <= proximoMinuto
+          ? proximoEvento.minuto
+          : proximoMinuto;
+      atualizarRelogioPartida();
+      while (
+        fluxo.indiceAgenda < fluxo.agenda.length &&
+        fluxo.agenda[fluxo.indiceAgenda].minuto <= fluxo.minuto
+      ) {
+        const evento = fluxo.agenda[fluxo.indiceAgenda];
+        fluxo.indiceAgenda++;
+        if (evento.tipo === "gol") {
+          fluxo.placarAoVivo[evento.lado === "casa" ? "golsCasa" : "golsFora"]++;
+          fluxo.golsPartida.push({ lado: evento.lado, minuto: evento.minuto });
+          $("jja-decisao-feedback").textContent =
+            `Gol do ${evento.lado === "casa" ? fluxo.placarInicial.casaNome : fluxo.placarInicial.foraNome}!`;
+          atualizarPlacarDecisao();
+          continue;
+        }
+
+        pararRelogioPartida();
+        fluxo.indiceLance = evento.indiceLance;
+        const lance = fluxo.lances[evento.indiceLance];
+        $("jja-decisao-status").textContent = "Chance de gol";
+        $("jja-decisao-progresso").textContent =
+          `Lance ${evento.indiceLance + 1} de ${fluxo.lances.length} · ${fluxo.minuto}'`;
+        $("jja-decisao-titulo").textContent = lance.titulo;
+        $("jja-decisao-contexto").textContent =
+          "Uma oportunidade surgiu. Confirme para escolher sua ação.";
+        $("jja-decisao-opcoes").hidden = true;
+        $("jja-decisao-confirmar-lance").hidden = false;
+        $("jja-decisao-confirmar-lance").focus();
+        return;
+      }
+
+      if (fluxo.minuto >= 90) {
+        fluxo.minuto = 90;
+        atualizarRelogioPartida();
+        $("jja-decisao-status").textContent = "Fim de jogo";
+        pararRelogioPartida();
+        encerrarDecisoesPartida(true);
+      }
+    }, 1000);
   }
 
   function exibirLanceDecisao() {
@@ -11719,7 +11856,8 @@
     const modal = $("jja-modal-decisao");
     const opcoes = $("jja-decisao-opcoes");
     $("jja-decisao-progresso").textContent =
-      `Lance ${fluxoDecisao.indiceLance + 1} de ${fluxoDecisao.lances.length}`;
+      `Lance ${fluxoDecisao.indiceLance + 1} de ${fluxoDecisao.lances.length} · ${fluxoDecisao.minuto}'`;
+    $("jja-decisao-status").textContent = "Escolha sua ação";
     atualizarPlacarDecisao();
     $("jja-decisao-titulo").textContent = lance.titulo;
     $("jja-decisao-contexto").textContent = lance.contexto;
@@ -11731,12 +11869,8 @@
       )
       .join("");
     opcoes.hidden = false;
+    $("jja-decisao-confirmar-lance").hidden = true;
     $("jja-decisao-voltar").hidden = fluxoDecisao.escolhaConfirmada;
-    $("jja-decisao-continuar").hidden = true;
-    $("jja-decisao-continuar").textContent =
-      fluxoDecisao.indiceLance + 1 < fluxoDecisao.lances.length
-        ? "Próximo lance"
-        : "Concluir e jogar partida";
     modal.hidden = false;
     opcoes.querySelector("button")?.focus();
   }
@@ -11869,6 +12003,7 @@
   function encerrarDecisoesPartida(jogarPartida) {
     const fluxo = fluxoDecisao;
     if (!fluxo || (!jogarPartida && fluxo.escolhaConfirmada)) return;
+    pararRelogioPartida();
     $("jja-modal-decisao").hidden = true;
     fluxoDecisao = null;
     decisaoEmAndamento = false;
@@ -11881,7 +12016,12 @@
           await simularPartida(
             fluxo.indice,
             true,
-            { participou: fluxo.participou, ...fluxo.resultado, placarInicial: fluxo.placarInicial },
+            {
+              participou: fluxo.participou,
+              ...fluxo.resultado,
+              placarInicial: fluxo.placarInicial,
+              minutosGols: fluxo.golsPartida,
+            },
             { interativo: true },
           );
         } catch (erro) {
@@ -11903,6 +12043,11 @@
   }
 
   function configurarDecisoesPartida() {
+    $("jja-decisao-confirmar-lance")?.addEventListener("click", () => {
+      if (!fluxoDecisao || fluxoDecisao.decisaoRespondida) return;
+      $("jja-decisao-confirmar-lance").hidden = true;
+      exibirLanceDecisao();
+    });
     $("jja-decisao-opcoes")?.addEventListener("click", (evento) => {
       const botao = evento.target.closest("[data-opcao]");
       if (!botao || !fluxoDecisao) return;
@@ -11911,22 +12056,38 @@
       if (!opcao || fluxoDecisao.decisaoRespondida) return;
       fluxoDecisao.decisaoRespondida = true;
       fluxoDecisao.escolhaConfirmada = true;
+      const resultado = fluxoDecisao.resultado;
+      const golsAntes =
+        resultado.gols + resultado.assistencias + resultado.golsEquipeCriados;
       $("jja-decisao-feedback").textContent = resolverDecisao(opcao);
+      const golsMarcados =
+        resultado.gols + resultado.assistencias + resultado.golsEquipeCriados - golsAntes;
+      if (golsMarcados > 0) {
+        const lado = fluxoDecisao.placarInicial.meuLado;
+        fluxoDecisao.placarAoVivo[
+          lado === "casa" ? "golsCasa" : "golsFora"
+        ] += golsMarcados;
+        for (let indiceGol = 0; indiceGol < golsMarcados; indiceGol++)
+          fluxoDecisao.golsPartida.push({
+            lado,
+            minuto: fluxoDecisao.minuto,
+          });
+      }
       atualizarPlacarDecisao();
       $("jja-decisao-opcoes").hidden = true;
       $("jja-decisao-voltar").hidden = true;
-      $("jja-decisao-continuar").hidden = false;
-      $("jja-decisao-continuar").focus();
+      $("jja-decisao-status").textContent = "Ação concluída";
+      const fluxo = fluxoDecisao;
+      setTimeout(() => {
+        if (fluxoDecisao !== fluxo) return;
+        fluxo.decisaoRespondida = false;
+        iniciarRelogioPartida();
+      }, 1200);
     });
-    $("jja-decisao-continuar")?.addEventListener("click", () => {
+    $("jja-decisao-velocidade")?.addEventListener("click", () => {
       if (!fluxoDecisao) return;
-      fluxoDecisao.indiceLance++;
-      if (fluxoDecisao.indiceLance >= fluxoDecisao.lances.length)
-        encerrarDecisoesPartida(true);
-      else {
-        fluxoDecisao.decisaoRespondida = false;
-        exibirLanceDecisao();
-      }
+      fluxoDecisao.velocidade = fluxoDecisao.velocidade === 1 ? 2 : 1;
+      atualizarBotaoVelocidade();
     });
     $("jja-decisao-voltar")?.addEventListener("click", () =>
       encerrarDecisoesPartida(false),
@@ -12313,8 +12474,15 @@
         indice,
         participou: true,
         placarInicial,
+        placarAoVivo: { golsCasa: 0, golsFora: 0 },
+        golsPartida: [],
         lances,
         indiceLance: 0,
+        minuto: 0,
+        velocidade: 1,
+        agenda: criarAgendaPartida(placarInicial, lances),
+        indiceAgenda: 0,
+        relogio: null,
         escolhaConfirmada: false,
         decisaoRespondida: false,
         resultado: {
@@ -12333,7 +12501,8 @@
     } finally {
       ocultarCarregamento();
     }
-    exibirLanceDecisao();
+    $("jja-modal-decisao").hidden = false;
+    iniciarRelogioPartida();
   }
 
   async function simularRestantes(
@@ -14063,9 +14232,35 @@
         : "❌ Derrota nos pênaltis";
       blocoPenaltisUltima = `<p class="jja-penaltis-resumo"><strong>Pênaltis:</strong> ${penaltisUltima.golsCasa} × ${penaltisUltima.golsFora} · ${resultadoTexto}</p>`;
     }
+    const eventosGolsUltima = Array.isArray(ultimaPartida?.minutosGols)
+      ? ultimaPartida.minutosGols
+      : Array.isArray(partidaSalva?.eventosIndividuais)
+        ? partidaSalva.eventosIndividuais
+        : null;
+    const golsPorLadoUltima = { casa: [], fora: [] };
+    (eventosGolsUltima || []).forEach((gol) => {
+      if (gol?.lado !== "casa" && gol?.lado !== "fora") return;
+      const minuto = Math.floor(Number(gol.minuto));
+      if (Number.isFinite(minuto) && minuto >= 1 && minuto <= 90)
+        golsPorLadoUltima[gol.lado].push(minuto);
+    });
+    const resumoMinutosGols = ["casa", "fora"]
+      .filter((lado) => golsPorLadoUltima[lado].length)
+      .map(
+        (lado) =>
+          `${lado === "casa" ? "Casa" : "Fora"} ${golsPorLadoUltima[lado]
+            .sort((a, b) => a - b)
+            .map((minuto) => `${minuto}'`)
+            .join(", ")}`,
+      )
+      .join(" · ");
+    const blocoMinutosGols = eventosGolsUltima
+      ? `<section class="jja-resumo-secao jja-resumo-gols"><h4>Minutos dos gols</h4><p>${resumoMinutosGols || "Sem gols"}</p></section>`
+      : "";
 
     $("jja-ultima").innerHTML = ultimaPartida
       ? `<div class="jja-resumo-placar">${escapar(ultimaPartida.resumo)}</div>
+         ${blocoMinutosGols}
          <section class="jja-resumo-secao">
            <h4>${ultimaPartida.participou ? "Sua atuação" : "Participação"}</h4>
            <div class="jja-resumo-estatisticas jja-resumo-estatisticas-destaque">

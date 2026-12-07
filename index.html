@@ -605,6 +605,11 @@
         <div class="jja-decisao-caixa" role="dialog" aria-modal="true" aria-labelledby="jja-decisao-titulo" aria-describedby="jja-decisao-contexto" tabindex="-1">
             <span class="jja-decisao-progresso" id="jja-decisao-progresso"></span>
             <div class="jja-decisao-placar" id="jja-decisao-placar" aria-live="polite" aria-label="Placar parcial"></div>
+            <div class="jja-decisao-relogio" aria-live="polite">
+                <strong id="jja-decisao-minuto">0'</strong>
+                <span id="jja-decisao-status">Partida em andamento</span>
+                <button type="button" id="jja-decisao-velocidade" class="jja-decisao-velocidade" aria-label="Velocidade do relógio: 1×" aria-pressed="false">1×</button>
+            </div>
             <span class="jja-decisao-icone" aria-hidden="true">⚽</span>
             <h3 id="jja-decisao-titulo">Decisão da partida</h3>
             <p id="jja-decisao-contexto"></p>
@@ -612,8 +617,8 @@
             <div id="jja-decisao-opcoes" class="jja-decisao-opcoes"></div>
             <p id="jja-decisao-feedback" class="jja-decisao-feedback" aria-live="polite"></p>
             <div class="jja-decisao-acoes">
+                <button type="button" id="jja-decisao-confirmar-lance" class="jja-decisao-continuar" hidden>Confirmar lance</button>
                 <button type="button" id="jja-decisao-voltar" class="jja-decisao-voltar">Desistir antes da primeira escolha</button>
-                <button type="button" id="jja-decisao-continuar" class="jja-decisao-continuar" hidden>Próximo lance</button>
             </div>
         </div>
     </div>
