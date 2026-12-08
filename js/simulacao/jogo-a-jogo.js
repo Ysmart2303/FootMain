@@ -14538,6 +14538,122 @@
     );
   }
 
+  function renderizarCalendarioTemporada(calendarioEl) {
+    const partidas = estado.partidas.filter((partida) => !ehPartidaDeIA(partida));
+    const clube = clubesDisponiveis().find((item) => item.id === estado.clubeId);
+    const equipeSelecao =
+      typeof SELECOES !== "undefined"
+        ? SELECOES.find((item) => item.id === estado.nacionalidade)
+        : null;
+    const obterDataPartida = (partida) => {
+      const valor = partida?.data;
+      if (valor == null || valor === "") return null;
+      const texto = String(valor).trim();
+      const timestamp = typeof valor === "number"
+        ? valor
+        : /^\d{10,}$/.test(texto)
+          ? Number(texto)
+          : Date.parse(texto);
+      const data = new Date(timestamp);
+      return Number.isFinite(data.getTime()) ? data : null;
+    };
+    const partidasComData = partidas
+      .map((partida) => ({ partida, data: obterDataPartida(partida) }))
+      .filter((item) => item.data);
+    const datas = partidasComData.map((item) => item.data);
+    const primeiroMes = datas.length
+      ? Math.min(...datas.map((data) => data.getUTCFullYear() * 12 + data.getUTCMonth()))
+      : Number(estado.ano) * 12;
+    const ultimoMes = datas.length
+      ? Math.max(...datas.map((data) => data.getUTCFullYear() * 12 + data.getUTCMonth()))
+      : primeiroMes;
+    const proximaPartida = partidasComData
+      .filter(({ partida }) =>
+        partida.status !== "cancelada" && partida.status !== "bloqueada",
+      )
+      .sort((a, b) => a.data - b.data)[0];
+    const mesInicial = proximaPartida
+      ? proximaPartida.data.getUTCFullYear() * 12 +
+        proximaPartida.data.getUTCMonth()
+      : primeiroMes;
+    let mesAtual = Number(calendarioEl.dataset.mes);
+    if (!Number.isFinite(mesAtual)) mesAtual = mesInicial;
+    mesAtual = Math.max(primeiroMes, Math.min(ultimoMes, mesAtual));
+    calendarioEl.dataset.mes = String(mesAtual);
+
+    const ano = Math.floor(mesAtual / 12);
+    const mes = mesAtual % 12;
+    const primeiroDia = new Date(Date.UTC(ano, mes, 1));
+    const diasNoMes = new Date(Date.UTC(ano, mes + 1, 0)).getUTCDate();
+    const deslocamento = (primeiroDia.getUTCDay() + 6) % 7;
+    const quantidadeCelulas = Math.ceil((deslocamento + diasNoMes) / 7) * 7;
+    const partidasPorDia = new Map();
+    partidasComData.forEach(({ partida, data }) => {
+      if (data.getUTCFullYear() !== ano || data.getUTCMonth() !== mes) return;
+      const chave = data.getUTCDate();
+      if (!partidasPorDia.has(chave)) partidasPorDia.set(chave, []);
+      partidasPorDia.get(chave).push(partida);
+    });
+
+    const celulas = Array.from({ length: quantidadeCelulas }, (_, indice) => {
+      const dia = indice - deslocamento + 1;
+      if (dia < 1 || dia > diasNoMes) return '<div class="jja-cal-dia jja-cal-dia--vazio" aria-hidden="true"></div>';
+      const eventos = (partidasPorDia.get(dia) || []).map((partida) => {
+        const anterior = Number(partida.fase) > 1
+          ? partidas.find((item) =>
+              item.torneioId === partida.torneioId &&
+              Number(item.fase) === Number(partida.fase) - 1,
+            )
+          : null;
+        const confrontoOculto =
+          partida.status === "bloqueada" ||
+          (anterior && anterior.status !== "concluida");
+        const adversario = partida.tipo === "selecao"
+          ? SELECOES.find((item) => item.id === partida.adversarioId)
+          : clubesDisponiveis().find((clubeItem) => clubeItem.id === partida.adversarioId);
+        const nomeMeuTime = partida.tipo === "selecao"
+          ? equipeSelecao?.nome || "Seleção"
+          : clube?.nome || "Clube";
+        const nomeAdv = adversario?.nome || partida.adversarioNome || "Adversário";
+        const resultado = partida.status === "concluida"
+          ? `${partida.golsCasa}–${partida.golsFora}${partida.penaltis ? ` · Pên. ${partida.penaltis.golsCasa}–${partida.penaltis.golsFora}` : ""}${partida.motmJogador ? " · MOTM" : ""}${partida.motivoAusencia ? ` · Ausente: ${partida.motivoAusencia}` : ""}`
+          : partida.status === "cancelada"
+            ? "Eliminado"
+            : confrontoOculto
+              ? "Aguardando classificação"
+              : "Agendado";
+        const escudoAdversario = confrontoOculto
+          ? `<span class="jja-cal-adversario-pendente" role="img" aria-label="Adversário a definir">?</span>`
+          : htmlEscudoClube(
+              adversario || { id: partida.adversarioId, nome: nomeAdv },
+              "mini",
+              "jja-cal-adversario-escudo",
+            );
+        const rotuloAdversario = confrontoOculto ? "Adversário a definir" : `Adversário: ${nomeAdv}`;
+        return `<div class="jja-cal-evento${partida.status === "concluida" ? " jja-cal-evento--feito" : ""}${confrontoOculto ? " jja-cal-evento--oculto" : ""}" title="${escapar(partida.competicao)} · ${escapar(rotuloAdversario)}">
+          <strong>${ehPartidaFinal(partida) ? "🏆 " : ""}${escapar(partida.competicao)}</strong>
+          <div class="jja-cal-adversario" aria-label="${escapar(rotuloAdversario)}">${escudoAdversario}</div>
+          <small>${escapar(resultado)}</small>
+        </div>`;
+      }).join("");
+      return `<div class="jja-cal-dia${eventos ? " jja-cal-dia--com-jogo" : ""}"><span class="jja-cal-numero">${dia}</span><div class="jja-cal-eventos">${eventos}</div></div>`;
+    }).join("");
+
+    const nomeMes = primeiroDia.toLocaleDateString("pt-BR", {
+      month: "long",
+      timeZone: "UTC",
+    });
+    calendarioEl.innerHTML = `<div class="jja-cal-controles">
+      <button type="button" data-calendario-passo="-1" aria-label="Mês anterior" ${mesAtual <= primeiroMes ? "disabled" : ""}>‹</button>
+      <h3>${nomeMes} ${ano}</h3>
+      <button type="button" data-calendario-passo="1" aria-label="Próximo mês" ${mesAtual >= ultimoMes ? "disabled" : ""}>›</button>
+    </div>
+    <div class="jja-cal-grade" role="grid" aria-label="Calendário de partidas de ${nomeMes} ${ano}">
+      ${["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map((dia) => `<div class="jja-cal-semana" role="columnheader">${dia}</div>`).join("")}
+      ${celulas}
+    </div>`;
+  }
+
   function renderizar() {
     if (simulandoCarreira) return;
     const ativo = !!estado;
@@ -14924,47 +15040,7 @@
     const calendarioEl = $("jja-calendario");
     const painelCalendario = calendarioEl?.closest("details");
     if (calendarioEl && (!painelCalendario || painelCalendario.open)) {
-      calendarioEl.innerHTML = `<div class="jja-lista-jogos">${estado.partidas
-        .filter((p) => !ehPartidaDeIA(p))
-        .map((p) => {
-          const adv = clubesDisponiveis().find((c) => c.id === p.adversarioId);
-          const nomeCasa = p.casa
-            ? p.tipo === "selecao"
-              ? equipeSelecao?.nome
-              : clube?.nome
-            : adv?.nome || p.adversarioNome;
-          const nomeFora = p.casa
-            ? adv?.nome || p.adversarioNome
-            : p.tipo === "selecao"
-              ? equipeSelecao?.nome
-              : clube?.nome;
-
-          // Pênaltis aparecem no status da partida concluída
-          const penaltisInfo =
-            p.status === "concluida" && p.penaltis
-              ? ` · Pên. ${p.penaltis.golsCasa}–${p.penaltis.golsFora}`
-              : "";
-          const status =
-            p.status === "concluida"
-              ? `${p.golsCasa}–${p.golsFora}${penaltisInfo}${p.motmJogador ? " · MOTM" : ""}${p.motivoAusencia ? ` · Ausente: ${p.motivoAusencia}` : ""}`
-              : p.status === "cancelada"
-                ? "Eliminado"
-                : p.status === "bloqueada"
-                  ? "Aguardando classificação"
-                  : "Agendado";
-
-          return `<div class="jja-jogo ${p.status === "concluida" ? "jja-jogo--feito" : ""}">
-                <span class="jja-jogo-num">${p.data ? new Date(p.data).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : String(p.numero).padStart(2, "0")}</span>
-                <span class="jja-jogo-adversario">
-                  ${ehPartidaFinal(p) ? "🏆 " : ""}${escapar(p.competicao)} ·
-                  <span class="jja-confronto-equipe">${htmlEscudoClube(p.casa ? clube : adv || { nome: nomeCasa }, "mini")}${escapar(nomeCasa || "Equipe")}</span>
-                  <span aria-hidden="true">×</span>
-                  <span class="jja-confronto-equipe">${htmlEscudoClube(p.casa ? adv || { nome: nomeFora } : clube, "mini")}${escapar(nomeFora || "Adversário")}</span>
-                </span>
-                <span class="jja-jogo-resultado">${escapar(status)}</span>
-            </div>`;
-        })
-        .join("")}</div>`;
+      renderizarCalendarioTemporada(calendarioEl);
     }
   }
   function mostrarDesempenhoTemporada(temporada) {
@@ -15633,6 +15709,15 @@
       painel?.addEventListener("toggle", () => {
         if (painel.open) renderizar();
       });
+    });
+    $("jja-calendario")?.addEventListener("click", (evento) => {
+      const botao = evento.target.closest("[data-calendario-passo]");
+      if (!botao || botao.disabled) return;
+      const calendario = $("jja-calendario");
+      calendario.dataset.mes = String(
+        Number(calendario.dataset.mes) + Number(botao.dataset.calendarioPasso),
+      );
+      renderizar();
     });
     $("jja-ranking-liga")?.addEventListener("toggle", () => {
       if ($("jja-ranking-liga").open) renderizarRankingLiga();
