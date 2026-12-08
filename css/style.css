@@ -5016,7 +5016,7 @@ html[data-theme="light"] .jja-ranking-vazio { color: #64748b; }
 .jja-cal-numero { display: block; margin-bottom: 5px; color: #cbd5e1; font-size: .78rem; font-weight: 800; }
 .jja-cal-eventos { display: grid; gap: 4px; }
 .jja-cal-evento { display: grid; gap: 2px; min-width: 0; padding: 5px; border-left: 2px solid #4ade80; background: rgba(20, 83, 45, .32); font-size: .68rem; overflow-wrap: anywhere; }
-.jja-cal-evento strong { color: #bbf7d0; font-size: .66rem; }
+.jja-cal-evento strong { display: block; min-width: 0; overflow: hidden; color: #bbf7d0; font-size: .66rem; text-overflow: ellipsis; white-space: nowrap; }
 .jja-cal-adversario { display: flex; align-items: center; min-height: 20px; }
 .jja-cal-adversario .jja-cal-adversario-escudo { width: 20px; height: 20px; margin: 0; }
 .jja-cal-adversario-pendente { display: grid; width: 20px; height: 20px; place-items: center; clip-path: polygon(8% 0, 92% 0, 92% 65%, 50% 100%, 8% 65%); background: rgba(234, 179, 8, .2); color: #fde68a; font-size: .72rem; font-weight: 900; }
