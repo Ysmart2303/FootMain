@@ -3,7 +3,7 @@
  */
 
 const STORAGE_KEY_CONFIG = "footmain_config_v1";
-const VERSAO_APP = "2.15.9";
+const VERSAO_APP = "2.15.10";
 
 /* ---------- Definições base (as "de fábrica") ---------- */
 const POSICOES_PADRAO = {
@@ -1035,6 +1035,17 @@ const CONFIG_PADRAO = {
             uruguai: 81,
             dinamarca: 80,
             austria: 79,
+                        turquia: 78,
+                        suecia: 76,
+                        polonia: 75,
+                        ucrania: 74,
+                        paisDeGales: 73,
+                        servia: 72,
+                        republicaTcheca: 71,
+                        escocia: 70,
+                        grecia: 69,
+                        romenia: 68,
+                        eslovaquia: 67,
             equador: 76,
             ira: 75,
             australia: 74,
@@ -1058,6 +1069,15 @@ const CONFIG_PADRAO = {
             caboVerde: 44,
             guine: 43,
             zambia: 38,
+            angola: 48,
+            gabao: 45,
+            gambia: 42,
+            uganda: 41,
+            zimbabue: 40,
+            benim: 39,
+            tanzania: 37,
+            guineEquatorial: 36,
+            mocambique: 35,
             
             // ─── ASIA ───
             catar: 53,
@@ -1070,6 +1090,16 @@ const CONFIG_PADRAO = {
             oma: 38,
             tailandia: 37,
             siria: 35,
+                        bahrain: 44,
+                                    bahrein: 44,
+                        palestina: 43,
+                        kuwait: 42,
+                        vietna: 41,
+                        indonesia: 40,
+                        tajiquistao: 39,
+                        quirguistao: 38,
+                        libano: 37,
+                        india: 36,
             
             // ─── OCEANIA ───
             fiji: 21,
@@ -1077,6 +1107,8 @@ const CONFIG_PADRAO = {
             ilhasSalomao: 19,
             tait: 19,
             papuaNovaGuine: 18,
+                        vanuatu: 17,
+                        samoa: 16,
             
             // ─── AMÉRICA DO NORTE / CENTRAL ───
             costaRica: 59,
@@ -1087,6 +1119,11 @@ const CONFIG_PADRAO = {
             haiti: 40,
             guatemala: 39,
             trinidadTobago: 37,
+                        curacao: 45,
+                        nicaragua: 42,
+                        suriname: 40,
+                        cuba: 38,
+                        belize: 36,
             
             // ─── AMÉRICA DO SUL ───
             paraguai: 56,
