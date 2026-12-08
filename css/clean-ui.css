@@ -1,0 +1,896 @@
+/* =========================================================
+   FOOTMAIN CLEAN UI
+   Camada visual complementar: não altera estrutura ou lógica.
+   ========================================================= */
+
+:root {
+  color-scheme: dark;
+  --clean-bg: #0b1110;
+  --clean-surface: #111a17;
+  --clean-surface-soft: #16211c;
+  --clean-line: rgba(148, 163, 184, .13);
+  --clean-text: #e7eee9;
+  --clean-muted: #91a198;
+  --clean-green: #4ade80;
+  --clean-radius: 14px;
+}
+
+html, body { min-height: 100%; }
+body {
+  background: var(--clean-bg);
+  color: var(--clean-text);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  line-height: 1.5;
+}
+
+/* Cabeçalho mais leve, sem mudar a posição dos controles. */
+header {
+  background: rgba(11, 17, 16, .96);
+  border-bottom: 1px solid var(--clean-line);
+  box-shadow: 0 5px 20px rgba(0, 0, 0, .16);
+  backdrop-filter: blur(14px);
+}
+header p { letter-spacing: -.035em; }
+#links { gap: 20px; }
+#links a { color: #cbd5ce; font-size: .92rem; transition: color .18s ease; }
+#links a:hover, #links a:focus-visible { color: var(--clean-green); text-decoration: none; }
+.settings-link, .menu-toggle { border-color: var(--clean-line); }
+
+main { gap: 30px; margin-top: 22px; }
+#inicio, #historico, #ranking {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+#inicio { padding: 18px 22px 28px; gap: 22px; }
+#historico, #ranking { padding: 18px 22px 26px; border-top: 1px solid var(--clean-line); }
+#historico h2, #ranking h2, #conquistas h2, #configuracoes h2 {
+  margin-bottom: 20px;
+  color: var(--clean-text);
+  font-size: clamp(1.2rem, 2vw, 1.55rem);
+  font-weight: 750;
+  letter-spacing: -.035em;
+  text-align: left;
+}
+
+/* Cards ficam apenas onde representam um bloco realmente independente. */
+.player-card {
+  background: var(--clean-surface);
+  border: 1px solid var(--clean-line);
+  border-radius: var(--clean-radius);
+  box-shadow: none;
+}
+.player-card__eyebrow { color: var(--clean-muted); letter-spacing: .08em; }
+
+/* Histórico e ranking passam a funcionar como listas editoriais. */
+#lista-temporadas, #lista-ranking { gap: 0; }
+.temporada-card, .ranking-card {
+  gap: 13px;
+  padding: 17px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--clean-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+.temporada-card:first-child, .ranking-card:first-child { border-top: 1px solid var(--clean-line); }
+.temporada-card::before, .ranking-card::before { display: none; }
+.temporada-card:hover, .ranking-card:hover {
+  transform: none;
+  border-color: var(--clean-line);
+  background: rgba(148, 163, 184, .035);
+  box-shadow: none;
+}
+.ranking-card.top-1, .ranking-card.top-2, .ranking-card.top-3 { border-color: var(--clean-line); }
+.temporada-header, .ranking-header { gap: 12px; padding-bottom: 11px; border-bottom-color: var(--clean-line); }
+.temporada-ano {
+  min-width: 62px;
+  padding: 5px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(74, 222, 128, .09);
+}
+.temporada-ano-label { color: #86efac; }
+.temporada-ano strong { font-size: 1.25rem; }
+.temporada-nome, .ranking-nome { font-size: 1rem; }
+
+/* Estatísticas sem mini-cards: números alinhados e leitura rápida. */
+.temporada-stats, .ranking-stats { gap: 0; }
+.stat-card {
+  min-width: 0;
+  gap: 4px;
+  padding: 7px 5px;
+  border: 0;
+  border-right: 1px solid var(--clean-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.stat-card:last-child { border-right: 0; }
+.stat-card:hover { transform: none; background: transparent; }
+.stat-label { color: var(--clean-muted); font-size: .64rem; letter-spacing: .045em; }
+.stat-value { color: var(--clean-text); font-size: 1.08rem; }
+.stat-value--gol, .stat-value--assist { color: var(--clean-green); }
+
+/* Resumos e grupos de atributos: fundo único em vez de caixas repetidas. */
+.atributos-resumo { gap: 0; margin-bottom: 16px; }
+.atributos-resumo > div {
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--clean-line);
+  border-radius: 0;
+  background: transparent;
+}
+.atributos-resumo span { color: var(--clean-muted); }
+.atributos-resumo strong { color: var(--clean-text); }
+.resumo-estatisticas-carreira div { box-shadow: none; }
+
+/* Campos, seletores e botões com contraste consistente e menos volume. */
+main :is(input, select, textarea), .filtro-ranking select {
+  border-color: rgba(148, 163, 184, .2);
+  border-radius: 9px;
+  box-shadow: none;
+}
+main button { box-shadow: none; }
+button { transition: background-color .16s ease, border-color .16s ease, color .16s ease, opacity .16s ease; }
+button:hover { transform: none; }
+:focus-visible { outline-color: var(--clean-green); outline-offset: 3px; }
+
+/* Conquistas continuam como cards: são unidades independentes de conteúdo. */
+.conquista-card { box-shadow: none; }
+
+/* Tema claro preservado, com a mesma linguagem visual limpa. */
+html[data-theme="light"] {
+  color-scheme: light;
+  --clean-bg: #f5f7f5;
+  --clean-surface: #ffffff;
+  --clean-surface-soft: #eef3ef;
+  --clean-line: rgba(51, 65, 55, .14);
+  --clean-text: #17231b;
+  --clean-muted: #66756b;
+  --clean-green: #15803d;
+}
+html[data-theme="light"] body { background: var(--clean-bg); color: var(--clean-text); }
+html[data-theme="light"] header { background: rgba(255, 255, 255, .96); border-bottom-color: var(--clean-line); box-shadow: 0 4px 16px rgba(15, 23, 42, .05); }
+html[data-theme="light"] #links a { color: #33443a; }
+html[data-theme="light"] #links a:hover { color: var(--clean-green); }
+html[data-theme="light"] .player-card { background: var(--clean-surface); border-color: var(--clean-line); box-shadow: 0 4px 16px rgba(15, 23, 42, .04); }
+html[data-theme="light"] .temporada-nome, html[data-theme="light"] .ranking-nome,
+html[data-theme="light"] .stat-value, html[data-theme="light"] .atributos-resumo strong { color: var(--clean-text); }
+html[data-theme="light"] .temporada-ano { background: rgba(21, 128, 61, .08); }
+html[data-theme="light"] .temporada-ano-label { color: #15803d; }
+html[data-theme="light"] .stat-label, html[data-theme="light"] .temporada-idade,
+html[data-theme="light"] .atributos-resumo span { color: var(--clean-muted); }
+html[data-theme="light"] .stat-value--gol, html[data-theme="light"] .stat-value--assist { color: #15803d; }
+html[data-theme="light"] main :is(input, select, textarea), html[data-theme="light"] .filtro-ranking select { background: #fff; color: #17231b; border-color: rgba(51, 65, 55, .2); }
+html[data-theme="light"] .temporada-card:hover, html[data-theme="light"] .ranking-card:hover { background: rgba(21, 128, 61, .025); }
+
+@media (max-width: 700px) {
+  main { margin-top: 10px; gap: 20px; padding: 0 10px 28px; }
+  #inicio { padding: 10px 8px 20px; gap: 17px; }
+  #historico, #ranking { padding: 16px 8px 22px; }
+  #historico h2, #ranking h2, #conquistas h2, #configuracoes h2 { margin-bottom: 14px; }
+  .temporada-card, .ranking-card { padding: 14px 2px; gap: 11px; }
+  .temporada-header, .ranking-header { grid-template-columns: auto minmax(0, 1fr); gap: 10px; }
+  .temporada-header > :last-child, .ranking-header > :last-child { grid-column: 2; }
+  .temporada-stats, .ranking-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 8px; }
+  .stat-card { padding: 6px 3px; }
+  .stat-card:nth-child(3n) { border-right: 0; }
+  .stat-label { font-size: .58rem; }
+  .stat-value { font-size: 1rem; }
+  .player-card { border-radius: 12px; }
+}
+
+@media (max-width: 380px) {
+  .temporada-stats, .ranking-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat-card:nth-child(3n) { border-right: 1px solid var(--clean-line); }
+  .stat-card:nth-child(2n) { border-right: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
+
+/* =========================================================
+   FOOTMAIN CLEAN UI — segunda etapa
+   Criação do jogador, painel jogo a jogo, menu lateral e conquistas.
+   Mantém a estrutura e a posição dos controles originais.
+   ========================================================= */
+
+:root {
+  /* Verde mais presente, recuperando a identidade original do FootMain. */
+  --clean-bg: #071b12;
+  --clean-surface: #10251a;
+  --clean-surface-soft: #173323;
+  --clean-line: rgba(134, 190, 148, .19);
+  --clean-text: #edf6ef;
+  --clean-muted: #a0b8a6;
+  --clean-green: #4ade80;
+  --clean-radius: 12px;
+}
+
+body {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(21, 128, 61, .22), transparent 48%),
+    linear-gradient(180deg, #0b2417 0%, #081b12 42%, #06150e 100%);
+}
+header {
+  background: linear-gradient(120deg, #06150e 0%, #0c2919 58%, #166534 100%);
+  border-bottom-color: rgba(74, 222, 128, .22);
+}
+
+/* Criação do jogador: campos agrupados, sem transformar cada campo em cartão. */
+.modo-jogo-a-jogo { min-width: 0; }
+.mobile-setup {
+  border: 0;
+  border-top: 1px solid var(--clean-line);
+  border-bottom: 1px solid var(--clean-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+.mobile-setup > summary {
+  min-height: 48px;
+  padding: 12px 2px;
+  color: var(--clean-text);
+  font-size: .98rem;
+  font-weight: 750;
+  letter-spacing: -.015em;
+}
+.mobile-setup > summary::after { color: var(--clean-green); }
+.mobile-setup[open] > summary { margin-bottom: 8px; }
+.mobile-setup__layout { gap: 22px; }
+.mobile-setup #inputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px 16px;
+  margin: 0;
+}
+.mobile-setup #inputs .input-field { min-width: 0; gap: 6px; }
+.mobile-setup #inputs .input-field--full { grid-column: 1 / -1; }
+.mobile-setup #inputs label,
+.jja-config label { color: var(--clean-muted); font-size: .78rem; font-weight: 700; }
+.mobile-setup #inputs input,
+.mobile-setup #inputs select,
+.jja-config input,
+.jja-config select,
+.mobile-setup #inputs .clube-alvo-btn {
+  min-height: 43px;
+  padding: 10px 12px;
+  border: 1px solid rgba(134, 190, 148, .23);
+  border-radius: 8px;
+  background: rgba(4, 20, 12, .58);
+  color: var(--clean-text);
+  box-shadow: none;
+}
+.mobile-setup #inputs input:focus,
+.mobile-setup #inputs select:focus,
+.jja-config input:focus,
+.jja-config select:focus { border-color: var(--clean-green); }
+.mobile-setup #posi {
+  margin-top: 2px;
+  padding-top: 17px;
+  border-top: 1px solid var(--clean-line);
+  background: transparent;
+}
+.mobile-setup #posi h3 { margin-bottom: 4px; color: var(--clean-text); font-size: .98rem; }
+.mobile-setup .campo-instrucao,
+.mobile-setup .posicao-selecionada { color: var(--clean-muted); font-size: .82rem; }
+.mobile-setup .campo-futebol {
+  border: 1px solid rgba(74, 222, 128, .2);
+  border-radius: 10px;
+  background: linear-gradient(145deg, rgba(18, 83, 45, .5), rgba(7, 39, 23, .75));
+  box-shadow: none;
+}
+.mobile-setup .jogador-campo span {
+  border-color: rgba(187, 247, 208, .42);
+  background: #123d26;
+  color: #eaffef;
+  box-shadow: 0 2px 7px rgba(0, 0, 0, .22);
+}
+.mobile-setup .jogador-campo input:checked + span {
+  border-color: #86efac;
+  background: #15803d;
+  color: #fff;
+  box-shadow: 0 0 0 3px rgba(74, 222, 128, .15);
+}
+.jja-config-acoes { padding-top: 12px; }
+.jja-config-acoes button {
+  min-height: 44px;
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+/* Menu principal do modo jogo a jogo: ação principal evidente, restantes discretas. */
+.jja-botoes { gap: 8px; margin: 14px 0 18px; }
+.jja-botoes button {
+  min-height: 43px;
+  border: 1px solid rgba(74, 222, 128, .4);
+  border-radius: 8px;
+  background: #176b38;
+  box-shadow: none;
+  font-size: .88rem;
+  font-weight: 750;
+}
+.jja-botoes button:hover:not(:disabled) { background: #1b7a40; }
+.jja-botoes button:disabled { filter: saturate(.55); }
+.jja-status {
+  border: 1px solid rgba(74, 222, 128, .18);
+  border-radius: 8px;
+  background: rgba(21, 128, 61, .13);
+  color: #c9f7d5;
+}
+.jja-proximo {
+  margin: 15px 0;
+  padding: 18px 16px;
+  border: 1px solid rgba(74, 222, 128, .24);
+  border-radius: 12px;
+  background: linear-gradient(145deg, rgba(18, 73, 40, .76), rgba(7, 25, 16, .96));
+  box-shadow: none;
+}
+.jja-proximo-topo { color: #86efac; }
+.jja-proximo p { color: #a9c0ae; }
+.jja-recolhivel {
+  margin-top: 10px;
+  border: 0;
+  border-top: 1px solid var(--clean-line);
+  border-bottom: 1px solid var(--clean-line);
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+.jja-recolhivel + .jja-recolhivel { border-top: 0; }
+.jja-recolhivel > summary {
+  min-height: 46px;
+  padding: 11px 3px;
+  color: var(--clean-text);
+  font-size: .91rem;
+}
+.jja-recolhivel > summary::after { color: var(--clean-green); }
+.jja-recolhivel > summary:hover { background: transparent; color: var(--clean-green); }
+.jja-recolhivel > #jja-tabela,
+.jja-recolhivel > #jja-calendario,
+.jja-recolhivel > #resultados { padding: 0 2px 14px; }
+.jja-painel {
+  border-color: var(--clean-line);
+  border-radius: 9px;
+  background: rgba(7, 27, 17, .55);
+  box-shadow: none;
+}
+
+/* Menu lateral: seções planas e divisores, sem caixas empilhadas. */
+.side-menu {
+  background: linear-gradient(180deg, #10291b, #091b12 72%);
+  color: var(--clean-text);
+  border-right: 1px solid rgba(74, 222, 128, .17);
+  box-shadow: 12px 0 32px rgba(0, 0, 0, .28);
+}
+.side-menu__header { margin-bottom: 22px; }
+.side-menu__header h2 { font-size: 1.25rem; letter-spacing: -.03em; }
+.side-menu__close {
+  border-color: var(--clean-line);
+  border-radius: 8px;
+  color: var(--clean-muted);
+}
+.theme-picker, .simulation-mode, .storage-reset { gap: 9px; }
+.theme-picker h3, .simulation-mode h3, .storage-reset h3 { color: var(--clean-text); font-size: .92rem; }
+.theme-picker p, .simulation-mode p, .storage-reset p { color: var(--clean-muted); font-size: .82rem; }
+.theme-options { gap: 6px; }
+.theme-options button {
+  min-height: 39px;
+  border: 1px solid var(--clean-line);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, .035);
+  color: var(--clean-muted);
+  box-shadow: none;
+}
+.theme-options button[aria-pressed="true"] {
+  border-color: rgba(74, 222, 128, .55);
+  background: rgba(21, 128, 61, .24);
+  color: #c9f7d5;
+}
+.simulation-mode, .storage-reset {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--clean-line);
+}
+.storage-reset__button {
+  min-height: 40px;
+  border-radius: 7px;
+  box-shadow: none;
+}
+
+/* Conquistas: resumo em faixa e conquistas em lista, mantendo o card só no conteúdo especial. */
+#conquistas {
+  padding: 18px 22px 22px;
+  border: 0;
+  border-top: 1px solid var(--clean-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#conquistas > .secao-colapsavel > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  list-style: none;
+  cursor: pointer;
+}
+#conquistas > .secao-colapsavel > summary::-webkit-details-marker { display: none; }
+#conquistas > .secao-colapsavel > summary h2 { margin: 0; }
+#conquistas .conteudo-colapsavel { padding-top: 13px; }
+.conquistas-intro { color: var(--clean-muted); font-size: .86rem; }
+.conquistas-resumo {
+  gap: 0;
+  margin: 16px 0 18px;
+  border-top: 1px solid var(--clean-line);
+  border-bottom: 1px solid var(--clean-line);
+  background: rgba(10, 42, 24, .34);
+}
+.conquistas-resumo > div {
+  gap: 4px;
+  padding: 12px 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.conquistas-resumo > div + div { border-left: 1px solid var(--clean-line); }
+.conquistas-resumo span { color: var(--clean-muted); font-size: .72rem; }
+.conquistas-resumo strong { color: var(--clean-green); font-size: 1.35rem; }
+.filtro-conquistas { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.filtro-conquistas label { color: var(--clean-muted); font-size: .8rem; }
+.filtro-conquistas select { min-height: 39px; }
+.conquistas-bloco {
+  margin-top: 20px;
+  padding: 14px 0 0;
+  border: 0;
+  border-top: 1px solid var(--clean-line);
+  border-radius: 0;
+  background: transparent;
+}
+.conquistas-bloco h3 { margin: 0 0 10px; color: var(--clean-text); font-size: .98rem; }
+.conquistas-bloco--recordes { margin-top: 22px; border-color: rgba(250, 204, 21, .22); background: transparent; }
+.grade-conquistas, .grade-recordes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; }
+.conquista-card, .recorde-card {
+  align-items: center;
+  gap: 11px;
+  padding: 13px 3px;
+  border: 0;
+  border-bottom: 1px solid var(--clean-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.conquista-card.desbloqueada {
+  border-color: var(--clean-line);
+  background: linear-gradient(90deg, rgba(21, 128, 61, .12), transparent 78%);
+}
+.conquista-card.bloqueada { opacity: .66; }
+.conquista-icone, .recorde-icone {
+  flex-basis: 36px;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: rgba(74, 222, 128, .08);
+  font-size: 1.15rem;
+}
+.conquista-card.desbloqueada .conquista-icone { background: rgba(74, 222, 128, .14); }
+.conquista-categoria { color: var(--clean-green); font-size: .67rem; }
+.conquista-conteudo strong, .recorde-card strong { color: var(--clean-text); font-size: .88rem; }
+.conquista-conteudo p, .recorde-card p { color: var(--clean-muted); font-size: .79rem; }
+.conquista-conteudo small, .recorde-card small { color: var(--clean-muted); font-size: .72rem; }
+.conquista-vazio, .conquistas-vazio { background: transparent; color: var(--clean-muted); }
+
+/* Tema claro: mantém os mesmos componentes sem herdar os verdes escuros. */
+html[data-theme="light"] {
+  --clean-bg: #f1f7f2;
+  --clean-surface: #ffffff;
+  --clean-surface-soft: #e8f2e9;
+  --clean-line: rgba(38, 88, 51, .16);
+  --clean-text: #17291c;
+  --clean-muted: #617667;
+  --clean-green: #15803d;
+}
+html[data-theme="light"] body {
+  background: linear-gradient(180deg, #e8f4e9 0%, #f4f8f4 38%, #eef5ef 100%);
+}
+html[data-theme="light"] header { background: linear-gradient(120deg, #123c25, #166534 100%); }
+html[data-theme="light"] .mobile-setup #inputs input,
+html[data-theme="light"] .mobile-setup #inputs select,
+html[data-theme="light"] .jja-config input,
+html[data-theme="light"] .jja-config select { background: #fff; color: #17291c; border-color: rgba(38, 88, 51, .2); }
+html[data-theme="light"] .mobile-setup .campo-futebol { background: linear-gradient(145deg, #d8efdc, #c5e6cd); }
+html[data-theme="light"] .mobile-setup .jogador-campo span { background: #e5f5e8; color: #14532d; border-color: #8fbd9a; }
+html[data-theme="light"] .mobile-setup .jogador-campo input:checked + span { background: #15803d; color: #fff; }
+html[data-theme="light"] .jja-proximo { background: linear-gradient(145deg, #e3f4e6, #f7fbf7); border-color: rgba(21, 128, 61, .22); }
+html[data-theme="light"] .jja-proximo p { color: #617667; }
+html[data-theme="light"] .jja-recolhivel > summary { color: #17291c; }
+html[data-theme="light"] .jja-painel { background: #f7fbf7; border-color: var(--clean-line); }
+html[data-theme="light"] .side-menu { background: linear-gradient(180deg, #f7fbf7, #eaf4eb); color: #17291c; border-right-color: var(--clean-line); }
+html[data-theme="light"] .theme-options button { background: #fff; color: #425b49; }
+html[data-theme="light"] .theme-options button[aria-pressed="true"] { background: #dcfce7; color: #14532d; }
+html[data-theme="light"] .conquistas-resumo { background: rgba(220, 252, 231, .42); }
+html[data-theme="light"] .conquista-card.desbloqueada { background: linear-gradient(90deg, rgba(21, 128, 61, .08), transparent 78%); }
+
+@media (max-width: 700px) {
+  .mobile-setup__layout { gap: 17px; }
+  .mobile-setup #inputs { gap: 11px 10px; }
+  .jja-botoes { gap: 7px; }
+  .jja-botoes button { flex-basis: 145px; padding: 10px 9px; font-size: .82rem; }
+  .jja-proximo { padding: 15px 11px; }
+  #conquistas { padding: 16px 8px 20px; }
+  .conquistas-resumo > div { padding: 10px 5px; }
+  .conquistas-resumo span { font-size: .65rem; }
+  .conquistas-resumo strong { font-size: 1.18rem; }
+  .grade-conquistas, .grade-recordes { grid-template-columns: 1fr; }
+  .conquistas-bloco { padding-top: 12px; }
+  .filtro-conquistas { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  .filtro-conquistas select { width: 100%; min-width: 0; }
+}
+
+@media (max-width: 380px) {
+  .mobile-setup #inputs { grid-template-columns: 1fr; }
+  .mobile-setup #inputs .input-field--full { grid-column: auto; }
+  .conquistas-resumo span { font-size: .6rem; }
+}
+
+/* Ajuste final da identidade: grafite azulado + verde vivo original. */
+:root {
+  --clean-bg: #020817;
+  --clean-surface: #0f172a;
+  --clean-surface-soft: #1e293b;
+  --clean-line: rgba(148, 163, 184, .18);
+  --clean-text: #e2e8f0;
+  --clean-muted: #94a3b8;
+  --clean-green: #4ade80;
+}
+body {
+  background: linear-gradient(180deg, #020817 0%, #0f172a 18%, #111827 58%, #020817 100%);
+}
+header {
+  background: linear-gradient(135deg, #020817, #111827 62%, #15803d);
+  border-bottom-color: rgba(74, 222, 128, .25);
+}
+.mobile-setup #inputs input,
+.mobile-setup #inputs select,
+.jja-config input,
+.jja-config select {
+  border-color: rgba(148, 163, 184, .28);
+  background: rgba(15, 23, 42, .82);
+}
+.mobile-setup .campo-futebol {
+  border-color: rgba(74, 222, 128, .22);
+  background: linear-gradient(145deg, #0f172a, #172337);
+}
+.mobile-setup .jogador-campo span {
+  background: transparent;
+  border-color: rgba(226, 232, 240, .8);
+  color: #f8fafc;
+  box-shadow: none;
+}
+.mobile-setup .jogador-campo input:checked + span {
+  background: #15803d;
+  border-color: #4ade80;
+  color: #fff;
+  box-shadow: 0 0 0 3px rgba(74, 222, 128, .16);
+}
+.mobile-setup .jogador-campo:hover span { background: rgba(74, 222, 128, .12); }
+.jja-botoes button { background: #15803d; }
+.jja-botoes button:hover:not(:disabled) { background: #16a34a; }
+.jja-proximo { background: linear-gradient(145deg, #111f35, #0f172a); }
+.jja-painel { background: rgba(15, 23, 42, .72); }
+.side-menu { background: linear-gradient(180deg, #0f172a, #020817); }
+.conquistas-resumo { background: rgba(30, 41, 59, .42); }
+.conquista-card.desbloqueada { background: linear-gradient(90deg, rgba(74, 222, 128, .09), transparent 78%); }
+
+/* Tema claro: manter os botões de posição sem preenchimento quando inativos. */
+html[data-theme="light"] .mobile-setup .jogador-campo span {
+  background: transparent;
+  border-color: rgba(51, 65, 85, .65);
+  color: #172033;
+  box-shadow: none;
+}
+html[data-theme="light"] .mobile-setup .jogador-campo input:checked + span {
+  background: #15803d;
+  border-color: #16a34a;
+  color: #fff;
+}
+html[data-theme="light"] .mobile-setup .jogador-campo:hover span { background: rgba(21, 128, 61, .1); }
+
+/* ============================================================
+   FootMain Clean UI — microinterações e transições
+   Etapa 3: movimento discreto, sem alterar a lógica do jogo.
+   ============================================================ */
+@keyframes cleanUiEnter {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes cleanUiSoftPop {
+  0% { opacity: .72; transform: scale(.985); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+/* Entrada suave dos principais blocos ao abrir a página. */
+.player-card,
+.mobile-setup,
+.jja-proximo,
+.conquistas-resumo {
+  animation: cleanUiEnter .38s ease both;
+}
+
+.mobile-setup { animation-delay: .04s; }
+.jja-proximo { animation-delay: .08s; }
+.conquistas-resumo { animation-delay: .12s; }
+
+/* Feedbacks rápidos para ações clicáveis. */
+.jja-botoes button,
+.side-menu button,
+.mobile-setup .jogador-campo span,
+.filtro-conquistas select,
+.modal-btn,
+.select-modal-trigger,
+.opcao-select-modal {
+  transition: background-color .18s ease, color .18s ease,
+              border-color .18s ease, box-shadow .18s ease,
+              transform .18s ease, opacity .18s ease;
+}
+
+.jja-botoes button:hover:not(:disabled),
+.modal-btn:hover:not(:disabled),
+.select-modal-trigger:hover,
+.opcao-select-modal:hover {
+  transform: translateY(-1px);
+}
+
+.jja-botoes button:active:not(:disabled),
+.modal-btn:active:not(:disabled),
+.select-modal-trigger:active,
+.opcao-select-modal:active {
+  transform: translateY(0) scale(.985);
+}
+
+/* Realce de foco consistente para teclado e acessibilidade. */
+.jja-botoes button:focus-visible,
+.side-menu button:focus-visible,
+.mobile-setup .jogador-campo input:focus-visible + span,
+.modal-btn:focus-visible,
+.select-modal-trigger:focus-visible,
+.opcao-select-modal:focus-visible {
+  outline: 2px solid #4ade80;
+  outline-offset: 3px;
+}
+
+/* Painéis recolhíveis revelam o conteúdo sem deslocamentos bruscos. */
+.mobile-setup[open] .mobile-setup__layout,
+.jja-recolhivel[open] > :not(summary) {
+  animation: cleanUiEnter .24s ease both;
+}
+
+/* Destaque discreto para mudanças no conteúdo de jogo. */
+.jja-proximo:focus-within,
+.jja-painel:focus-within {
+  border-color: rgba(74, 222, 128, .32);
+}
+
+/* Evita movimento desnecessário para quem desativa animações no sistema. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+/* ============================================================
+   FootMain Clean UI — etapa 4
+   Acabamento mobile: leitura, rolagem e áreas de toque.
+   Sem alterar a estrutura, a lógica ou a ordem dos controles.
+   ============================================================ */
+@media (max-width: 700px) {
+  /* Evita que textos longos e tabelas alarguem a página inteira. */
+  .modo-jogo-a-jogo,
+  .jja-colunas,
+  .jja-recolhivel,
+  #jja-conteudo-temporada,
+  #conquistas,
+  .player-card { min-width: 0; max-width: 100%; }
+
+  /* A classificação mantém todas as colunas e ganha rolagem própria. */
+  .jja-classificacao #jja-tabela,
+  .jja-classificacao .jja-tabela-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .jja-classificacao .jja-tabela { min-width: 510px; }
+  .jja-classificacao .jja-tabela th,
+  .jja-classificacao .jja-tabela td { padding: 7px 8px; }
+
+  /* Calendário compacto, com rolagem horizontal em vez de sete colunas espremidas. */
+  .jja-cal-controles { gap: 8px; }
+  .jja-cal-controles h3 { font-size: .94rem; text-align: center; }
+  .jja-cal-controles button { flex: 0 0 40px; width: 40px; height: 40px; }
+  #jja-calendario { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+  .jja-cal-grade { min-width: 560px; }
+  .jja-cal-dia { min-height: 88px; padding: 5px; }
+  .jja-cal-semana { padding: 7px 3px; }
+
+  /* Campos mais fáceis de tocar e ler sem alterar a ordem do formulário. */
+  .mobile-setup #inputs input,
+  .mobile-setup #inputs select,
+  .mobile-setup #inputs .clube-alvo-btn,
+  .jja-config input,
+  .jja-config select { min-height: 44px; font-size: 16px; }
+  .mobile-setup #inputs label { line-height: 1.35; }
+  .mobile-setup .jogador-campo span { min-height: 38px; }
+
+  /* Filtros e conquistas usam a largura disponível sem apertar os textos. */
+  .filtro-conquistas { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .filtro-conquistas select { min-height: 44px; }
+  .conquista-card, .recorde-card { align-items: flex-start; }
+  .conquista-conteudo, .recorde-conteudo { min-width: 0; overflow-wrap: anywhere; }
+
+  /* Menu lateral ocupa a área útil do telefone e respeita o recorte do aparelho. */
+  .side-menu {
+    box-sizing: border-box;
+    width: min( min(88vw, 360px), 100% );
+    max-width: 100%;
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+@media (max-width: 420px) {
+  #inicio { padding-inline: 6px; }
+  .player-card { padding: 14px; }
+  .player-card__market { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mobile-setup #inputs { grid-template-columns: minmax(0, 1fr); }
+  .mobile-setup #inputs .input-field--full { grid-column: auto; }
+  .jja-proximo { overflow-wrap: anywhere; }
+  .conquistas-resumo > div { min-width: 0; }
+  .conquistas-resumo span { line-height: 1.25; }
+}
+
+@media (max-width: 600px) {
+  html { scroll-padding-top: 72px; }
+  #conquistas { scroll-margin-top: 72px; }
+  .mobile-action-bar { padding-top: 9px; }
+  .mobile-action-primary,
+  .mobile-action-active > button,
+  .mobile-action-more-wrap > button { min-height: 48px; }
+  .mobile-action-active > button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+html[data-theme="light"] .jja-classificacao .jja-tabela th { background: #e8eef5; color: #475569; }
+html[data-theme="light"] .jja-classificacao .jja-tabela td { border-bottom-color: #dbe3ec; }
+html[data-theme="light"] .jja-cal-controles h3 { color: #1e293b; }
+
+/* ============================================================
+   Correções da revisão mobile — v6
+   Mantém a grade 2x2 dos dados iniciais, calendário fluido e
+   texto das posições centralizado sem faixa interna colorida.
+   ============================================================ */
+@media (max-width: 700px) {
+  .mobile-setup .mobile-setup__layout > #inputs {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    align-items: start;
+  }
+  .mobile-setup #inputs > .input-field:nth-child(-n + 4) {
+    grid-column: auto !important;
+    min-width: 0;
+  }
+  .mobile-setup #inputs > .input-field:nth-child(n + 5) {
+    grid-column: 1 / -1 !important;
+  }
+
+  #jja-calendario {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  .jja-cal-grade {
+    width: 100%;
+    min-width: 0 !important;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .jja-cal-semana {
+    min-width: 0;
+    padding: 6px 1px;
+    font-size: clamp(.52rem, 2.2vw, .68rem);
+    overflow: hidden;
+  }
+  .jja-cal-dia {
+    min-width: 0;
+    min-height: 68px;
+    padding: 3px 2px;
+    overflow: hidden;
+  }
+  .jja-cal-evento {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+}
+
+@media (max-width: 380px) {
+  .mobile-setup #inputs {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .mobile-setup #inputs > .input-field:nth-child(-n + 4) {
+    grid-column: auto !important;
+  }
+  .mobile-setup #inputs > .input-field:nth-child(n + 5) {
+    grid-column: 1 / -1 !important;
+  }
+}
+
+.mobile-setup .jogador-campo {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1;
+}
+.mobile-setup .jogador-campo > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: inherit;
+  line-height: 1;
+  text-align: center;
+}
+.mobile-setup .jogador-campo input:checked + span,
+.mobile-setup .jogador-campo:hover > span {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* ============================================================
+   Revisão visual final — consistência entre temas e campo
+   ============================================================ */
+
+/* O gramado mantém a identidade futebolística sem competir com a UI. */
+.mobile-setup .campo-futebol {
+  background: linear-gradient(145deg, #16803d 0%, #087332 52%, #126b35 100%);
+  border-color: rgba(187, 247, 208, .72);
+}
+
+/* No tema claro, o cabeçalho precisa manter contraste com os links. */
+html[data-theme="light"] header {
+  background: linear-gradient(120deg, #f8fafc 0%, #eef5f0 100%);
+  color: #172033;
+  border-bottom-color: rgba(21, 128, 61, .2);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, .06);
+}
+html[data-theme="light"] header p { color: #172033; }
+html[data-theme="light"] #links a { color: #263b2d; }
+html[data-theme="light"] #links a:hover,
+html[data-theme="light"] #links a:focus-visible { color: #15803d; }
+html[data-theme="light"] .settings-link,
+html[data-theme="light"] .menu-toggle {
+  color: #263b2d;
+  border-color: rgba(51, 65, 85, .25);
+}
+html[data-theme="light"] .settings-link:hover,
+html[data-theme="light"] .menu-toggle:hover {
+  background: rgba(21, 128, 61, .08);
+}
