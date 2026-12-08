@@ -7347,6 +7347,8 @@ async function escolherContratoParaTemporada(
     clubeSelecionado = clubeAtual;
   } else {
     const clube = obterClube(clubeAtual);
+    const clubeRecusouRenovacao =
+      carreiraAtual.clubeRecusouRenovacao === clubeAtual;
     const renovacao = criarOfertaContrato(
       {
         ...(clube || { id: clubeAtual, nome: "Clube atual", liga: "" }),
@@ -7377,9 +7379,12 @@ async function escolherContratoParaTemporada(
       renovacao.detalheContrato = `Renovação por ${renovacao.anosContrato} ${renovacao.anosContrato === 1 ? "ano" : "anos"}`;
     }
 
-    opcoes = [
-      renovacao,
+    const opcoesAposRecusa = [
+      ...(clubeRecusouRenovacao ? [] : [renovacao]),
       ...ofertas,
+    ];
+    opcoes = [
+      ...opcoesAposRecusa,
       {
         id: "__solicitar_clube__",
         nome: "Pedir contrato a outro clube",
@@ -7387,8 +7392,10 @@ async function escolherContratoParaTemporada(
           "Escolha qualquer clube; a aceitação depende do seu desempenho recente",
       },
     ];
-    mensagem = `Seu contrato venceu. Você pode renovar no ${clube?.nome || "clube atual"} ou aceitar uma oferta sem gastar rompimento. Nenhum contrato passará da idade limite de ${idadeLimite} anos.`;
-    clubeSelecionado = clubeAtual;
+    mensagem = clubeRecusouRenovacao
+      ? `${clube?.nome || "O clube atual"} não renovará seu contrato. Escolha outra oferta. Nenhum contrato passará da idade limite de ${idadeLimite} anos.`
+      : `Seu contrato venceu. Você pode renovar no ${clube?.nome || "clube atual"} ou aceitar uma oferta sem gastar rompimento. Nenhum contrato passará da idade limite de ${idadeLimite} anos.`;
+    clubeSelecionado = clubeRecusouRenovacao ? "" : clubeAtual;
   }
 
   let clubeEscolhido = await exibirEscolhaClube(
@@ -7443,9 +7450,9 @@ async function escolherContratoParaTemporada(
     }
 
     clubeEscolhido = await exibirEscolhaClube(
-      [renovacao, ...ofertas],
+      opcoesAposRecusa,
       "Pedido recusado",
-      `${clubePedido.nome} recusou o pedido de contrato (chance estimada: ${Math.round(clubePedido.chanceAceitacao * 100)}%). Escolha a renovação ou outra oferta disponível.`,
+      `${clubePedido.nome} recusou o pedido de contrato (chance estimada: ${Math.round(clubePedido.chanceAceitacao * 100)}%). Escolha outra oferta disponível.`,
       clubeAtual,
     );
   }
@@ -8490,6 +8497,12 @@ async function gerar() {
 
     const clubeAnteriorContrato = clubeAtual || carreiraAtual.clube;
     carreiraAtual.clube = contratoEscolhido.clube;
+    if (
+      carreiraAtual.clubeRecusouRenovacao &&
+      contratoEscolhido.clube !== carreiraAtual.clubeRecusouRenovacao
+    ) {
+      delete carreiraAtual.clubeRecusouRenovacao;
+    }
     if (contratoEscolhido.objetivosContrato) {
       carreiraAtual.objetivosContrato = normalizarObjetivosContrato(
         contratoEscolhido.objetivosContrato,

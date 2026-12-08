@@ -3,7 +3,7 @@
  */
 
 const STORAGE_KEY_CONFIG = "footmain_config_v1";
-const VERSAO_APP = "2.17.0";
+const VERSAO_APP = "2.17.1";
 
 /* ---------- Definições base (as "de fábrica") ---------- */
 const POSICOES_PADRAO = {
@@ -1291,9 +1291,6 @@ function importarConfigJSON(texto) {
     }
 }
 
-/* Aplica assim que o ficheiro é carregado. */
-aplicarConfiguracoes();
-
 /* Preenche automaticamente todo elemento [data-versao-app] com a versão. */
 function exibirVersaoApp() {
     document.querySelectorAll("[data-versao-app]").forEach((el) => {
@@ -1306,3 +1303,6 @@ if (document.readyState === "loading") {
 } else {
     exibirVersaoApp();
 }
+
+/* Aplica assim que o ficheiro é carregado. */
+aplicarConfiguracoes();
