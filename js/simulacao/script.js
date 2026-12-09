@@ -262,11 +262,44 @@ const LIGAS_NACIONAIS_BASE = {
   paraguai: "Paraguayan Primera División",
 };
 
+function embaralharClubesBase(clubes) {
+  const resultado = [...clubes];
+  for (let indice = resultado.length - 1; indice > 0; indice--) {
+    const outroIndice = Math.floor(Math.random() * (indice + 1));
+    [resultado[indice], resultado[outroIndice]] = [
+      resultado[outroIndice],
+      resultado[indice],
+    ];
+  }
+  return resultado;
+}
+
+function obterClubesProfissionaisDaLigaBase(idPais) {
+  const ligaNacional = LIGAS_NACIONAIS_BASE[idPais];
+  if (!ligaNacional) return [];
+  return CLUBES.filter(
+    (clube) => clube.tipo !== "base" && clube.liga === ligaNacional,
+  );
+}
+
 const CLUBES_BASE = SELECOES.flatMap((selecao) => {
-  const ligaNacional = LIGAS_NACIONAIS_BASE[selecao.id];
-  const clubesProfissionais = ligaNacional
-    ? CLUBES.filter((clube) => clube.liga === ligaNacional)
-    : [];
+  let clubesProfissionais = obterClubesProfissionaisDaLigaBase(selecao.id);
+  if (!clubesProfissionais.length) {
+    const paisesDaRegiao = SELECOES.filter(
+      (pais) =>
+        pais.id !== selecao.id &&
+        pais.regiao === selecao.regiao &&
+        obterClubesProfissionaisDaLigaBase(pais.id).length > 0,
+    );
+    if (paisesDaRegiao.length) {
+      const paisSorteado =
+        paisesDaRegiao[Math.floor(Math.random() * paisesDaRegiao.length)];
+      clubesProfissionais = obterClubesProfissionaisDaLigaBase(
+        paisSorteado.id,
+      );
+    }
+  }
+  clubesProfissionais = embaralharClubesBase(clubesProfissionais);
   const quantidadeBases = Math.max(8, clubesProfissionais.length);
   return Array.from({ length: quantidadeBases }, (_, indice) => {
     const clubePrincipal = clubesProfissionais[indice] || null;
@@ -1508,6 +1541,242 @@ function normalizarPosicaoDetalhada(valor) {
   return chavePosicaoCampo(valor);
 }
 
+const TRANSICOES_POSICOES = {
+  PE: ["PD", "CA"],
+  PD: ["PE", "CA"],
+  CA: ["PE", "PD"],
+  MC: ["ME", "MD"],
+  ME: ["MC", "PE"],
+  MD: ["MC", "PD"],
+  ZCE: ["ZCD", "LE"],
+  ZCD: ["ZCE", "LD"],
+  LE: ["ZCE", "ME"],
+  LD: ["ZCD", "MD"],
+  GOL: [],
+};
+
+function obterNomePosicao(posicao) {
+  const chave = normalizarPosicaoDetalhada(posicao);
+  return POSICOES_CAMPO[chave]?.nome || chave;
+}
+
+function posicaoCompativel(carreira, origem, destino, temporadas = []) {
+  const posicaoAtual = normalizarPosicaoDetalhada(origem);
+  const novaPosicao = normalizarPosicaoDetalhada(destino);
+  if (!posicaoAtual || !novaPosicao || posicaoAtual === novaPosicao) return true;
+  if (posicaoAtual === "GOL" || novaPosicao === "GOL") return false;
+  if (TRANSICOES_POSICOES[posicaoAtual]?.includes(novaPosicao)) return true;
+
+  // Um centroavante com boa criação pode recuar para o meio-campo central.
+  if (posicaoAtual === "CA" && novaPosicao === "MC") {
+    const historico = temporadas.length
+      ? temporadas
+      : obterTemporadasDaCarreira(carreira || {});
+    const atributos = historico[historico.length - 1]?.atributos || {};
+    return Number(atributos.passe) >= 65 && Number(atributos.drible) >= 65;
+  }
+  return false;
+}
+
+function normalizarHistoricoPosicoes(historico, temporadas = []) {
+  const limpar = (itens) =>
+    (Array.isArray(itens) ? itens : [])
+      .map((item) => {
+        if (!item || typeof item !== "object") return null;
+        const posicao = normalizarPosicaoDetalhada(item.posicao);
+        const anoInicio = Math.floor(Number(item.anoInicio));
+        if (!posicao || !anoInicio) return null;
+        const anoFim = item.anoFim == null ? null : Math.floor(Number(item.anoFim));
+        return {
+          posicao,
+          anoInicio,
+          anoFim: anoFim && anoFim >= anoInicio ? anoFim : null,
+        };
+      })
+      .filter(Boolean)
+      .sort((a, b) => a.anoInicio - b.anoInicio);
+
+  const salvo = limpar(historico);
+  if (salvo.length) {
+    salvo.forEach((item, indice) => {
+      item.anoFim = indice === salvo.length - 1 ? null :
+        Math.max(item.anoInicio, (salvo[indice + 1].anoInicio || item.anoInicio) - 1);
+    });
+    return salvo;
+  }
+
+  const temporadasValidas = (Array.isArray(temporadas) ? temporadas : [])
+    .filter((temporada) => temporada && Number.isFinite(Number(temporada.ano)))
+    .map((temporada) => ({
+      posicao: normalizarPosicaoDetalhada(
+        temporada.posicaoDetalhe || temporada.posicao,
+      ),
+      ano: Math.floor(Number(temporada.ano)),
+    }))
+    .filter((temporada) => temporada.posicao)
+    .sort((a, b) => a.ano - b.ano);
+  const inferido = [];
+  temporadasValidas.forEach((temporada) => {
+    const atual = inferido[inferido.length - 1];
+    if (atual?.posicao === temporada.posicao) {
+      atual.anoFim = temporada.ano;
+      return;
+    }
+    if (atual) atual.anoFim = temporada.ano - 1;
+    inferido.push({
+      posicao: temporada.posicao,
+      anoInicio: temporada.ano,
+      anoFim: null,
+    });
+  });
+  return inferido;
+}
+
+function atualizarPosicaoCarreira(carreira, posicao, ano, temporadas = []) {
+  if (!carreira || typeof carreira !== "object") return false;
+  const novaPosicao = normalizarPosicaoDetalhada(posicao);
+  const posicaoAtual = normalizarPosicaoDetalhada(
+    carreira.posicaoAtual || carreira.posicaoDetalhe || carreira.posicao,
+  );
+  const anoTemporada = Math.floor(Number(ano)) || ANO_INICIAL;
+  const historicoPosicoes = normalizarHistoricoPosicoes(
+    carreira.historicoPosicoes,
+    temporadas,
+  );
+  if (temporadas.length && !carreira.posicaoInicial) {
+    carreira.posicaoInicial =
+      historicoPosicoes[0]?.posicao ||
+      normalizarPosicaoDetalhada(temporadas[0]?.posicaoDetalhe || temporadas[0]?.posicao) ||
+      posicaoAtual || novaPosicao;
+  }
+  carreira.posicaoInicial = normalizarPosicaoDetalhada(
+    carreira.posicaoInicial || posicaoAtual || novaPosicao,
+  );
+
+  if (
+    temporadas.length &&
+    !posicaoCompativel(carreira, posicaoAtual, novaPosicao, temporadas)
+  ) {
+    return false;
+  }
+
+  if (!historicoPosicoes.length) {
+    historicoPosicoes.push({
+      posicao: novaPosicao,
+      anoInicio: anoTemporada,
+      anoFim: null,
+    });
+  } else {
+    const ultimo = historicoPosicoes[historicoPosicoes.length - 1];
+    if (ultimo.posicao !== novaPosicao) {
+      if (!posicaoCompativel(carreira, ultimo.posicao, novaPosicao, temporadas))
+        return false;
+      ultimo.anoFim = Math.max(ultimo.anoInicio, anoTemporada - 1);
+      historicoPosicoes.push({
+        posicao: novaPosicao,
+        anoInicio: anoTemporada,
+        anoFim: null,
+      });
+    } else {
+      ultimo.anoFim = null;
+    }
+  }
+
+  carreira.posicaoInicial = carreira.posicaoInicial || novaPosicao;
+  carreira.posicaoAtual = novaPosicao;
+  carreira.posicaoDetalhe = novaPosicao;
+  carreira.posicao = obterNomePosicao(novaPosicao);
+  carreira.historicoPosicoes = historicoPosicoes;
+  carreira.familiaridadePosicoes =
+    carreira.familiaridadePosicoes && typeof carreira.familiaridadePosicoes === "object"
+      ? carreira.familiaridadePosicoes
+      : {};
+  Object.keys(carreira.familiaridadePosicoes).forEach((chave) => {
+    carreira.familiaridadePosicoes[chave] = Math.max(
+      0,
+      Math.min(100, Math.round(Number(carreira.familiaridadePosicoes[chave]) || 0)),
+    );
+  });
+  if (!Number.isFinite(Number(carreira.familiaridadePosicoes[novaPosicao]))) {
+    carreira.familiaridadePosicoes[novaPosicao] =
+      historicoPosicoes.length === 1 && historicoPosicoes[0].anoInicio < anoTemporada
+        ? 100
+        : historicoPosicoes.length > 1
+          ? 45
+          : 100;
+  }
+  carreira.familiaridadePosicao = carreira.familiaridadePosicoes[novaPosicao];
+  return true;
+}
+
+function concluirTemporadaPosicao(carreira, temporada) {
+  if (!carreira || !temporada) return;
+  const posicao = normalizarPosicaoDetalhada(
+    temporada.posicaoDetalhe || temporada.posicao,
+  );
+  if (!atualizarPosicaoCarreira(carreira, posicao, temporada.ano, [temporada])) {
+    carreira.posicaoInicial =
+      normalizarPosicaoDetalhada(carreira.posicaoInicial) || posicao;
+    carreira.posicaoAtual = posicao;
+    carreira.posicaoDetalhe = posicao;
+    carreira.posicao = obterNomePosicao(posicao);
+  }
+  carreira.familiaridadePosicoes = carreira.familiaridadePosicoes || {};
+  const familiaridadeAntes = Number(
+    temporada.familiaridadePosicao ?? carreira.familiaridadePosicoes[posicao],
+  );
+  const jogosAtuados = Math.max(0, Number(temporada.jogos) || 0);
+  const ganhoFamiliaridade = Math.round(13 * Math.min(1, jogosAtuados / 20));
+  carreira.familiaridadePosicoes[posicao] = Math.min(
+    100,
+    Math.max(45, Number.isFinite(familiaridadeAntes) ? familiaridadeAntes : 100) +
+      ganhoFamiliaridade,
+  );
+  carreira.familiaridadePosicao = carreira.familiaridadePosicoes[posicao];
+  temporada.posicaoInicial = carreira.posicaoInicial;
+  temporada.familiaridadePosicao = Math.max(
+    0,
+    Math.min(100, Math.round(familiaridadeAntes || 100)),
+  );
+}
+
+function obterFamiliaridadePosicao(carreira, posicao) {
+  const chave = normalizarPosicaoDetalhada(posicao);
+  const familiaridade = Number(carreira?.familiaridadePosicoes?.[chave]);
+  return Math.max(0, Math.min(100, Number.isFinite(familiaridade) ? familiaridade : 100));
+}
+
+function renderizarHistoricoPosicoes(carreira, temporadas = []) {
+  const painel = document.getElementById("historico-posicoes-carreira");
+  if (!painel) return;
+  const atual = normalizarPosicaoDetalhada(
+    carreira?.posicaoAtual || carreira?.posicaoDetalhe || carreira?.posicao,
+  );
+  const inicial = normalizarPosicaoDetalhada(carreira?.posicaoInicial || atual);
+  const historico = normalizarHistoricoPosicoes(
+    carreira?.historicoPosicoes,
+    temporadas,
+  );
+  if (!atual || !historico.length) {
+    painel.hidden = true;
+    painel.innerHTML = "";
+    return;
+  }
+  const familiaridade = obterFamiliaridadePosicao(carreira, atual);
+  painel.hidden = false;
+  painel.innerHTML = `<h4>Trajetória na carreira</h4><div class="posicoes-carreira-resumo"><span>Começou em <strong>${obterNomePosicao(inicial)}</strong></span><span>Atua em <strong>${obterNomePosicao(atual)}</strong></span><span>Familiaridade <strong>${familiaridade}%</strong></span></div><ol>${historico.map((item) => `<li><strong>${obterNomePosicao(item.posicao)}</strong><span>${item.anoInicio}${item.anoFim ? `–${item.anoFim}` : " em diante"}</span></li>`).join("")}</ol>`;
+}
+
+window.FootMainPosicoes = {
+  atualizar: atualizarPosicaoCarreira,
+  concluirTemporada: concluirTemporadaPosicao,
+  familiaridade: obterFamiliaridadePosicao,
+  historico: normalizarHistoricoPosicoes,
+  nome: obterNomePosicao,
+  compativel: posicaoCompativel,
+  renderizar: renderizarHistoricoPosicoes,
+};
+
 const COMPETICOES_DA_SELECAO = new Set([
   "Copa do Mundo",
   "Copa América",
@@ -1672,6 +1941,13 @@ function validarTemporada(temporada) {
     posicao: nomePosicao,
     posicaoKey: posicaoNormalizada,
     posicaoDetalhe,
+    posicaoInicial: normalizarPosicaoDetalhada(
+      temporada.posicaoInicial || temporada.posicaoDetalhe || temporada.posicao,
+    ),
+    familiaridadePosicao: Math.max(
+      0,
+      Math.min(100, Math.round(Number(temporada.familiaridadePosicao ?? 100) || 0)),
+    ),
     nacionalidade: SELECOES.some((s) => s.id === temporada.nacionalidade)
       ? temporada.nacionalidade
       : "",
@@ -2065,6 +2341,11 @@ function obterCarreiraAtual() {
     nome: "Jogador",
     posicao: "Centroavante",
     posicaoDetalhe: "CA",
+    posicaoInicial: "CA",
+    posicaoAtual: "CA",
+    historicoPosicoes: [],
+    familiaridadePosicoes: { CA: 100 },
+    familiaridadePosicao: 100,
     idadeLimite: IDADE_LIMITE_PADRAO,
     nacionalidade: "",
     baseClube: "",
@@ -2094,19 +2375,53 @@ function obterCarreiraAtual() {
       return carreiraPadrao;
     }
 
+    const temporadasCarreira = lerHistorico()
+      .filter(
+        (temporada) =>
+          String(temporada.carreiraId || "") === String(carreira.id || "") ||
+          (!temporada.carreiraId && temporada.nome === carreira.nome),
+      )
+      .sort((a, b) => Number(a.ano) - Number(b.ano));
+    const posicaoAtual = normalizarPosicaoDetalhada(
+      carreira.posicaoAtual || carreira.posicaoDetalhe || carreira.posicao,
+    );
+    const historicoPosicoes = normalizarHistoricoPosicoes(
+      carreira.historicoPosicoes,
+      temporadasCarreira,
+    );
+    const familiaridadePosicoes =
+      carreira.familiaridadePosicoes && typeof carreira.familiaridadePosicoes === "object"
+        ? Object.fromEntries(
+            Object.entries(carreira.familiaridadePosicoes)
+              .filter(([posicao]) => !!POSICOES_CAMPO[normalizarPosicaoDetalhada(posicao)])
+              .map(([posicao, valor]) => [
+                normalizarPosicaoDetalhada(posicao),
+                Math.max(0, Math.min(100, Math.round(Number(valor) || 0))),
+              ]),
+          )
+        : {};
+    if (!Object.prototype.hasOwnProperty.call(familiaridadePosicoes, posicaoAtual)) {
+      familiaridadePosicoes[posicaoAtual] = 100;
+    }
+
     return {
       id:
         typeof carreira.id === "string" && carreira.id
           ? carreira.id
           : gerarIdRanking(),
       nome: normalizarNome(carreira.nome) || "Jogador",
-      posicao:
-        typeof carreira.posicao === "string"
-          ? carreira.posicao
-          : "Centroavante",
+      posicao: obterNomePosicao(posicaoAtual),
       posicaoDetalhe: normalizarPosicaoDetalhada(
-        carreira.posicaoDetalhe || carreira.posicao,
+        posicaoAtual,
       ),
+      posicaoInicial:
+        normalizarPosicaoDetalhada(carreira.posicaoInicial) ||
+        historicoPosicoes[0]?.posicao ||
+        posicaoAtual,
+      posicaoAtual,
+      historicoPosicoes,
+      familiaridadePosicoes,
+      familiaridadePosicao: familiaridadePosicoes[posicaoAtual],
       idadeLimite: Number.isFinite(Number(carreira.idadeLimite))
         ? Math.max(1, Math.min(50, Math.floor(Number(carreira.idadeLimite))))
         : IDADE_LIMITE_PADRAO,
@@ -2215,6 +2530,24 @@ function salvarCarreiraAtual(carreira) {
       posicaoDetalhe: normalizarPosicaoDetalhada(
         carreiraAtual.posicaoDetalhe || carreiraAtual.posicao,
       ),
+      posicaoInicial:
+        normalizarPosicaoDetalhada(carreiraAtual.posicaoInicial) ||
+        normalizarPosicaoDetalhada(carreiraAtual.posicaoDetalhe || carreiraAtual.posicao),
+      posicaoAtual: normalizarPosicaoDetalhada(
+        carreiraAtual.posicaoAtual || carreiraAtual.posicaoDetalhe || carreiraAtual.posicao,
+      ),
+      historicoPosicoes: normalizarHistoricoPosicoes(
+        carreiraAtual.historicoPosicoes,
+        obterTemporadasDaCarreira(carreiraAtual),
+      ),
+      familiaridadePosicoes:
+        carreiraAtual.familiaridadePosicoes && typeof carreiraAtual.familiaridadePosicoes === "object"
+          ? carreiraAtual.familiaridadePosicoes
+          : {},
+      familiaridadePosicao: obterFamiliaridadePosicao(
+        carreiraAtual,
+        carreiraAtual.posicaoAtual || carreiraAtual.posicaoDetalhe || carreiraAtual.posicao,
+      ),
       idadeLimite: Number.isFinite(Number(carreiraAtual.idadeLimite))
         ? Math.max(1, Math.min(50, Math.floor(Number(carreiraAtual.idadeLimite))))
         : IDADE_LIMITE_PADRAO,
@@ -2310,6 +2643,20 @@ function normalizarRanking(ranking) {
       posicaoDetalhe: normalizarPosicaoDetalhada(
         carreira.posicaoDetalhe || carreira.posicao,
       ),
+      posicaoInicial:
+        normalizarPosicaoDetalhada(carreira.posicaoInicial) ||
+        normalizarPosicaoDetalhada(carreira.posicaoDetalhe || carreira.posicao),
+      posicaoAtual: normalizarPosicaoDetalhada(
+        carreira.posicaoAtual || carreira.posicaoDetalhe || carreira.posicao,
+      ),
+      historicoPosicoes: normalizarHistoricoPosicoes(
+        carreira.historicoPosicoes,
+        carreira.temporadas,
+      ),
+      familiaridadePosicoes:
+        carreira.familiaridadePosicoes && typeof carreira.familiaridadePosicoes === "object"
+          ? carreira.familiaridadePosicoes
+          : {},
       nacionalidade: SELECOES.some(
         (selecao) => selecao.id === carreira.nacionalidade,
       )
@@ -4800,6 +5147,11 @@ const TEMPORADAS_POR_PAGINA = 25;
 function renderHistorico() {
   const lista = document.getElementById("lista-temporadas");
   if (!lista) return;
+  const carreiraParaPosicoes = obterCarreiraAtual();
+  renderizarHistoricoPosicoes(
+    carreiraParaPosicoes,
+    obterTemporadasDaCarreira(carreiraParaPosicoes),
+  );
   const secaoHistorico = lista.closest("#historico");
   if (secaoHistorico && !secaoHistorico.querySelector("details")?.open) return;
 
@@ -5452,7 +5804,18 @@ function obterHistoricoDaCarreira(nome, dadosPosicao) {
       return temporada.carreiraId === carreiraAtual.id;
     }
 
-    return temporada.nome === nome && temporada.posicao === dadosPosicao.nome;
+    if (temporada.nome !== nome) return false;
+    const posicoesConhecidas = new Set([
+      carreiraAtual.posicaoInicial,
+      carreiraAtual.posicaoAtual,
+      ...(carreiraAtual.historicoPosicoes || []).map((item) => item.posicao),
+    ].filter(Boolean).map(normalizarPosicaoDetalhada));
+    return (
+      posicoesConhecidas.has(
+        normalizarPosicaoDetalhada(temporada.posicaoDetalhe || temporada.posicao),
+      ) ||
+      (!posicoesConhecidas.size && temporada.posicao === dadosPosicao.nome)
+    );
   });
 }
 
@@ -5847,9 +6210,16 @@ function simularTemporadaPorJogo(
   nacionalidade = "",
   clubeId = "",
   temporadasAnteriores = [],
+  familiaridadePosicao = 100,
 ) {
   const cfg = getConfig(),
-    overall = calcularOverall(posicao, atributos);
+    overall = Math.max(
+      1,
+      Math.round(
+        calcularOverall(posicao, atributos) *
+          (0.94 + 0.0006 * Math.max(0, Math.min(100, Number(familiaridadePosicao) || 0))),
+      ),
+    );
   const fatorIdade =
     idade <= 19
       ? 0.82
@@ -6361,7 +6731,17 @@ function criarTemporada(
       carreiraAtual.potencial,
     ),
   );
-  const overall = calcularOverall(categoria, atributos);
+  const familiaridadePosicao = obterFamiliaridadePosicao(
+    carreiraAtual,
+    posicaoDetalhe,
+  );
+  const overall = Math.max(
+    1,
+    Math.round(
+      calcularOverall(categoria, atributos) *
+        (0.94 + 0.0006 * familiaridadePosicao),
+    ),
+  );
   const sim = medirEtapaFootMain("simulacao_partidas_e_competicoes", () =>
     simularTemporadaPorJogo(
       categoria,
@@ -6372,6 +6752,7 @@ function criarTemporada(
       nacionalidade,
       clubeId,
       temporadasAnteriores,
+      familiaridadePosicao,
     ),
   );
 
@@ -6404,6 +6785,10 @@ function criarTemporada(
     posicao: POSICOES_CAMPO[posicaoDetalhe]?.nome || dados.nome,
     posicaoKey: categoria,
     posicaoDetalhe,
+    posicaoInicial:
+      normalizarPosicaoDetalhada(carreiraAtual.posicaoInicial) ||
+      posicaoDetalhe,
+    familiaridadePosicao,
     nacionalidade,
     clube: clube ? clube.id : "",
     ano,
@@ -8389,6 +8774,19 @@ async function gerar() {
       ? []
       : obterHistoricoDaCarreira(nome, dadosPosicao);
 
+    if (
+      historico.length > 0 &&
+      !posicaoCompativel(
+        carreiraAtual,
+        carreiraAtual.posicaoAtual || carreiraAtual.posicaoDetalhe || carreiraAtual.posicao,
+        posicaoDetalhe,
+        historico,
+      )
+    ) {
+      alert("Escolha uma posição compatível com a atual. Goleiros não podem mudar para posições de linha.");
+      return;
+    }
+
     if (carreiraFinalizada) {
       carreiraAtual.id = gerarIdRanking();
       carreiraAtual.clube = "";
@@ -8405,11 +8803,14 @@ async function gerar() {
       carreiraAtual.subiuProfissional = false;
       carreiraAtual.clubeBaseDestinoPendente = "";
       carreiraAtual.anosContratoRestantes = 0;
+      carreiraAtual.posicaoInicial = posicaoDetalhe;
+      carreiraAtual.posicaoAtual = posicaoDetalhe;
+      carreiraAtual.posicaoDetalhe = posicaoDetalhe;
+      carreiraAtual.historicoPosicoes = [];
+      carreiraAtual.familiaridadePosicoes = { [posicaoDetalhe]: 100 };
+      carreiraAtual.familiaridadePosicao = 100;
     }
     carreiraAtual.nome = nome;
-    carreiraAtual.posicao =
-      POSICOES_CAMPO[posicaoDetalhe]?.nome || dadosPosicao.nome;
-    carreiraAtual.posicaoDetalhe = posicaoDetalhe;
     carreiraAtual.idadeLimite = idadeLimite;
     carreiraAtual.nacionalidade = nacionalidade;
     if (historico.length) {
@@ -8430,10 +8831,6 @@ async function gerar() {
       );
       return;
     }
-    if (!carreiraFinalizada) {
-      salvarCarreiraAtual(carreiraAtual);
-    }
-
     const idade =
       historico.length === 0
         ? dadosValidos.idade
@@ -8494,6 +8891,14 @@ async function gerar() {
       );
     }
     if (!contratoEscolhido) return;
+
+    if (!atualizarPosicaoCarreira(carreiraAtual, posicaoDetalhe, ano, historico)) {
+      alert("Essa mudança de posição não é compatível com a função atual do jogador.");
+      return;
+    }
+    if (!salvarCarreiraAtual(carreiraAtual)) {
+      throw new Error("Não foi possível salvar a posição atualizada da carreira.");
+    }
 
     const clubeAnteriorContrato = clubeAtual || carreiraAtual.clube;
     carreiraAtual.clube = contratoEscolhido.clube;
@@ -8605,6 +9010,8 @@ async function gerar() {
           contratoEscolhido.clube,
         );
     if (temporada.base) carreiraAtual.salarioAtual = 0;
+
+    concluirTemporadaPosicao(carreiraAtual, temporada);
 
     // Salvar contrato + salário na carreira ANTES de renderizar
     if (!salvarCarreiraAtual(carreiraAtual)) {
@@ -8800,9 +9207,6 @@ async function simularTudo() {
 
     const carreiraAtual = obterCarreiraAtual();
     carreiraAtual.nome = nome;
-    carreiraAtual.posicao =
-      POSICOES_CAMPO[posicaoDetalhe]?.nome || dadosPosicao.nome;
-    carreiraAtual.posicaoDetalhe = posicaoDetalhe;
     carreiraAtual.idadeLimite = idadeLimite;
     carreiraAtual.nacionalidade = nacionalidade;
     // Uma carreira que já está no ranking foi finalizada. Nunca reutilizamos
@@ -8836,10 +9240,23 @@ async function simularTudo() {
     // Se "gerar" já criou temporadas para esta carreira, continuamos dela.
     // Caso contrário, iniciamos uma carreira nova e isolada.
     const historicoCompleto = lerHistorico();
-    let historico = historicoCompleto.filter(
-      (temporada) => temporada.carreiraId === carreiraAtual.id,
-    );
+    let historico = carreiraFinalizada
+      ? []
+      : obterHistoricoDaCarreira(nome, dadosPosicao);
     const continuandoCarreira = historico.length > 0;
+
+    if (
+      continuandoCarreira &&
+      !posicaoCompativel(
+        carreiraAtual,
+        carreiraAtual.posicaoAtual || carreiraAtual.posicaoDetalhe || carreiraAtual.posicao,
+        posicaoDetalhe,
+        historico,
+      )
+    ) {
+      alert("Escolha uma posição compatível com a atual. Goleiros não podem mudar para posições de linha.");
+      return;
+    }
 
     if (!continuandoCarreira) {
       historico = [];
@@ -8847,8 +9264,14 @@ async function simularTudo() {
       carreiraAtual.subiuProfissional = false;
       carreiraAtual.clubeBaseDestinoPendente = "";
       reiniciarContratoCarreira(carreiraAtual);
+      carreiraAtual.posicaoInicial = posicaoDetalhe;
+      carreiraAtual.posicaoAtual = posicaoDetalhe;
+      carreiraAtual.posicaoDetalhe = posicaoDetalhe;
+      carreiraAtual.posicao = obterNomePosicao(posicaoDetalhe);
+      carreiraAtual.historicoPosicoes = [];
+      carreiraAtual.familiaridadePosicoes = { [posicaoDetalhe]: 100 };
+      carreiraAtual.familiaridadePosicao = 100;
     }
-    salvarCarreiraAtual(carreiraAtual);
 
     let idade;
     let ano;
@@ -8869,6 +9292,16 @@ async function simularTudo() {
       ano = ANO_INICIAL;
       clubeAtual = "";
       anosContratoRestantes = 0;
+    }
+
+    if (idade <= idadeLimite) {
+      if (!atualizarPosicaoCarreira(carreiraAtual, posicaoDetalhe, ano, historico)) {
+        alert("Essa mudança de posição não é compatível com a função atual do jogador.");
+        return;
+      }
+      if (!salvarCarreiraAtual(carreiraAtual)) {
+        throw new Error("Não foi possível salvar a posição atualizada da carreira.");
+      }
     }
 
     const totalTemporadasPrevistas = Math.max(1, idadeLimite - idade + 1);
@@ -8974,6 +9407,8 @@ async function simularTudo() {
       }
       carreiraAtual.salarioAtual = temporada.salario;
       historico.push(temporada);
+      concluirTemporadaPosicao(carreiraAtual, temporada);
+      salvarCarreiraAtual(carreiraAtual);
       temporadasSimuladas += 1;
       atualizarCarregamentoFootMain(
         `Simulando a carreira completa... (${temporadasSimuladas}/${totalTemporadasPrevistas} temporadas)`,
@@ -9446,12 +9881,29 @@ document.addEventListener("DOMContentLoaded", () => {
   );
   const atualizarPosicaoSelecionada = () => {
     const selecionada = document.querySelector('input[name="posicao"]:checked');
+    const carreira = obterCarreiraAtual();
+    const temporadas = obterHistoricoDaCarreira(carreira.nome, {
+      nome: POSICOES_CAMPO[carreira.posicaoAtual || carreira.posicaoDetalhe]?.nome ||
+        POSICOES_CAMPO[selecionada?.id]?.nome || "Centroavante",
+    });
+    const posicaoAtual = normalizarPosicaoDetalhada(
+      carreira.posicaoAtual || carreira.posicaoDetalhe || carreira.posicao,
+    );
+    const posicaoEscolhida = selecionada?.id?.toUpperCase();
     if (posicaoSelecionadaTexto) {
-      posicaoSelecionadaTexto.textContent =
-        selecionada && POSICOES_CAMPO[selecionada.id]
-          ? `${selecionada.id} · ${POSICOES_CAMPO[selecionada.id].nome}`
-          : "Nenhuma posição selecionada";
+      if (!selecionada || !POSICOES_CAMPO[selecionada.id]) {
+        posicaoSelecionadaTexto.textContent = "Nenhuma posição selecionada";
+      } else if (!temporadas.length || posicaoAtual === posicaoEscolhida) {
+        posicaoSelecionadaTexto.textContent = `${selecionada.id} · ${POSICOES_CAMPO[selecionada.id].nome}`;
+      } else if (
+        posicaoCompativel(carreira, posicaoAtual, posicaoEscolhida, temporadas)
+      ) {
+        posicaoSelecionadaTexto.textContent = `Próxima temporada: ${selecionada.id} · familiaridade inicial 45%`;
+      } else {
+        posicaoSelecionadaTexto.textContent = "Essa posição não é compatível com a atual.";
+      }
     }
+    renderizarHistoricoPosicoes(carreira, temporadas);
   };
   document
     .querySelectorAll('input[name="posicao"]')

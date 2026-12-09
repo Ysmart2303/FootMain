@@ -262,7 +262,8 @@ header {
   padding: 10px 12px;
   border: 1px solid rgba(134, 190, 148, .23);
   border-radius: 8px;
-  background: rgba(4, 20, 12, .58);
+  background: linear-gradient(135deg, #15803d, #15803d);
+
   color: var(--clean-text);
   box-shadow: none;
 }
@@ -279,6 +280,36 @@ header {
 .mobile-setup #posi h3 { margin-bottom: 4px; color: var(--clean-text); font-size: .98rem; }
 .mobile-setup .campo-instrucao,
 .mobile-setup .posicao-selecionada { color: var(--clean-muted); font-size: .82rem; }
+
+.historico-posicoes-carreira {
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid rgba(134, 190, 148, .2);
+  border-radius: 12px;
+  background: rgba(4, 20, 12, .34);
+}
+.historico-posicoes-carreira[hidden] { display: none !important; }
+.historico-posicoes-carreira h4 { margin: 0 0 10px; color: var(--clean-text); font-size: .9rem; }
+.posicoes-carreira-resumo { display: flex; flex-wrap: wrap; gap: 8px; }
+.posicoes-carreira-resumo span,
+.historico-posicoes-carreira li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(22, 101, 52, .22);
+  color: var(--clean-muted);
+  font-size: .78rem;
+}
+.posicoes-carreira-resumo strong,
+.historico-posicoes-carreira li strong { color: var(--clean-text); }
+.historico-posicoes-carreira ol { display: grid; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+.historico-posicoes-carreira li span { color: var(--clean-muted); }
+html[data-theme="light"] .historico-posicoes-carreira { background: rgba(255, 255, 255, .78); }
+html[data-theme="light"] .posicoes-carreira-resumo span,
+html[data-theme="light"] .historico-posicoes-carreira li { background: rgba(22, 101, 52, .08); }
 .mobile-setup .campo-futebol {
   border: 1px solid rgba(74, 222, 128, .2);
   border-radius: 10px;

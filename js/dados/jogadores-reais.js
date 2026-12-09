@@ -225,6 +225,12 @@ const JOGADORES_REAIS = [
     anoNascimento: 2000,
     clube: "real-madrid",
     posicao: "PE",
+    posicaoInicial: "PD",
+    posicaoAtual: "PE",
+    historicoPosicoes: [
+      { posicao: "PD", anoInicio: 2017, anoFim: 2019 },
+      { posicao: "PE", anoInicio: 2020, anoFim: null },
+    ],
     idadeAposentadoria: 40,
     destinos: ["paris-saint-germain", "manchester-city"],
     chanceTransferencia: 0.12,
