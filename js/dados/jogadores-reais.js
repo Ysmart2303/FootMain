@@ -7,6 +7,12 @@ const JOGADORES_REAIS = [
     anoNascimento: 1987,
     clube: "inter-miami",
     posicao: "PD",
+    historicoPosicoes: [
+      { posicao: "PD", anoInicio: 2004, anoFim: 2008 },
+      { posicao: "CA", anoInicio: 2009, anoFim: 2013 },
+      { posicao: "PD", anoInicio: 2014, anoFim: 2020 },
+      { posicao: "MC", anoInicio: 2021, anoFim: null }
+    ],
     idadeAposentadoria: 41,
     destinos: ["newells-old-boys"],
     chanceTransferencia: 0.05,
@@ -26,6 +32,11 @@ const JOGADORES_REAIS = [
     anoNascimento: 1985,
     clube: "al-nassr",
     posicao: "CA",
+    historicoPosicoes: [
+      { posicao: "ME", anoInicio: 2002, anoFim: 2007 },
+      { posicao: "PE", anoInicio: 2008, anoFim: 2013 },
+      { posicao: "CA", anoInicio: 2014, anoFim: null }
+    ],
     idadeAposentadoria: 42,
     destinos: ["sporting-cp", "al-hilal"],
     chanceTransferencia: 0.08,
@@ -48,8 +59,12 @@ const JOGADORES_REAIS = [
     anoNascimento: 1992,
     clube: "santos",
     posicao: "PE",
+    historicoPosicoes: [
+      { posicao: "PE", anoInicio: 2009, anoFim: 2017 },
+      { posicao: "MC", anoInicio: 2018, anoFim: null }
+    ],
     idadeAposentadoria: 39,
-    destinos: ["al-hilal", "inter-miami"],
+    destinos: ["barcelona", "inter-miami"],
     chanceTransferencia: 0.16,
     pesoRanking: 8.0,
     pesoRankingPico: 12,
@@ -60,27 +75,7 @@ const JOGADORES_REAIS = [
       { inicio: 2014, fim: 2017, clube: "barcelona" },
       { inicio: 2018, fim: 2023, clube: "paris-saint-germain" },
       { inicio: 2024, fim: 2024, clube: "al-hilal" },
-      { inicio: 2025, fim: 2025, clube: "santos" },
-    ],
-  },
-  {
-    id: "haydex",
-    nome: "Haydex",
-    anoNascimento: 2009,
-    clube: "ceara",
-    posicao: "CA",
-    idadeAposentadoria: 41,
-    destinos: ["ceara", "sao-paulo"],
-    chanceTransferencia: 0.1,
-    pesoRanking: 10,
-    pesoRankingPico: 12,
-    anoInicioProfissional: 2026,
-    anosPico: [2033, 2046],
-    clubesHistoricos: [
-      { inicio: 2026, fim: 2027, clube: "ceara" },
-      { inicio: 2028, fim: 2029, clube: "sao-paulo" },
-      { inicio: 2030, fim: 2038, clube: "milan" },
-      { inicio: 2039, fim: 2050, clube: "barcelona" },
+      { inicio: 2025, fim: 2030, clube: "santos" },
     ],
   },
   {
@@ -101,6 +96,26 @@ const JOGADORES_REAIS = [
       { inicio: 2031, fim: 2037, clube: "bayern-munich" },
       { inicio: 2038, fim: 2044, clube: "inter" },
       { inicio: 2045, fim: 2050, clube: "barcelona" },
+    ],
+  },
+  {
+    id: "haydex",
+    nome: "Haydex",
+    anoNascimento: 2009,
+    clube: "ceara",
+    posicao: "CA",
+    idadeAposentadoria: 41,
+    destinos: ["ceara", "sao-paulo"],
+    chanceTransferencia: 0.1,
+    pesoRanking: 10,
+    pesoRankingPico: 12,
+    anoInicioProfissional: 2026,
+    anosPico: [2033, 2046],
+    clubesHistoricos: [
+      { inicio: 2026, fim: 2027, clube: "ceara" },
+      { inicio: 2028, fim: 2029, clube: "sao-paulo" },
+      { inicio: 2030, fim: 2038, clube: "milan" },
+      { inicio: 2039, fim: 2050, clube: "barcelona" },
     ],
   },
   {
@@ -229,7 +244,7 @@ const JOGADORES_REAIS = [
     posicaoAtual: "PE",
     historicoPosicoes: [
       { posicao: "PD", anoInicio: 2017, anoFim: 2019 },
-      { posicao: "PE", anoInicio: 2020, anoFim: null },
+      { posicao: "PE", anoInicio: 2020, anoFim: null }
     ],
     idadeAposentadoria: 40,
     destinos: ["paris-saint-germain", "manchester-city"],
