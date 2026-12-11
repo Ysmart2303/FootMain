@@ -3,7 +3,7 @@
  */
 
 const STORAGE_KEY_CONFIG = "footmain_config_v1";
-const VERSAO_APP = "2.18.1";
+const VERSAO_APP = "2.19.0";
 
 /* ---------- Definições base (as "de fábrica") ---------- */
 const POSICOES_PADRAO = {
@@ -234,7 +234,7 @@ const CLUBES = [
     { id: "rayo-vallecano", nome: "Rayo Vallecano", liga: "La Liga" },
     { id: "leganes", nome: "Leganés", liga: "La Liga" },
     { id: "espanyol", nome: "Espanyol", liga: "La Liga" },
-    { id: "real-valladolid", nome: "Real Valladolid", liga: "La Liga" },
+    { id: "ousadia-fc", nome: "Ousadia FC", liga: "La Liga" },
 
     // SERIE A
     { id: "inter", nome: "Inter de Milão", liga: "Serie A" },
@@ -889,12 +889,14 @@ const CLUBES_REGIONAIS = [
 const FORCAS_CLUBES_PADRAO = (() => {
     const faixas = [96, 94, 92, 89, 87, 85, 83, 81, 79, 77, 75, 73, 71, 69, 67, 65, 63, 61, 59, 57];
     const contagemPorLiga = {};
-    return CLUBES.reduce((resultado, clube) => {
+    const forcas = CLUBES.reduce((resultado, clube) => {
         const indice = contagemPorLiga[clube.liga] || 0;
         contagemPorLiga[clube.liga] = indice + 1;
         resultado[clube.id] = faixas[Math.min(indice, faixas.length - 1)];
         return resultado;
     }, {});
+    forcas["ousadia-fc"] = 88;
+    return forcas;
 })();
 
 /*
@@ -1184,7 +1186,17 @@ function mesclarConfig(base, override) {
 function carregarConfig() {
     try {
         const raw = localStorage.getItem(STORAGE_KEY_CONFIG);
-        const config = raw ? mesclarConfig(CONFIG_PADRAO, JSON.parse(raw)) : clonarConfig(CONFIG_PADRAO);
+        const dadosSalvos = raw ? JSON.parse(raw) : null;
+        const config = dadosSalvos
+            ? mesclarConfig(CONFIG_PADRAO, dadosSalvos)
+            : clonarConfig(CONFIG_PADRAO);
+        if (
+            Number(dadosSalvos?.clubes?.potencias?.["ousadia-fc"]) === 42
+        ) {
+            config.clubes.potencias["ousadia-fc"] =
+                CONFIG_PADRAO.clubes.potencias["ousadia-fc"];
+            salvarConfig(config);
+        }
         const limiteRompimentos = Number(config.geral.limiteRompimentosContrato);
         config.geral.limiteRompimentosContrato = Number.isFinite(limiteRompimentos)
             ? Math.max(0, Math.min(10, Math.floor(limiteRompimentos)))
