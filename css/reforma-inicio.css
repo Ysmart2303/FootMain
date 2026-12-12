@@ -1,0 +1,641 @@
+/* =========================================================
+   FootMain — reforma da página inicial
+   Faixa compacta do jogador, ficha em modal e painel
+   jogo a jogo reorganizado para celular e desktop.
+   ========================================================= */
+
+/* ---------- Página inicial ---------- */
+#inicio {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+  width: 100%;
+  min-height: 0;
+  padding: 14px clamp(8px, 2vw, 22px) 26px;
+}
+
+#inicio > * {
+  min-width: 0;
+}
+
+#inicio > .modo-jogo-a-jogo {
+  margin: 0;
+  width: 100%;
+}
+
+/* ---------- Faixa compacta do jogador ---------- */
+.player-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--clean-line);
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(16, 37, 26, .92), rgba(8, 22, 15, .92));
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .12);
+}
+
+.player-strip__avatar {
+  flex: 0 0 auto;
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 1px solid rgba(74, 222, 128, .4);
+  border-radius: 12px;
+  background: linear-gradient(145deg, #15803d, #166534);
+  color: #f0fdf4;
+  font-size: 1.1rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.player-strip__info {
+  flex: 1 1 auto;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.player-strip__top {
+  display: flex;
+  align-items: baseline;
+  gap: 4px 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.player-strip__name {
+  color: var(--clean-text);
+  font-size: 1.02rem;
+  font-weight: 800;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.player-strip__season {
+  color: var(--clean-muted);
+  font-size: .72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.player-strip__season strong {
+  color: var(--clean-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.player-strip__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1px 6px;
+  color: var(--clean-muted);
+  font-size: .78rem;
+  line-height: 1.35;
+}
+
+.player-strip__meta strong {
+  color: var(--clean-text);
+}
+
+.player-strip__dot {
+  opacity: .55;
+}
+
+.player-strip__button {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 13px;
+  border: 1px solid rgba(74, 222, 128, .42);
+  border-radius: 10px;
+  background: rgba(21, 128, 61, .22);
+  color: #d8ffe4;
+  font-size: .8rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.player-strip__button:hover,
+.player-strip__button:focus-visible {
+  background: #15803d;
+  color: #fff;
+}
+
+html[data-theme="light"] .player-strip {
+  background: #ffffff;
+  border-color: var(--clean-line);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, .05);
+}
+
+html[data-theme="light"] .player-strip__button {
+  border-color: rgba(21, 128, 61, .35);
+  background: #dcfce7;
+  color: #14532d;
+}
+
+html[data-theme="light"] .player-strip__button:hover,
+html[data-theme="light"] .player-strip__button:focus-visible {
+  background: #15803d;
+  color: #fff;
+}
+
+/* ---------- Ficha do jogador (modal) ---------- */
+body.perfil-aberto {
+  overflow: hidden;
+}
+
+.perfil-overlay {
+  z-index: 1200;
+  padding: clamp(12px, 3vw, 28px);
+}
+
+.perfil-ficha {
+  display: flex;
+  flex-direction: column;
+  width: min(680px, 100%);
+  max-height: min(86dvh, 780px);
+  overflow: hidden;
+  border: 1px solid rgba(74, 222, 128, .28);
+  border-radius: 18px;
+  background: linear-gradient(160deg, #10251a, #0b1b13);
+  color: var(--clean-text);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .55);
+  outline: none;
+  animation: perfilFichaEntrada .22s ease both;
+}
+
+@keyframes perfilFichaEntrada {
+  from { opacity: 0; transform: translateY(10px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.perfil-ficha__topo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid var(--clean-line);
+}
+
+.perfil-ficha__topo h2 {
+  margin-top: 2px;
+  color: var(--clean-text);
+  font-size: 1.08rem;
+  letter-spacing: -.02em;
+}
+
+.perfil-ficha__fechar {
+  display: grid;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--clean-line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--clean-muted);
+  font-size: 1.45rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.perfil-ficha__fechar:hover,
+.perfil-ficha__fechar:focus-visible {
+  border-color: rgba(74, 222, 128, .45);
+  color: var(--clean-text);
+}
+
+.perfil-ficha__corpo {
+  display: grid;
+  gap: 16px;
+  padding: 16px 18px 22px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.perfil-ficha__identidade {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  flex-wrap: wrap;
+}
+
+.perfil-ficha .player-card__identity {
+  justify-content: flex-start;
+}
+
+.perfil-ficha .player-card__sections {
+  padding: 14px 0;
+  border-color: var(--clean-line);
+}
+
+.perfil-ficha .player-card__market {
+  gap: 8px;
+}
+
+.perfil-ficha .historico-posicoes-carreira {
+  margin-top: 0;
+}
+
+html[data-theme="light"] .perfil-ficha {
+  background: linear-gradient(160deg, #ffffff, #f2f8f3);
+  border-color: rgba(21, 128, 61, .25);
+}
+
+html[data-theme="light"] .perfil-ficha__topo h2 {
+  color: #17291c;
+}
+
+html[data-theme="light"] .perfil-ficha__fechar {
+  border-color: rgba(38, 88, 51, .22);
+  color: #4b6354;
+}
+
+/* ---------- Painel jogo a jogo ---------- */
+.modo-jogo-a-jogo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: clamp(14px, 2.4vw, 22px);
+  border-radius: 18px;
+}
+
+.modo-jogo-a-jogo > * {
+  width: 100%;
+  min-width: 0;
+}
+
+.modo-jogo-a-jogo > .jja-botoes {
+  margin: 4px 0 2px;
+}
+
+#jja-conteudo-temporada {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+#jja-conteudo-temporada[hidden] {
+  display: none !important;
+}
+
+#jja-conteudo-temporada > #jja-proximo {
+  order: 0;
+}
+
+#jja-conteudo-temporada .jja-dashboard,
+#jja-conteudo-temporada .jja-dashboard__principal,
+#jja-conteudo-temporada .jja-dashboard__lateral {
+  display: contents;
+}
+
+#jja-conteudo-temporada .jja-desempenho-painel {
+  order: 1;
+}
+
+#jja-conteudo-temporada .jja-classificacao {
+  order: 2;
+}
+
+#jja-conteudo-temporada .jja-calendario-painel {
+  order: 3;
+}
+
+#jja-conteudo-temporada .jja-ranking-liga {
+  order: 4;
+}
+
+#jja-conteudo-temporada .jja-elenco-clube,
+#jja-conteudo-temporada .jja-elencos {
+  order: 5;
+}
+
+/* Cartões claros para cada painel recolhível. */
+#jja-conteudo-temporada .jja-recolhivel {
+  margin: 0;
+  border: 1px solid var(--clean-line);
+  border-radius: 14px;
+  background: rgba(10, 23, 17, .55);
+  overflow: hidden;
+}
+
+#jja-conteudo-temporada .jja-recolhivel > summary {
+  min-height: 50px;
+  padding: 13px 15px;
+  border-radius: 0;
+  background: rgba(148, 163, 184, .035);
+}
+
+#jja-conteudo-temporada .jja-recolhivel[open] > summary {
+  border-bottom: 1px solid var(--clean-line);
+}
+
+#jja-conteudo-temporada .jja-recolhivel > #jja-tabela,
+#jja-conteudo-temporada .jja-recolhivel > #jja-calendario {
+  padding: 12px 14px 16px;
+}
+
+#jja-conteudo-temporada .jja-desempenho-painel > #resultados {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px 14px 16px;
+}
+
+#jja-conteudo-temporada .resultado-estatistica {
+  min-height: 70px;
+  padding: 11px 12px;
+  border: 1px solid var(--clean-line);
+  border-radius: 10px;
+  background: rgba(15, 23, 42, .55);
+}
+
+#jja-conteudo-temporada .resultado-estatistica > span {
+  color: var(--clean-muted);
+  font-size: .66rem;
+}
+
+#jja-conteudo-temporada .resultado-estatistica > strong {
+  color: var(--clean-text);
+  font-size: 1.35rem;
+}
+
+/* Próxima partida como destaque principal. */
+.jja-proximo {
+  margin: 0;
+  padding: 20px 18px;
+  border: 1px solid rgba(74, 222, 128, .3);
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(74, 222, 128, .16), transparent 62%),
+    linear-gradient(145deg, rgba(17, 31, 53, .96), rgba(7, 27, 17, .96));
+  box-shadow: inset 3px 0 0 rgba(74, 222, 128, .55), 0 10px 28px rgba(0, 0, 0, .18);
+}
+
+.jja-proximo-topo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+  color: #86efac;
+  font-size: .7rem;
+  font-weight: 800;
+  letter-spacing: .07em;
+}
+
+.jja-confronto {
+  margin: 18px 0 12px;
+  gap: 10px;
+}
+
+.jja-confronto strong {
+  font-size: clamp(1.05rem, 2.4vw, 1.5rem);
+  line-height: 1.2;
+}
+
+.jja-confronto span {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  margin: 0 auto;
+  place-items: center;
+  border: 1px solid rgba(74, 222, 128, .32);
+  border-radius: 50%;
+  background: rgba(74, 222, 128, .1);
+  color: #86efac;
+  font-size: .68rem;
+}
+
+.jja-proximo p {
+  margin: 0;
+  color: var(--clean-muted);
+  font-size: .82rem;
+}
+
+.jja-proximo.proxima-e-final {
+  border-color: rgba(250, 204, 21, .42);
+}
+
+/* ---------- Desktop: grade 2×2 + elencos em linha inteira ---------- */
+@media (min-width: 961px) {
+  #jja-conteudo-temporada {
+    gap: 14px;
+  }
+
+  #jja-conteudo-temporada .jja-dashboard {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 14px;
+    order: 0;
+  }
+
+  #jja-conteudo-temporada .jja-dashboard__principal,
+  #jja-conteudo-temporada .jja-dashboard__lateral {
+    display: contents;
+  }
+
+  #jja-conteudo-temporada #jja-elencos {
+    grid-column: 1 / -1;
+  }
+
+  .jja-confronto strong {
+    font-size: clamp(1.2rem, 1.7vw, 1.6rem);
+  }
+}
+
+/* ---------- Celular ---------- */
+@media (max-width: 600px) {
+  #inicio {
+    padding: 8px 2px 18px;
+    gap: 12px;
+  }
+
+  .player-strip {
+    gap: 10px;
+    padding: 9px 10px;
+    border-radius: 12px;
+  }
+
+  .player-strip__avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    font-size: 1rem;
+  }
+
+  .player-strip__name {
+    font-size: .95rem;
+  }
+
+  .player-strip__meta {
+    font-size: .72rem;
+  }
+
+  .player-strip__button {
+    min-height: 38px;
+    padding: 0 11px;
+  }
+
+  /* A barra fixa já concentra as ações da carreira. */
+  .modo-jogo-a-jogo > .jja-botoes {
+    display: none;
+  }
+
+  .modo-jogo-a-jogo {
+    padding: 12px 10px 14px;
+    border-radius: 14px;
+  }
+
+  .jja-proximo {
+    padding: 16px 13px;
+    border-radius: 14px;
+  }
+
+  .jja-proximo-topo {
+    flex-direction: column;
+    gap: 3px;
+    font-size: .64rem;
+  }
+
+  .jja-confronto {
+    margin: 14px 0 10px;
+  }
+
+  .jja-confronto strong {
+    font-size: 1.02rem;
+  }
+
+  .jja-confronto span {
+    width: 28px;
+    height: 28px;
+    font-size: .6rem;
+  }
+
+  #jja-conteudo-temporada .jja-recolhivel > summary {
+    min-height: 48px;
+    padding: 12px;
+  }
+
+  #jja-conteudo-temporada .jja-desempenho-painel > #resultados {
+    padding: 10px 10px 12px;
+  }
+
+  #jja-conteudo-temporada .jja-recolhivel > #jja-tabela,
+  #jja-conteudo-temporada .jja-recolhivel > #jja-calendario {
+    padding: 10px 10px 14px;
+  }
+
+  .perfil-overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .perfil-ficha {
+    width: 100%;
+    max-height: 90dvh;
+    border-right: 0;
+    border-bottom: 0;
+    border-left: 0;
+    border-radius: 20px 20px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    animation: perfilFichaCelular .24s ease both;
+  }
+
+  .perfil-overlay > .perfil-ficha {
+    max-height: 90dvh;
+    overflow: hidden;
+  }
+
+  @keyframes perfilFichaCelular {
+    from { opacity: .6; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .perfil-ficha__topo {
+    padding: 14px 14px 10px;
+  }
+
+  .perfil-ficha__corpo {
+    padding: 14px 14px 20px;
+  }
+
+  .perfil-ficha .player-card__sections {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .perfil-ficha .player-card__section {
+    padding-left: 10px;
+    border-left: 2px solid rgba(52, 211, 153, .35);
+  }
+
+  .perfil-ficha .player-card__market {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 380px) {
+  .player-strip__season {
+    display: none;
+  }
+
+  .player-strip__button span:last-child {
+    display: none;
+  }
+}
+
+/* ---------- Tema claro ---------- */
+html[data-theme="light"] .modo-jogo-a-jogo {
+  border-color: rgba(21, 128, 61, .25);
+}
+
+html[data-theme="light"] #jja-conteudo-temporada .jja-recolhivel {
+  background: #f7faf6;
+  border-color: var(--clean-line);
+}
+
+html[data-theme="light"] #jja-conteudo-temporada .jja-recolhivel > summary {
+  background: rgba(21, 128, 61, .04);
+}
+
+html[data-theme="light"] #jja-conteudo-temporada .resultado-estatistica {
+  background: #ffffff;
+  border-color: var(--clean-line);
+}
+
+html[data-theme="light"] .jja-proximo {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(21, 128, 61, .1), transparent 62%),
+    linear-gradient(145deg, #f4faf5, #e8f3ea);
+  border-color: rgba(21, 128, 61, .24);
+  box-shadow: inset 3px 0 0 rgba(21, 128, 61, .45), 0 8px 22px rgba(44, 75, 48, .08);
+}
+
+html[data-theme="light"] .jja-proximo-topo {
+  color: #15803d;
+}
+
+html[data-theme="light"] .jja-confronto span {
+  border-color: rgba(21, 128, 61, .3);
+  background: rgba(21, 128, 61, .08);
+  color: #15803d;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .perfil-ficha {
+    animation: none;
+  }
+}

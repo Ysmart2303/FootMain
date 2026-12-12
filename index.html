@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="css/animations.css">
     <link rel="stylesheet" href="css/dev.css">
     <link rel="stylesheet" href="css/clean-ui.css">
+    <link rel="stylesheet" href="css/reforma-inicio.css">
     <link rel="icon" type="image/png" href="images/favicon.png">
 
     <script src="js/diagnostico/error-logger.js"></script>
@@ -73,58 +74,25 @@
 
     <main>
         <section id="inicio">
-            <div class="player-card">
-                <!-- Cabeçalho: identidade -->
-                <div class="player-card__header">
-                    <span class="player-card__eyebrow">Perfil do jogador</span>
-                    <div class="player-card__identity">
-                        <strong class="player-card__name" id="perfil-nome">Jogador</strong>
-                        <div class="player-card__chips">
-                            <span class="player-chip"><strong id="perfil-idade">0</strong> anos</span>
-                            <span class="player-chip">Temporada <strong id="perfil-ano">2024</strong></span>
-                        </div>
+            <div class="player-strip" aria-label="Resumo do jogador">
+                <span class="player-strip__avatar" id="resumo-perfil-avatar" aria-hidden="true">J</span>
+                <div class="player-strip__info">
+                    <div class="player-strip__top">
+                        <strong class="player-strip__name" id="resumo-perfil-nome">Jogador</strong>
+                        <span class="player-strip__season">Temporada <strong id="resumo-perfil-ano">2024</strong></span>
                     </div>
+                    <p class="player-strip__meta">
+                        <span><strong id="resumo-perfil-idade">0</strong> anos</span>
+                        <span class="player-strip__dot" aria-hidden="true">·</span>
+                        <span id="resumo-perfil-clube">Sem clube</span>
+                        <span class="player-strip__dot" aria-hidden="true">·</span>
+                        <span id="resumo-perfil-selecao">Sem seleção</span>
+                    </p>
                 </div>
-            
-                <!-- Seções: Clube, Contrato, Seleção -->
-                <div class="player-card__sections">
-                    <div class="player-card__section">
-                        <span class="player-card__section-label">🏟️ Clube</span>
-                        <strong class="player-card__section-value" id="perfil-clube">Ainda não escolhido</strong>
-                        <span class="player-card__badge" id="perfil-status-clube" hidden></span>
-                    </div>
-                    <div class="player-card__section">
-                        <span class="player-card__section-label">📋 Contrato</span>
-                        <strong class="player-card__section-value" id="perfil-contrato">Sem contrato</strong>
-                        <span class="player-card__section-detail" id="perfil-rompimentos">Rompimentos: 0/3</span>
-                    </div>
-                    <div class="player-card__section">
-                        <span class="player-card__section-label">🌍 Seleção</span>
-                        <strong class="player-card__section-value" id="perfil-selecao">Não definida</strong>
-                        <span class="player-card__section-detail" id="perfil-caps">0 jogos · 0 gols</span>
-                    </div>
-                </div>
-            
-                <!-- Mercado: 3 estatísticas -->
-                <div class="player-card__market">
-                    <div class="player-card__stat">
-                        <span class="player-card__stat-label">Reputação</span>
-                        <strong class="player-card__stat-value" id="perfil-reputacao">0</strong>
-                    </div>
-                    <div class="player-card__stat">
-                        <span class="player-card__stat-label">Valor</span>
-                        <strong class="player-card__stat-value" id="perfil-valor">€0</strong>
-                    </div>
-                    <div class="player-card__stat">
-                        <span class="player-card__stat-label">Salário</span>
-                        <strong class="player-card__stat-value" id="perfil-salario">€0</strong>
-                    </div>
-                    <div class="player-card__stat">
-                        <span class="player-card__stat-label">Saldo</span>
-                        <strong class="player-card__stat-value" id="perfil-saldo">€0</strong>
-                    </div>
-                </div>
-                <section id="historico-posicoes-carreira" class="historico-posicoes-carreira" aria-label="Histórico de posições" hidden></section>
+                <button type="button" class="player-strip__button" id="abrir-perfil" aria-haspopup="dialog" aria-controls="modal-perfil">
+                    <span aria-hidden="true">👤</span>
+                    <span>Ficha</span>
+                </button>
             </div>
 
             <section id="modo-jogo-a-jogo" class="modo-jogo-a-jogo">
@@ -216,10 +184,18 @@
                 <div id="jja-status" class="jja-status" role="status" aria-live="polite" hidden></div>
                 <div id="jja-conteudo-temporada" hidden>
                 <div id="jja-proximo" class="jja-proximo"></div>
+                <div class="jja-dashboard">
+                <div class="jja-dashboard__principal">
                 <details class="jja-recolhivel jja-classificacao">
                     <summary>Classificação</summary>
                     <div id="jja-tabela">Inicie uma temporada para ver a tabela.</div>
                 </details>
+                <details class="jja-recolhivel jja-calendario-painel">
+                    <summary>Calendário</summary>
+                    <div id="jja-calendario">As partidas aparecerão aqui.</div>
+                </details>
+                </div>
+                <aside class="jja-dashboard__lateral">
                 <details id="jja-ranking-liga" class="jja-recolhivel jja-ranking-liga" aria-label="Rankings da temporada" hidden>
                     <summary>Rankings</summary>
                     <div class="jja-ranking-conteudo">
@@ -251,10 +227,6 @@
                             <div id="jja-elenco-selecao-painel" class="jja-elenco-painel"></div>
                         </section>
                     </div>
-                </details>
-                <details class="jja-recolhivel jja-calendario-painel">
-                    <summary>Calendário</summary>
-                    <div id="jja-calendario">As partidas aparecerão aqui.</div>
                 </details>
                 <details class="jja-recolhivel jja-desempenho-painel" open>
                     <summary>Desempenho</summary>
@@ -345,6 +317,8 @@
                         </div>
                     </div>
                 </details>
+                </aside>
+                </div>
                 </div>
                <!-- <p class="jja-aviso">O calendário inclui as competições para as quais o clube se classificou, torneios compatíveis com títulos anteriores e partidas da seleção quando houver convocação. Contratos, salário, reputação e prêmios são atualizados ao fim de cada temporada.</p> -->
             </section>
@@ -409,7 +383,66 @@
                 <div id="painel-atributos"><p class="atributos-vazio">Gere uma temporada para acompanhar a evolução do jogador.</p></div>
             </details>
 
-            
+            <div id="modal-perfil" class="modal-overlay perfil-overlay" hidden>
+                <section class="perfil-ficha" role="dialog" aria-modal="true" aria-labelledby="perfil-ficha-titulo" tabindex="-1">
+                    <header class="perfil-ficha__topo">
+                        <div>
+                            <span class="player-card__eyebrow">Perfil do jogador</span>
+                            <h2 id="perfil-ficha-titulo">Ficha do jogador</h2>
+                        </div>
+                        <button type="button" class="perfil-ficha__fechar" id="fechar-perfil" aria-label="Fechar ficha">&times;</button>
+                    </header>
+                    <div class="perfil-ficha__corpo">
+                        <div class="perfil-ficha__identidade">
+                            <strong class="player-card__name" id="perfil-nome">Jogador</strong>
+                            <div class="player-card__chips">
+                                <span class="player-chip"><strong id="perfil-idade">0</strong> anos</span>
+                                <span class="player-chip">Temporada <strong id="perfil-ano">2024</strong></span>
+                            </div>
+                        </div>
+
+                        <div class="player-card__sections">
+                            <div class="player-card__section">
+                                <span class="player-card__section-label">🏟️ Clube</span>
+                                <strong class="player-card__section-value" id="perfil-clube">Ainda não escolhido</strong>
+                                <span class="player-card__badge" id="perfil-status-clube" hidden></span>
+                            </div>
+                            <div class="player-card__section">
+                                <span class="player-card__section-label">📋 Contrato</span>
+                                <strong class="player-card__section-value" id="perfil-contrato">Sem contrato</strong>
+                                <span class="player-card__section-detail" id="perfil-rompimentos">Rompimentos: 0/3</span>
+                            </div>
+                            <div class="player-card__section">
+                                <span class="player-card__section-label">🌍 Seleção</span>
+                                <strong class="player-card__section-value" id="perfil-selecao">Não definida</strong>
+                                <span class="player-card__section-detail" id="perfil-caps">0 jogos · 0 gols</span>
+                            </div>
+                        </div>
+
+                        <div class="player-card__market">
+                            <div class="player-card__stat">
+                                <span class="player-card__stat-label">Reputação</span>
+                                <strong class="player-card__stat-value" id="perfil-reputacao">0</strong>
+                            </div>
+                            <div class="player-card__stat">
+                                <span class="player-card__stat-label">Valor</span>
+                                <strong class="player-card__stat-value" id="perfil-valor">€0</strong>
+                            </div>
+                            <div class="player-card__stat">
+                                <span class="player-card__stat-label">Salário</span>
+                                <strong class="player-card__stat-value" id="perfil-salario">€0</strong>
+                            </div>
+                            <div class="player-card__stat">
+                                <span class="player-card__stat-label">Saldo</span>
+                                <strong class="player-card__stat-value" id="perfil-saldo">€0</strong>
+                            </div>
+                        </div>
+
+                        <section id="historico-posicoes-carreira" class="historico-posicoes-carreira" aria-label="Histórico de posições" hidden></section>
+                    </div>
+                </section>
+            </div>
+
         </section>
 
         <section id="historico">
@@ -564,10 +597,11 @@
             <button type="button" class="mobile-action-primary" id="mobile-action-start">Iniciar carreira</button>
             <div class="mobile-action-active" id="mobile-action-active" hidden>
                 <button type="button" id="mobile-action-play">Próximo jogo</button>
-                <button type="button" id="mobile-action-options">Opções de simulação</button>
+                <button type="button" id="mobile-action-options" aria-label="Opções de simulação">Opções</button>
                 <div class="mobile-action-more-wrap">
                     <button type="button" id="mobile-action-more" aria-label="Mais ações" aria-expanded="false">⋯</button>
                     <div class="mobile-action-menu" id="mobile-action-menu" hidden>
+                        <button type="button" id="mobile-action-perfil">Ficha do jogador</button>
                         <button type="button" id="mobile-action-retire">Aposentar</button>
                     </div>
                 </div>
@@ -786,11 +820,13 @@
             </div>
         </section>
     </div>
+    </main>
     
     <script src="js/configuracoes/config.js"></script>
     <script src="js/dados/jogadores-reais.js"></script>
     <script src="js/otimizacao/career-analysis-core.js" defer></script>
     <script src="js/menus/select-modal.js" defer></script>
+    <script src="js/menus/perfil-modal.js" defer></script>
     <script src="js/simulacao/script.js" defer></script>
     <script src="js/desenvolvimento/dev-tools.js" defer></script>
     <script src="js/simulacao/jogo-a-jogo.js" defer></script>
