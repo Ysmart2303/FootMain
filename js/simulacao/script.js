@@ -799,8 +799,14 @@ const CACHE_MAPA_ESCUDOS_POR_PAIS = new Map();
 const PAISES_ESCUDOS_EM_RESOLUCAO = new Set();
 const CACHE_ESCUDOS_GENERICOS = new Map();
 const CACHE_CADASTRO_ESCUDOS_POR_ID = new Map();
+const CACHE_ESCUDO_TEAMSPORTSDB = new Map();
+const CACHE_ARVORE_ESCUDOS = { dados: null, requisicao: null };
 const REPO_ESCUDOS_BASE =
   "https://raw.githubusercontent.com/JoseArroyave/football-logos/refs/heads/main/logos";
+// Chave de teste pública do TheSportsDB, usada apenas como fonte alternativa
+// quando o repositório de escudos não possui o clube. Pode ser trocada por uma
+// chave própria sem alterar o restante do código.
+const THESPORTSDB_CHAVE = "123";
 
 function normalizarNomeParaEscudo(valor = "") {
   return String(valor)
@@ -859,8 +865,50 @@ function resolverFallbackEscudo(imagem) {
     imagem.src = candidatos[proximo];
     return;
   }
+  // Se o repositório e os candidatos diretos falharam, tenta a fonte alternativa.
+  const nomeAlternativo = imagem.dataset.escudoNome || "Clube";
+  if (imagem.dataset.escudoAlternativa !== "1") {
+    imagem.dataset.escudoAlternativa = "1";
+    buscarEscudoTeamSportsDB(nomeAlternativo).then((url) => {
+      if (url) {
+        imagem.onerror = () => resolverFallbackEscudo(imagem);
+        imagem.src = url;
+      } else {
+        imagem.onerror = null;
+        imagem.src = criarEscudoGenericoSvg(nomeAlternativo);
+      }
+    });
+    return;
+  }
   imagem.onerror = null;
-  imagem.src = criarEscudoGenericoSvg(imagem.dataset.escudoNome || "Clube");
+  imagem.src = criarEscudoGenericoSvg(nomeAlternativo);
+}
+
+// Fonte alternativa: TheSportsDB (https://www.thesportsdb.com/free_sports_api).
+// Retorna a URL do escudo do clube ou null quando não encontra.
+function buscarEscudoTeamSportsDB(nome) {
+  if (!nome || typeof fetch !== "function") return Promise.resolve(null);
+  const chaveCache = String(nome).trim().toLowerCase();
+  if (CACHE_ESCUDO_TEAMSPORTSDB.has(chaveCache))
+    return CACHE_ESCUDO_TEAMSPORTSDB.get(chaveCache);
+  const requisicao = fetch(
+    `https://www.thesportsdb.com/api/v1/json/${THESPORTSDB_CHAVE}/searchteams.php?t=${encodeURIComponent(nome)}`,
+  )
+    .then((resposta) => (resposta.ok ? resposta.json() : null))
+    .then((dados) => {
+      const times = Array.isArray(dados?.teams) ? dados.teams : [];
+      const normalizado = normalizarNomeParaEscudo(nome);
+      const time =
+        times.find((item) => normalizarNomeParaEscudo(item.strTeam) === normalizado) ||
+        times[0];
+      return time?.strBadge || time?.strTeamBadge || null;
+    })
+    .catch((erro) => {
+      console.warn(`[FootMain] TheSportsDB indisponível para "${nome}":`, erro);
+      return null;
+    });
+  CACHE_ESCUDO_TEAMSPORTSDB.set(chaveCache, requisicao);
+  return requisicao;
 }
 
 function criarEscudoGenericoSvg(nome = "Clube") {
@@ -943,29 +991,69 @@ function obterPaisEscudoClube(clube, cadastro = null) {
   );
 }
 
-async function obterIndiceEscudosPais(pais) {
-  if (!pais) return [];
-  if (!CACHE_INDICE_ESCUDOS_POR_PAIS.has(pais)) {
-    const requisicao = fetch(
-      `https://api.github.com/repos/JoseArroyave/football-logos/contents/logos/${encodeURIComponent(pais)}?ref=main`,
-      {
-        headers: { Accept: "application/vnd.github+json" },
-      },
+// Baixa a árvore completa do repositório de escudos uma única vez. A resposta
+// do endpoint "git/trees" é muito mais barata que listar cada pasta de país e,
+// além disso, entrega os nomes reais dos arquivos (com acentos preservados),
+// o que é essencial para casar "São Paulo", "Grêmio" e "Ceará".
+function obterArvoreEscudos() {
+  if (CACHE_ARVORE_ESCUDOS.dados) return Promise.resolve(CACHE_ARVORE_ESCUDOS.dados);
+  if (!CACHE_ARVORE_ESCUDOS.requisicao) {
+    CACHE_ARVORE_ESCUDOS.requisicao = fetch(
+      "https://api.github.com/repos/JoseArroyave/football-logos/git/trees/main?recursive=1",
+      { headers: { Accept: "application/vnd.github+json" } },
     )
       .then((resposta) => {
         if (!resposta.ok)
-          throw new Error(
-            `Índice de escudos indisponível (${resposta.status})`,
-          );
+          throw new Error(`Árvore de escudos indisponível (${resposta.status})`);
+        return resposta.json();
+      })
+      .then((dados) => {
+        const porPais = new Map();
+        (dados?.tree || []).forEach((item) => {
+          if (item.type !== "blob") return;
+          const encontrado = /^logos\/([^/]+)\/(.+)\.svg$/i.exec(item.path);
+          if (!encontrado) return;
+          const pais = encontrado[1];
+          const arquivo = encontrado[2];
+          if (!porPais.has(pais)) porPais.set(pais, []);
+          porPais.get(pais).push({
+            nome: arquivo,
+            url: `${REPO_ESCUDOS_BASE}/${encodeURIComponent(pais)}/${encodeURIComponent(arquivo)}.svg`,
+          });
+        });
+        CACHE_ARVORE_ESCUDOS.dados = porPais;
+        return porPais;
+      })
+      .catch((erro) => {
+        console.warn("[FootMain] Não foi possível consultar a árvore de escudos:", erro);
+        // Permite uma nova tentativa numa próxima renderização se a API falhar.
+        CACHE_ARVORE_ESCUDOS.requisicao = null;
+        return null;
+      });
+  }
+  return CACHE_ARVORE_ESCUDOS.requisicao;
+}
+
+async function obterIndiceEscudosPais(pais) {
+  if (!pais) return [];
+  if (CACHE_INDICE_ESCUDOS_POR_PAIS.has(pais))
+    return CACHE_INDICE_ESCUDOS_POR_PAIS.get(pais);
+  const requisicao = obterArvoreEscudos().then((arvore) => {
+    if (arvore) return arvore.get(pais) || [];
+    // Fallback: se a árvore falhar, tenta listar apenas a pasta do país.
+    return fetch(
+      `https://api.github.com/repos/JoseArroyave/football-logos/contents/logos/${encodeURIComponent(pais)}?ref=main`,
+      { headers: { Accept: "application/vnd.github+json" } },
+    )
+      .then((resposta) => {
+        if (!resposta.ok)
+          throw new Error(`Índice de escudos indisponível (${resposta.status})`);
         return resposta.json();
       })
       .then((arquivos) =>
         Array.isArray(arquivos)
           ? arquivos
-              .filter(
-                (arquivo) =>
-                  arquivo.type === "file" && /\.svg$/i.test(arquivo.name),
-              )
+              .filter((arquivo) => arquivo.type === "file" && /\.svg$/i.test(arquivo.name))
               .map((arquivo) => ({
                 nome: arquivo.name.replace(/\.svg$/i, ""),
                 url:
@@ -975,16 +1063,13 @@ async function obterIndiceEscudosPais(pais) {
           : [],
       )
       .catch((erro) => {
-        console.warn(
-          `[FootMain] Não foi possível consultar escudos de ${pais}:`,
-          erro,
-        );
+        console.warn(`[FootMain] Não foi possível consultar escudos de ${pais}:`, erro);
         // Evita repetir requisições a cada renderização se a API estiver fora do ar.
         return [];
       });
-    CACHE_INDICE_ESCUDOS_POR_PAIS.set(pais, requisicao);
-  }
-  return CACHE_INDICE_ESCUDOS_POR_PAIS.get(pais);
+  });
+  CACHE_INDICE_ESCUDOS_POR_PAIS.set(pais, requisicao);
+  return requisicao;
 }
 
 function encontrarArquivoEscudo(clube, arquivos, mapa = null) {
@@ -997,15 +1082,39 @@ function encontrarArquivoEscudo(clube, arquivos, mapa = null) {
     .filter(Boolean)
     .map(normalizarNomeParaEscudo)
     .filter(Boolean);
-  mapa ||= new Map(
-    arquivos.map((arquivo) => [
-      normalizarNomeParaEscudo(arquivo.nome),
-      arquivo,
-    ]),
-  );
+  mapa ||= new Map();
+  if (!mapa.size) {
+    arquivos.forEach((arquivo) => {
+      const chave = normalizarNomeParaEscudo(arquivo.nome);
+      // O primeiro arquivo de cada nome vence; mantém a ordem do repositório.
+      if (!mapa.has(chave)) mapa.set(chave, arquivo);
+    });
+  }
   for (const chave of chaves) {
     const encontrado = mapa.get(chave);
     if (encontrado) return encontrado;
+  }
+  // Casamento aproximado: cobre nomes como "Santos" -> "Santos_FC" ou
+  // "West Ham" -> "West_Ham_United", quando não há correspondência exata.
+  if (chaves.length) {
+    let melhor = null;
+    let melhorPontuacao = 0;
+    for (const [chaveArquivo, arquivo] of mapa) {
+      if (!chaveArquivo) continue;
+      for (const chave of chaves) {
+        const pontuacao =
+          chaveArquivo === chave
+            ? 1
+            : chaveArquivo.startsWith(`${chave} `) || chave.startsWith(`${chaveArquivo} `)
+              ? 0.85
+              : 0;
+        if (pontuacao > melhorPontuacao) {
+          melhorPontuacao = pontuacao;
+          melhor = arquivo;
+        }
+      }
+    }
+    if (melhor) return melhor;
   }
   return null;
 }
@@ -1042,11 +1151,18 @@ function resolverEscudosPendentes(pais) {
           if (encontrado) {
             imagem.dataset.escudoCandidatoIndice = "-1";
             imagem.src = encontrado.url;
-          } else if (!imagem.dataset.escudoCandidatos) {
-            imagem.src = criarEscudoGenericoSvg(
-              imagem.dataset.escudoNome || "Clube",
-            );
+            return;
           }
+          // O repositório não tem este clube: tenta a fonte alternativa antes
+          // de cair no escudo genérico.
+          const nomeImagem = imagem.dataset.escudoNome || "Clube";
+          buscarEscudoTeamSportsDB(nomeImagem).then((urlAlternativa) => {
+            if (urlAlternativa) {
+              imagem.src = urlAlternativa;
+            } else if (!imagem.dataset.escudoCandidatos) {
+              imagem.src = criarEscudoGenericoSvg(nomeImagem);
+            }
+          });
         });
     })
     .catch((erro) => {
@@ -1060,10 +1176,11 @@ function resolverEscudosPendentes(pais) {
         )
         .forEach((imagem) => {
           imagem.dataset.escudoPendente = "0";
-          if (!imagem.dataset.escudoCandidatos)
-            imagem.src = criarEscudoGenericoSvg(
-              imagem.dataset.escudoNome || "Clube",
-            );
+          if (imagem.dataset.escudoCandidatos) return;
+          const nomeImagem = imagem.dataset.escudoNome || "Clube";
+          buscarEscudoTeamSportsDB(nomeImagem).then((urlAlternativa) => {
+            imagem.src = urlAlternativa || criarEscudoGenericoSvg(nomeImagem);
+          });
         });
     })
     .finally(() => PAISES_ESCUDOS_EM_RESOLUCAO.delete(pais));
