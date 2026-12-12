@@ -766,7 +766,6 @@
   }
 
   let estado = null;
-  let salvamentoCompacto = false;
   let avisoArmazenamentoExibido = false;
   let simulandoCarreira = false;
   let bloqueioAcoesPartida = false;
@@ -2590,8 +2589,14 @@
     };
   }
 
+  const CHAVES_CACHE_NAO_PERSISTIDAS = new Set([
+    "jogadoresDistribuicaoColetiva",
+    "resultadosColetivosTemporada",
+  ]);
+
   function serializarEstadoCompacto() {
     return JSON.stringify(estado, (chave, valor) => {
+      if (CHAVES_CACHE_NAO_PERSISTIDAS.has(chave)) return undefined;
       if (
         chave !== "rankingGlobalOutrasLigas" ||
         !valor ||
@@ -2623,39 +2628,19 @@
       "salvamento_jogo_a_jogo",
     );
     try {
-      const conteudo = salvamentoCompacto
-        ? serializarEstadoCompacto()
-        : JSON.stringify(estado);
+      const conteudo = serializarEstadoCompacto();
       if (localStorage.getItem(KEY) !== conteudo) {
         localStorage.setItem(KEY, conteudo);
       }
       avisoArmazenamentoExibido = false;
     } catch (e) {
-      if (!ehErroDeQuota(e)) {
-        console.error("Não foi possível salvar a carreira beta", e);
-        finalizarMedicao?.();
-        return;
-      }
-      try {
-        const conteudoCompacto = serializarEstadoCompacto();
-        if (localStorage.getItem(KEY) !== conteudoCompacto) {
-          localStorage.setItem(KEY, conteudoCompacto);
-        }
-        salvamentoCompacto = true;
-        avisoArmazenamentoExibido = false;
-      } catch (erroCompacto) {
-        console.error(
-          "Não foi possível salvar a carreira beta mesmo após reduzir o cache de ranking",
-          erroCompacto,
-          e,
+      console.error("Não foi possível salvar a carreira beta", e);
+      if (ehErroDeQuota(e) && !avisoArmazenamentoExibido) {
+        informar(
+          "O armazenamento do navegador está cheio. A carreira não pôde ser salva; libere espaço nos dados deste site e tente novamente.",
+          true,
         );
-        if (!avisoArmazenamentoExibido) {
-          informar(
-            "O armazenamento do navegador está cheio. A carreira não pôde ser salva; libere espaço nos dados deste site e tente novamente.",
-            true,
-          );
-          avisoArmazenamentoExibido = true;
-        }
+        avisoArmazenamentoExibido = true;
       }
     }
     finalizarMedicao?.();
@@ -5977,6 +5962,7 @@
   }
 
   const cacheNomesElencoPorAno = new Map();
+  const cacheAuxNomesElencoPorAno = new Map();
 
   function normalizarNomeElenco(nome) {
     return String(nome || "")
@@ -5993,14 +5979,22 @@
 
   function obterNomeFicticio(clubeId, indiceJogador, ano = estado?.ano) {
     const anoTemporada = Number(ano) || 0;
+    let aux = cacheAuxNomesElencoPorAno.get(anoTemporada);
     if (!cacheNomesElencoPorAno.has(anoTemporada)) {
       const combinacoes = NOMES_JOGADORES_LIGA.flatMap((nome) =>
         SOBRENOMES_JOGADORES_LIGA.map((sobrenome) => `${nome} ${sobrenome}`),
+      );
+      const combinacoesNorm = combinacoes.map((nome) =>
+        normalizarNomeElenco(nome),
+      );
+      const combinacoesPrimeiro = combinacoesNorm.map(
+        (nome) => nome.split(" ")[0] || "",
       );
       const usados = new Set([
         ...JOGADORES_REAIS.map((jogador) => normalizarNomeElenco(jogador.nome)),
         normalizarNomeElenco(estado?.nome),
       ]);
+      const primeirosPorClube = new Map();
       const nomes = new Map();
       const clubes = clubesDisponiveis()
         .filter((clube) => clube.tipo !== "base")
@@ -6015,25 +6009,32 @@
         }
         POSICOES_ELENCO_LIGA.forEach((_, indice) => {
           let tentativa = (base + indice * 977) % combinacoes.length;
-          let nome = combinacoes[tentativa];
           while (
-            usados.has(normalizarNomeElenco(nome)) ||
-            primeirosNomesUsados.has(primeiroNomeElenco(nome))
+            usados.has(combinacoesNorm[tentativa]) ||
+            primeirosNomesUsados.has(combinacoesPrimeiro[tentativa])
           ) {
             tentativa = (tentativa + 1) % combinacoes.length;
-            nome = combinacoes[tentativa];
           }
-          usados.add(normalizarNomeElenco(nome));
-          primeirosNomesUsados.add(primeiroNomeElenco(nome));
-          nomes.set(`${clube.id}:${indice}`, nome);
+          usados.add(combinacoesNorm[tentativa]);
+          primeirosNomesUsados.add(combinacoesPrimeiro[tentativa]);
+          nomes.set(`${clube.id}:${indice}`, combinacoes[tentativa]);
         });
+        primeirosPorClube.set(clube.id, primeirosNomesUsados);
       });
 
+      aux = {
+        combinacoes,
+        combinacoesNorm,
+        combinacoesPrimeiro,
+        usados,
+        primeirosPorClube,
+      };
+      cacheAuxNomesElencoPorAno.set(anoTemporada, aux);
       cacheNomesElencoPorAno.set(anoTemporada, nomes);
       while (cacheNomesElencoPorAno.size > 4) {
-        cacheNomesElencoPorAno.delete(
-          cacheNomesElencoPorAno.keys().next().value,
-        );
+        const chaveAntiga = cacheNomesElencoPorAno.keys().next().value;
+        cacheNomesElencoPorAno.delete(chaveAntiga);
+        cacheAuxNomesElencoPorAno.delete(chaveAntiga);
       }
     }
 
@@ -6041,19 +6042,18 @@
     const chave = `${clubeId}:${indiceJogador}`;
     if (nomes.has(chave)) return nomes.get(chave);
 
-    const combinacoes = NOMES_JOGADORES_LIGA.flatMap((nome) =>
-      SOBRENOMES_JOGADORES_LIGA.map((sobrenome) => `${nome} ${sobrenome}`),
-    );
-    const usados = new Set([
-      ...JOGADORES_REAIS.map((jogador) => normalizarNomeElenco(jogador.nome)),
-      normalizarNomeElenco(estado?.nome),
-      ...[...nomes.values()].map(normalizarNomeElenco),
-    ]);
-    const primeirosNomesEquipe = new Set(
-      [...nomes.entries()]
-        .filter(([nomeChave]) => nomeChave.startsWith(`${clubeId}:`))
-        .map(([, nome]) => primeiroNomeElenco(nome)),
-    );
+    const {
+      combinacoes,
+      combinacoesNorm,
+      combinacoesPrimeiro,
+      usados,
+      primeirosPorClube,
+    } = aux;
+    let primeirosNomesEquipe = primeirosPorClube.get(clubeId);
+    if (!primeirosNomesEquipe) {
+      primeirosNomesEquipe = new Set();
+      primeirosPorClube.set(clubeId, primeirosNomesEquipe);
+    }
     if (clubeId === estado?.clubeId) {
       const primeiroNomeUsuario = primeiroNomeElenco(estado?.nome);
       if (primeiroNomeUsuario) primeirosNomesEquipe.add(primeiroNomeUsuario);
@@ -6061,13 +6061,14 @@
     let tentativa =
       hashIdentificador(`${anoTemporada}:${chave}`) % combinacoes.length;
     for (let indice = 0; indice < combinacoes.length; indice++) {
-      const nome = combinacoes[tentativa];
       if (
-        !usados.has(normalizarNomeElenco(nome)) &&
-        !primeirosNomesEquipe.has(primeiroNomeElenco(nome))
+        !usados.has(combinacoesNorm[tentativa]) &&
+        !primeirosNomesEquipe.has(combinacoesPrimeiro[tentativa])
       ) {
-        nomes.set(chave, nome);
-        return nome;
+        nomes.set(chave, combinacoes[tentativa]);
+        usados.add(combinacoesNorm[tentativa]);
+        primeirosNomesEquipe.add(combinacoesPrimeiro[tentativa]);
+        return combinacoes[tentativa];
       }
       tentativa = (tentativa + 1) % combinacoes.length;
     }
@@ -7486,11 +7487,19 @@
       ...(estado.partidas || []),
     ];
     const grupos = new Map();
+    const referenciasPorChave = new Map();
     partidas.forEach((partida) => {
       if (!partida || (partida.status !== "concluida" && partida.status !== "concluido")) return;
       const chave = obterChavePartidaDistribuicao(partida);
-      if (!grupos.has(chave)) grupos.set(chave, []);
-      if (!grupos.get(chave).includes(partida)) grupos.get(chave).push(partida);
+      if (!grupos.has(chave)) {
+        grupos.set(chave, []);
+        referenciasPorChave.set(chave, new Set());
+      }
+      const vistas = referenciasPorChave.get(chave);
+      if (!vistas.has(partida)) {
+        vistas.add(partida);
+        grupos.get(chave).push(partida);
+      }
     });
     const totalGruposPendentes = [...grupos.values()].filter((referencias) =>
       referencias.some((partida) => partida.estatisticasColetivasPendentes),
@@ -7587,9 +7596,10 @@
             });
           });
       });
+      const participantes = [...participantesPorId.values()];
       referencias.forEach((partida) => {
-        partida.eventosIndividuais = eventos.map((evento) => ({ ...evento }));
-        partida.jogadoresParticipantes = [...participantesPorId.values()].map((jogador) => ({ ...jogador }));
+        partida.eventosIndividuais = eventos;
+        partida.jogadoresParticipantes = participantes;
         partida.estatisticasColetivasPendentes = false;
         partida.estatisticasColetivasProcessadas = true;
         partida.estatisticasJogadorTemporarias = null;
@@ -7645,7 +7655,14 @@
     });
   }
 
+  let cacheContagemTemporada = null;
+
   function contarJogosConcluidosTemporada() {
+    if (
+      cacheContagemTemporada?.versao === versaoResultados &&
+      cacheContagemTemporada.jogos !== undefined
+    )
+      return cacheContagemTemporada.jogos;
     const jogosLiga = (estado?.rodadas || [])
       .flat()
       .filter(
@@ -7661,7 +7678,34 @@
         partida.competicao !== estado?.liga &&
         !ehPartidaDeIA(partida),
     ).length;
-    return jogosLiga + jogosOutrasCompeticoes;
+    const jogos = jogosLiga + jogosOutrasCompeticoes;
+    cacheContagemTemporada = { versao: versaoResultados, jogos };
+    return jogos;
+  }
+
+  function contarRodadasConcluidasTemporada() {
+    if (
+      cacheContagemTemporada?.versao === versaoResultados &&
+      cacheContagemTemporada.rodadas !== undefined
+    )
+      return cacheContagemTemporada.rodadas;
+    let rodadas = 0;
+    (estado?.rodadas || []).forEach((rodada) => {
+      if (
+        rodada.length &&
+        rodada.every(
+          (partida) =>
+            partida.status === "concluida" || partida.status === "concluido",
+        )
+      )
+        rodadas++;
+    });
+    cacheContagemTemporada = {
+      ...(cacheContagemTemporada || {}),
+      versao: versaoResultados,
+      rodadas,
+    };
+    return rodadas;
   }
 
   function repartirTotalRankingRapido(clubeId, tipo, total) {
@@ -7995,6 +8039,7 @@
     const base =
       typeof ehClubeBase === "function" && ehClubeBase(estado?.clubeId);
     const jogosUsuario = contarJogosConcluidosTemporada();
+    const rodadasUsuario = contarRodadasConcluidasTemporada();
     const cache = estado.rankingGlobalOutrasLigas;
     const modoRapido = modoRapidoAtivo();
     const cacheValido =
@@ -8002,7 +8047,7 @@
       cache?.ano === estado.ano &&
       !!cache?.modoRapido === modoRapido &&
       Array.isArray(cache.jogadores);
-    if (cacheValido && cache.jogosUsuario === jogosUsuario) {
+    if (cacheValido && cache.rodadasUsuario === rodadasUsuario) {
       finalizarMedicao?.();
       return cache.jogadores;
     }
@@ -8012,6 +8057,7 @@
         versao: 21,
         ano: estado.ano,
         jogosUsuario,
+        rodadasUsuario,
         modoRapido: true,
         jogadores: [],
       };
@@ -8026,6 +8072,7 @@
         versao: 21,
         ano: estado.ano,
         jogosUsuario: 0,
+        rodadasUsuario,
         jogadores: [],
       };
       finalizarMedicao?.();
@@ -8116,6 +8163,7 @@
       versao: 21,
       ano: estado.ano,
       jogosUsuario,
+      rodadasUsuario,
       jogadores,
     };
     finalizarMedicao?.();
@@ -8126,15 +8174,18 @@
   // ranking mundial não monopolize a thread logo após o último jogo.
   async function prepararRankingOutrasLigasCooperativo({
     atualizarProgresso = true,
+    forcar = false,
   } = {}) {
     if (!estado) return;
     const jogosUsuario = contarJogosConcluidosTemporada();
+    const rodadasUsuario = contarRodadasConcluidasTemporada();
     const cache = estado.rankingGlobalOutrasLigas;
     const modoRapido = modoRapidoAtivo();
     if (
+      !forcar &&
       cache?.versao === 21 &&
       cache?.ano === estado.ano &&
-      cache?.jogosUsuario === jogosUsuario &&
+      cache?.rodadasUsuario === rodadasUsuario &&
       !!cache?.modoRapido === modoRapido &&
       Array.isArray(cache.jogadores)
     ) return;
@@ -8144,6 +8195,7 @@
         versao: 21,
         ano: estado.ano,
         jogosUsuario,
+        rodadasUsuario,
         modoRapido: true,
         jogadores: [],
       };
@@ -8156,7 +8208,7 @@
     const base = typeof ehClubeBase === "function" && ehClubeBase(estado.clubeId);
     if (jogosUsuario === 0) {
       estado.rankingGlobalOutrasLigas = {
-        versao: 21, ano: estado.ano, jogosUsuario: 0, jogadores: [],
+        versao: 21, ano: estado.ano, jogosUsuario: 0, rodadasUsuario, jogadores: [],
       };
       finalizarMedicao?.();
       return;
@@ -8247,7 +8299,7 @@
         `Fechando ${estado.ano}... rankings globais concluídos`,
       );
     estado.rankingGlobalOutrasLigas = {
-      versao: 21, ano: estado.ano, jogosUsuario, jogadores,
+      versao: 21, ano: estado.ano, jogosUsuario, rodadasUsuario, jogadores,
     };
     finalizarMedicao?.();
   }
@@ -13322,7 +13374,7 @@
         if (estado.simulacaoRapida) {
           prepararRankingRapido();
         } else {
-          await prepararRankingOutrasLigasCooperativo();
+          await prepararRankingOutrasLigasCooperativo({ forcar: true });
         }
         atualizarProgressoCarregamento(
           90,
@@ -14671,8 +14723,8 @@
       estado.rankingGlobalOutrasLigas?.versao === 21 &&
       estado.rankingGlobalOutrasLigas?.ano === estado.ano &&
       !!estado.rankingGlobalOutrasLigas?.modoRapido === modoRapidoAtivo() &&
-      estado.rankingGlobalOutrasLigas?.jogosUsuario ===
-        contarJogosConcluidosTemporada() &&
+      estado.rankingGlobalOutrasLigas?.rodadasUsuario ===
+        contarRodadasConcluidasTemporada() &&
       Array.isArray(estado.rankingGlobalOutrasLigas?.jogadores);
     if (
       competicao === "global" &&
