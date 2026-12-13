@@ -861,6 +861,7 @@
 
                     <div class="ti-acoes">
                         <button type="button" class="ti-btn ti-btn--soft" id="ti-nova">Nova carreira</button>
+                        <button type="button" class="ti-btn ti-btn--soft" id="ti-real">Jogador real</button>
                         <button type="button" class="ti-btn ti-btn--ghost" id="ti-carreiras">
                             Carreiras salvas <span class="ti-contagem" id="ti-contagem">0/3</span>
                         </button>
@@ -914,6 +915,32 @@
                 <p class="ti-status" id="ti-painel-status" role="status" aria-live="polite" hidden></p>
                 <div class="ti-lista" id="ti-lista-carreiras"></div>
                 <p class="ti-painel__nota">Baixe um .json para guardar de reserva ou levar a carreira para outro aparelho. O ranking e o histórico continuam compartilhados entre as carreiras.</p>
+            </div>
+        </section>
+
+        <section class="ti-painel" id="ti-painel-real" aria-labelledby="ti-real-titulo" hidden>
+            <div class="ti-painel__caixa">
+                <div class="ti-painel__topo">
+                    <button type="button" class="ti-voltar" id="ti-real-voltar">← Voltar</button>
+                    <div class="ti-painel__titulo">
+                        <p class="ti-sobretitulo">JOGADOR REAL</p>
+                        <h2 id="ti-real-titulo">Carreira de jogador real</h2>
+                    </div>
+                    <span class="ti-real-topo-vazio" aria-hidden="true"></span>
+                </div>
+                <p class="ti-painel__dica">Escolha um jogador real e refaça a carreira dele: estreia na temporada real, clube inicial dele e aposentadoria na idade prevista. Nome, posição e seleção já vêm preenchidos.</p>
+                <div class="input-field ti-real-busca">
+                    <label for="ti-real-busca">Buscar jogador</label>
+                    <input id="ti-real-busca" type="search" placeholder="Ex.: Neymar, Messi, Bellingham" autocomplete="off">
+                </div>
+                <p class="ti-status" id="ti-real-status" role="status" aria-live="polite" hidden></p>
+                <div class="ti-real-grade">
+                    <div class="ti-real-lista" id="ti-real-lista" aria-label="Jogadores reais disponíveis"></div>
+                    <div class="ti-real-detalhe" id="ti-real-detalhe" aria-live="polite"></div>
+                </div>
+                <div class="ti-real-acoes">
+                    <button type="button" class="ti-btn ti-btn--primary" id="ti-real-confirmar" disabled>Controlar este jogador</button>
+                </div>
             </div>
         </section>
     </div>

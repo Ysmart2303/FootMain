@@ -86,6 +86,7 @@ Todos os dados ficam salvos no localStorage do navegador, então suas carreiras,
 · A carreira ativa é arquivada automaticamente antes de criar outra ou trocar de slot.
 · Histórico e ranking continuam compartilhados entre todas as carreiras.
 · A tela inicial pode ser reaberta pelo topo do site ou pelo menu lateral; `?menu=1` força a abertura.
+· Modo **jogador real**: escolha um dos jogadores reais cadastrados (com busca) e refaça a carreira dele — estreia no ano real, clube inicial dele, posição/seleção preenchidas e travadas, e aposentadoria na idade prevista. O potencial do craque é derivado do ranking histórico do jogador.
 
 ---
 

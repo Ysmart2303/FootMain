@@ -4,6 +4,7 @@
 
   const CHAVE_SESSAO = "footmain_tela_inicial_vista";
   const CHAVE_NOVA_CARREIRA = "footmain_abrir_nova_carreira";
+  const CHAVE_INICIAR_REAL = "footmain_iniciar_real";
   const LIMITE_ARQUIVO = 8 * 1024 * 1024;
   const MENSAGENS_IMPORTACAO = {
     "arquivo-invalido":
@@ -32,10 +33,21 @@
   let botaoContinuar = null;
   let botaoNova = null;
   let botaoCarreiras = null;
+  let painelReal = null;
+  let buscaReal = null;
+  let listaReal = null;
+  let detalheReal = null;
+  let statusReal = null;
+  let botaoReal = null;
+  let botaoConfirmarReal = null;
+  let botaoVoltarReal = null;
   let botaoVoltar = null;
   let botaoImportar = null;
   let inputImportar = null;
   let painelAberto = false;
+  let realAberto = false;
+  let jogadorRealSelecionado = null;
+  let dadosRealSelecionado = null;
   let ultimoFoco = null;
   let sugestao = null;
   let resumosAtuais = [];
@@ -87,6 +99,111 @@
 
   function mensagemErro(motivo) {
     return MENSAGENS_IMPORTACAO[motivo] || "Não foi possível concluir a ação.";
+  }
+
+  function removerAcentos(texto) {
+    return String(texto ?? "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+  }
+
+  function nomeClubeReal(id) {
+    if (!id || typeof CLUBES === "undefined" || !Array.isArray(CLUBES)) return "";
+    return CLUBES.find((clube) => clube.id === id)?.nome || "";
+  }
+
+  function nomeSelecaoReal(id) {
+    if (!id || typeof SELECOES === "undefined" || !Array.isArray(SELECOES)) return "";
+    return SELECOES.find((selecao) => selecao.id === id)?.nome || "";
+  }
+
+  function selecaoValidaReal(id) {
+    return id && nomeSelecaoReal(id) ? id : "";
+  }
+
+  function clubeValidoReal(id) {
+    return id && nomeClubeReal(id) ? id : "";
+  }
+
+  function mapearPosicaoReal(codigo) {
+    const texto = String(codigo || "").trim().toUpperCase();
+    return texto === "ATA" ? "CA" : texto;
+  }
+
+  function montarDadosReal(jogador) {
+    const nascimento = Math.floor(Number(jogador.anoNascimento)) || 0;
+    const historico = Array.isArray(jogador.clubesHistoricos)
+      ? jogador.clubesHistoricos
+      : [];
+    const inicioHistorico = historico.length
+      ? Math.floor(Number(historico[0]?.inicio))
+      : 0;
+    let anoInicio =
+      Math.floor(Number(jogador.anoInicioProfissional)) ||
+      inicioHistorico ||
+      nascimento + 17;
+    if (nascimento) anoInicio = Math.max(anoInicio, nascimento + 16);
+    const idadeInicio = nascimento ? anoInicio - nascimento : 17;
+    const noAno = historico.find(
+      (item) =>
+        Number(item.inicio) <= anoInicio &&
+        (!item.fim || Number(item.fim) >= anoInicio),
+    );
+    const primeiroValido = historico.find((item) =>
+      clubeValidoReal(item.clube),
+    );
+    const clubeId =
+      clubeValidoReal(noAno?.clube) ||
+      clubeValidoReal(primeiroValido?.clube) ||
+      clubeValidoReal(jogador.clube) ||
+      "";
+    const aposentadoria = Math.max(
+      1,
+      Math.min(50, Math.floor(Number(jogador.idadeAposentadoria)) || 40),
+    );
+    let anoFim = nascimento + aposentadoria;
+    const ultimoFim = historico.length
+      ? Math.floor(Number(historico[historico.length - 1]?.fim))
+      : 0;
+    if (ultimoFim && ultimoFim >= anoFim - 3 && ultimoFim < anoFim) {
+      anoFim = ultimoFim;
+    }
+    const idadeLimite = Math.min(
+      50,
+      Math.max(idadeInicio + 1, anoFim - nascimento),
+    );
+    const selecaoDoHistorico = Array.isArray(jogador.selecao)
+      ? jogador.selecao.find((item) => selecaoValidaReal(item.selecao))
+          ?.selecao
+      : "";
+    const nacionalidade =
+      selecaoValidaReal(jogador.nacionalidade) ||
+      selecaoValidaReal(selecaoDoHistorico) ||
+      "";
+    const pesoPico =
+      Number(jogador.pesoRankingPico) || Number(jogador.pesoRanking) || 6;
+    const potencial = Math.max(
+      68,
+      Math.min(99, Math.round(62 + pesoPico * 3.2)),
+    );
+    return {
+      anoInicio,
+      idadeInicio,
+      idadeLimite,
+      anoFim,
+      clubeId,
+      posicao: mapearPosicaoReal(jogador.posicao),
+      nacionalidade,
+      potencial,
+    };
+  }
+
+  function jogadoresReaisDisponiveis() {
+    return typeof JOGADORES_REAIS !== "undefined" &&
+      Array.isArray(JOGADORES_REAIS)
+      ? JOGADORES_REAIS
+      : [];
   }
 
   function obterResumos() {
@@ -347,6 +464,8 @@
   function abrirPainel() {
     if (!painel || !conteudo) return;
     conteudo.hidden = true;
+    if (painelReal) painelReal.hidden = true;
+    realAberto = false;
     painel.hidden = false;
     painelAberto = true;
     mostrarStatus(statusPainel, "");
@@ -359,9 +478,185 @@
     painel.hidden = true;
     conteudo.hidden = false;
     painelAberto = false;
+    if (painelReal) painelReal.hidden = true;
+    realAberto = false;
     mostrarStatus(statusPrincipal, "");
     renderizarPrincipal();
     requestAnimationFrame(() => botaoCarreiras?.focus());
+  }
+
+  function renderizarDetalheReal() {
+    if (!detalheReal) return;
+    if (!jogadorRealSelecionado || !dadosRealSelecionado) {
+      detalheReal.innerHTML =
+        "<p>Escolha um jogador da lista para ver os detalhes da carreira.</p>";
+      if (botaoConfirmarReal) botaoConfirmarReal.disabled = true;
+      return;
+    }
+    const jogador = jogadorRealSelecionado;
+    const dados = dadosRealSelecionado;
+    detalheReal.innerHTML = `
+      <h3>${escapar(jogador.nome)}</h3>
+      <dl>
+        <dt>Clube inicial</dt><dd>${escapar(nomeClubeReal(dados.clubeId) || "Definido pelo jogo nas ofertas")}</dd>
+        <dt>Posição</dt><dd>${escapar(dados.posicao)}</dd>
+        <dt>Seleção</dt><dd>${escapar(nomeSelecaoReal(dados.nacionalidade) || "Não informada")}</dd>
+        <dt>Estreia</dt><dd>${dados.anoInicio} (${dados.idadeInicio} anos)</dd>
+        <dt>Aposentadoria</dt><dd>${dados.idadeLimite} anos · ${dados.anoFim}</dd>
+      </dl>`;
+    if (botaoConfirmarReal) botaoConfirmarReal.disabled = false;
+  }
+
+  function renderizarListaReal() {
+    if (!listaReal) return;
+    const termo = removerAcentos(buscaReal?.value || "").trim();
+    const encontrados = jogadoresReaisDisponiveis().filter((jogador) => {
+      if (!termo) return true;
+      const dados = montarDadosReal(jogador);
+      const texto = removerAcentos(
+        [
+          jogador.nome,
+          nomeClubeReal(dados.clubeId),
+          nomeSelecaoReal(dados.nacionalidade),
+          dados.posicao,
+          jogador.posicao,
+        ].join(" "),
+      );
+      return texto.includes(termo);
+    });
+    listaReal.innerHTML = encontrados.length
+      ? encontrados
+          .map((jogador) => {
+            const dados = montarDadosReal(jogador);
+            const selecionado = jogadorRealSelecionado?.id === jogador.id;
+            return `<button type="button" class="ti-real-item${
+              selecionado ? " is-selecionado" : ""
+            }" data-real-id="${escapar(jogador.id)}" aria-pressed="${selecionado}"><span class="ti-real-item__nome">${escapar(jogador.nome)}</span><span class="ti-real-item__meta">${escapar(nomeClubeReal(dados.clubeId) || "Clube a definir")}</span><span class="ti-real-item__meta">${escapar(dados.posicao)} · Estreia ${dados.anoInicio}</span></button>`;
+          })
+          .join("")
+      : `<p class="ti-real-vazio">Nenhum jogador encontrado para essa busca.</p>`;
+    renderizarDetalheReal();
+  }
+
+  function abrirReal() {
+    if (!painelReal || !conteudo) return;
+    if (painel) painel.hidden = true;
+    painelAberto = false;
+    conteudo.hidden = true;
+    painelReal.hidden = false;
+    realAberto = true;
+    mostrarStatus(statusReal, "");
+    renderizarListaReal();
+    requestAnimationFrame(() => buscaReal?.focus());
+  }
+
+  function fecharReal() {
+    if (!painelReal || !conteudo) return;
+    painelReal.hidden = true;
+    realAberto = false;
+    conteudo.hidden = false;
+    mostrarStatus(statusPrincipal, "");
+    renderizarPrincipal();
+    requestAnimationFrame(() => botaoReal?.focus());
+  }
+
+  function confirmarJogadorReal() {
+    if (!api || !jogadorRealSelecionado || !dadosRealSelecionado) return;
+    const jogador = jogadorRealSelecionado;
+    const dados = dadosRealSelecionado;
+    const ativo = resumosAtuais.find((slot) => slot.ativo && slot.ocupado);
+    if (ativo && !ativo.encerrada) {
+      const nomeAtual = ativo.apelido || ativo.nome || "Sua carreira atual";
+      const confirmado = window.confirm(
+        `Controlar ${jogador.nome}?\n\n"${nomeAtual}" continua salva em Carreiras salvas.`,
+      );
+      if (!confirmado) return;
+    }
+    const resultado = api.prepararNovaCarreira();
+    if (!resultado.ok) {
+      mostrarStatus(statusReal, mensagemErro(resultado.motivo), true);
+      if (resultado.motivo === "sem-vagas") {
+        fecharReal();
+        abrirPainel();
+      }
+      return;
+    }
+    const codigo = dados.posicao || "CA";
+    const nomePosicao =
+      (typeof POSICOES_CAMPO !== "undefined" && POSICOES_CAMPO[codigo]?.nome) ||
+      codigo;
+    const semente = {
+      id:
+        typeof gerarIdRanking === "function"
+          ? gerarIdRanking()
+          : `real-${jogador.id}-${Date.now()}`,
+      nome: jogador.nome,
+      posicao: nomePosicao,
+      posicaoDetalhe: codigo,
+      posicaoInicial: codigo,
+      posicaoAtual: codigo,
+      historicoPosicoes: Array.isArray(jogador.historicoPosicoes)
+        ? jogador.historicoPosicoes
+            .map((item) => ({
+              posicao: mapearPosicaoReal(item.posicao),
+              anoInicio: item.anoInicio,
+              anoFim: item.anoFim,
+            }))
+            .filter((item) => item.posicao)
+        : [],
+      familiaridadePosicoes: { [codigo]: 100 },
+      familiaridadePosicao: 100,
+      idadeLimite: dados.idadeLimite,
+      nacionalidade: dados.nacionalidade,
+      clube: dados.clubeId,
+      baseClube: "",
+      subiuProfissional: true,
+      clubeBaseDestinoPendente: "",
+      clubeAlvo: "",
+      anoInicial: dados.anoInicio,
+      anosContratoRestantes: 0,
+      rompimentosContratoUsados: 0,
+      confiancaClube: 5,
+      objetivosContrato: { competicoes: [], gols: 0, assistencias: 0 },
+      anoObjetivosAvaliados: 0,
+      rescisaoPeloClube: false,
+      potencial: dados.potencial,
+      reputacaoGeral: 0,
+      aposentadoriaSelecao: false,
+      aposentadoriaVoluntaria: false,
+      salarioAtual: 0,
+      saldo: 0,
+      clubeQualificado: "",
+      competicoesQualificadas: [],
+      realPlayer: {
+        id: jogador.id,
+        nome: jogador.nome,
+        anoNascimento: Math.floor(Number(jogador.anoNascimento)),
+        anoInicio: dados.anoInicio,
+        idadeLimite: dados.idadeLimite,
+        posicao: codigo,
+        clube: dados.clubeId,
+        nacionalidade: dados.nacionalidade,
+      },
+    };
+    try {
+      localStorage.setItem(
+        "footmain_carreira_atual",
+        JSON.stringify(semente),
+      );
+    } catch (erro) {
+      console.error("[FootMain] Falha ao salvar carreira de jogador real:", erro);
+      mostrarStatus(
+        statusReal,
+        "Sem espaço no armazenamento do navegador. Baixe um backup em Carreiras salvas.",
+        true,
+      );
+      return;
+    }
+    sessaoGravar(CHAVE_SESSAO, "1");
+    sessaoGravar(CHAVE_INICIAR_REAL, "1");
+    location.hash = "#inicio";
+    location.reload();
   }
 
   function focaveis() {
@@ -382,7 +677,8 @@
     if (evento.key === "Escape") {
       evento.preventDefault();
       evento.stopPropagation();
-      if (painelAberto) fecharPainel();
+      if (realAberto) fecharReal();
+      else if (painelAberto) fecharPainel();
       else fecharTela();
       return;
     }
@@ -420,7 +716,9 @@
     });
     document.removeEventListener("keydown", aoTeclar, true);
     painelAberto = false;
+    realAberto = false;
     if (painel) painel.hidden = true;
+    if (painelReal) painelReal.hidden = true;
     if (conteudo) conteudo.hidden = false;
     if (marcarSessao) sessaoGravar(CHAVE_SESSAO, "1");
     if (focar) {
@@ -447,6 +745,8 @@
     }
     ultimoFoco = document.activeElement;
     if (painel) painel.hidden = true;
+    if (painelReal) painelReal.hidden = true;
+    realAberto = false;
     if (conteudo) conteudo.hidden = false;
     painelAberto = false;
     tela.hidden = false;
@@ -538,6 +838,14 @@
     botaoVoltar = document.getElementById("ti-voltar");
     botaoImportar = document.getElementById("ti-importar");
     inputImportar = document.getElementById("ti-importar-arquivo");
+    painelReal = document.getElementById("ti-painel-real");
+    buscaReal = document.getElementById("ti-real-busca");
+    listaReal = document.getElementById("ti-real-lista");
+    detalheReal = document.getElementById("ti-real-detalhe");
+    statusReal = document.getElementById("ti-real-status");
+    botaoReal = document.getElementById("ti-real");
+    botaoConfirmarReal = document.getElementById("ti-real-confirmar");
+    botaoVoltarReal = document.getElementById("ti-real-voltar");
 
     if (!tela) return;
     if (!api) {
@@ -556,6 +864,21 @@
     });
 
     botaoNova?.addEventListener("click", () => criarCarreira());
+    botaoReal?.addEventListener("click", abrirReal);
+    botaoVoltarReal?.addEventListener("click", fecharReal);
+    botaoConfirmarReal?.addEventListener("click", confirmarJogadorReal);
+    buscaReal?.addEventListener("input", renderizarListaReal);
+    listaReal?.addEventListener("click", (evento) => {
+      const item = evento.target.closest("[data-real-id]");
+      if (!item) return;
+      const jogador =
+        jogadoresReaisDisponiveis().find(
+          (candidato) => candidato.id === item.dataset.realId,
+        ) || null;
+      jogadorRealSelecionado = jogador;
+      dadosRealSelecionado = jogador ? montarDadosReal(jogador) : null;
+      renderizarListaReal();
+    });
     botaoCarreiras?.addEventListener("click", abrirPainel);
     botaoVoltar?.addEventListener("click", fecharPainel);
     botaoImportar?.addEventListener("click", () => inputImportar?.click());
@@ -599,6 +922,7 @@
       () => {
         sessaoRemover(CHAVE_SESSAO);
         sessaoRemover(CHAVE_NOVA_CARREIRA);
+        sessaoRemover(CHAVE_INICIAR_REAL);
       },
       true,
     );

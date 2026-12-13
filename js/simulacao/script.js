@@ -2451,6 +2451,46 @@ function atualizarConfiancaContrato(carreira, temporada) {
   }
 }
 
+function mapearPosicaoJogadorReal(valor) {
+  const codigo = String(valor || "").trim().toUpperCase();
+  if (codigo === "ATA") return "CA";
+  return POSICOES_CAMPO[codigo] ? codigo : "";
+}
+
+function normalizarJogadorReal(valor) {
+  if (!valor || typeof valor !== "object") return null;
+  const id = String(valor.id || "").trim();
+  const nome = String(valor.nome || "").trim().slice(0, 60);
+  const anoNascimento = Math.floor(Number(valor.anoNascimento));
+  const anoInicio = Math.floor(Number(valor.anoInicio));
+  if (
+    !id ||
+    !nome ||
+    !Number.isFinite(anoNascimento) ||
+    !Number.isFinite(anoInicio) ||
+    anoInicio <= 0
+  ) {
+    return null;
+  }
+  return {
+    id,
+    nome,
+    anoNascimento,
+    anoInicio,
+    idadeLimite: Math.max(
+      1,
+      Math.min(50, Math.floor(Number(valor.idadeLimite)) || 40),
+    ),
+    posicao: mapearPosicaoJogadorReal(valor.posicao || valor.posicaoDetalhe) || "CA",
+    clube: obterClube(valor.clube)?.id || "",
+    nacionalidade: SELECOES.some(
+      (selecao) => selecao.id === valor.nacionalidade,
+    )
+      ? valor.nacionalidade
+      : "",
+  };
+}
+
 function obterCarreiraAtual() {
   const carreiraRaw = safeStorageGet(STORAGE_KEY_CARREIRA_ATUAL);
   const carreiraPadrao = {
@@ -2479,6 +2519,7 @@ function obterCarreiraAtual() {
     reputacaoGeral: 0,
     clubeQualificado: "",
     competicoesQualificadas: [],
+    realPlayer: null,
   };
   carreiraPadrao.potencial = calcularPotencialDaCarreira(carreiraPadrao);
 
@@ -2623,6 +2664,7 @@ function obterCarreiraAtual() {
       estatisticasPorClube: normalizarEstatisticasPorClube(
         carreira.estatisticasPorClube,
       ),
+      realPlayer: normalizarJogadorReal(carreira.realPlayer),
     };
   } catch (erro) {
     console.error("Erro ao ler a carreira atual:", erro);
@@ -2741,6 +2783,7 @@ function salvarCarreiraAtual(carreira) {
       estatisticasPorClube: normalizarEstatisticasPorClube(
         carreiraAtual.estatisticasPorClube,
       ),
+      realPlayer: normalizarJogadorReal(carreiraAtual.realPlayer),
     }),
   );
 }

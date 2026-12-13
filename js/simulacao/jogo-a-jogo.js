@@ -1929,7 +1929,12 @@
         Number(carreira?.anoInicial) ||
         Number(temporadas[0]?.ano) ||
         Number(estado?.ano);
-      if (anoSalvo) campo.value = String(limitarAnoInicial(anoSalvo));
+      const anoJogadorReal = Math.floor(
+        Number(carreira?.realPlayer?.anoInicio),
+      );
+      if (Number.isFinite(anoJogadorReal) && anoJogadorReal > 0) {
+        campo.value = String(anoJogadorReal);
+      } else if (anoSalvo) campo.value = String(limitarAnoInicial(anoSalvo));
     }
     campo.disabled = carreiraAtiva;
   }
@@ -5030,14 +5035,14 @@
       informar("Selecione a posição do jogador no perfil principal.", true);
       return;
     }
-    const nome =
+    let nome =
       (typeof normalizarNome === "function"
         ? normalizarNome($("nome").value)
         : $("nome").value.trim()) ||
       carreira.nome ||
       "Jogador";
-    const posicao = posRadio.id.toUpperCase();
-    const nacionalidade =
+    let posicao = posRadio.id.toUpperCase();
+    let nacionalidade =
       $("nacionalidade")?.value || carreira.nacionalidade || "";
     const historicoCompleto =
       typeof lerHistorico === "function" ? lerHistorico() : [];
@@ -5063,6 +5068,13 @@
             .toLocaleLowerCase("pt-BR") === nomeNormalizado,
       );
     }
+    const jogadorReal =
+      carreira.realPlayer && typeof carreira.realPlayer === "object"
+        ? carreira.realPlayer
+        : null;
+    const clubeJogadorReal = jogadorReal
+      ? obterClube(jogadorReal.clube)?.id || ""
+      : "";
     if (!historicoCarreira.length) {
       carreira.clube = "";
       carreira.subiuProfissional = false;
@@ -5077,6 +5089,21 @@
         reiniciarContratoCarreira(carreira);
       else carreira.anosContratoRestantes = 0;
     }
+    if (jogadorReal) {
+      nome = jogadorReal.nome || nome;
+      posicao =
+        (typeof mapearPosicaoJogadorReal === "function"
+          ? mapearPosicaoJogadorReal(jogadorReal.posicao)
+          : "") || posicao;
+      nacionalidade = jogadorReal.nacionalidade || "";
+      carreira.subiuProfissional = true;
+      carreira.posicaoInicial = posicao;
+      carreira.posicaoAtual = posicao;
+      carreira.posicaoDetalhe = posicao;
+      carreira.posicao = POSICOES_CAMPO[posicao]?.nome || posicao;
+      carreira.familiaridadePosicoes = { [posicao]: 100 };
+      carreira.familiaridadePosicao = 100;
+    }
     let ultimaTemporada = historicoCarreira[historicoCarreira.length - 1];
     if (ultimaTemporada?.lesaoCarreira) {
       informar(
@@ -5086,7 +5113,7 @@
       return;
     }
     const idadeInformada = Math.max(16, Number($("idade").value) || 18);
-    const idade = ultimaTemporada
+    let idade = ultimaTemporada
       ? Number(ultimaTemporada.idade) + 1
       : idadeInformada;
     const ano = ultimaTemporada
@@ -5102,7 +5129,7 @@
           Number(typeof OVERALL_PADRAO !== "undefined" ? OVERALL_PADRAO : 50),
       ),
     );
-    const idadeLimite = ultimaTemporada
+    let idadeLimite = ultimaTemporada
       ? Math.min(50, Number(carreira.idadeLimite) ||
         (typeof obterIdadeLimite === "function" ? obterIdadeLimite() : 40)
       )
@@ -5114,6 +5141,19 @@
               40,
           )),
         );
+    if (jogadorReal && !ultimaTemporada) {
+      idade = Math.max(
+        16,
+        ano - Math.floor(Number(jogadorReal.anoNascimento)),
+      );
+      idadeLimite = Math.max(
+        1,
+        Math.min(
+          50,
+          Math.floor(Number(jogadorReal.idadeLimite)) || idadeLimite,
+        ),
+      );
+    }
     if (!ultimaTemporada && !idadeInicialDentroDoLimite(idade, idadeLimite))
       return;
     if (idade > idadeLimite) {
@@ -5229,6 +5269,28 @@
           Number(contratoEscolhido.anosContrato) || 0,
         );
         carreira.salarioAtual = Number(contratoEscolhido.salarioProposto) || 0;
+      } else if (temporadaInicial && jogadorReal && clubeJogadorReal) {
+        contratoEscolhido = criarOfertaContrato(
+          obterClube(clubeJogadorReal),
+          idade,
+          idadeLimite,
+          ultimaTemporada,
+          historicoCarreira,
+        );
+        contratoEscolhido = {
+          ...contratoEscolhido,
+          clube:
+            contratoEscolhido.clube || contratoEscolhido.id || clubeJogadorReal,
+        };
+        clubeId = contratoEscolhido.clube;
+        carreira.clube = clubeId;
+        carreira.subiuProfissional = true;
+        carreira.anosContratoRestantes = Math.max(
+          0,
+          Number(contratoEscolhido.anosContrato) || 1,
+        );
+        carreira.salarioAtual =
+          Number(contratoEscolhido.salarioProposto) || 0;
       } else if (temporadaInicial) {
         contratoEscolhido = await escolherContratoParaTemporada(
           ultimaTemporada?.clube || carreira.clube,
@@ -5583,8 +5645,13 @@
         typeof getConfig === "function"
           ? Number(getConfig()?.geral?.anoInicial)
           : Number(typeof ANO_INICIAL !== "undefined" ? ANO_INICIAL : 2026);
-      const anoInformado = campoAnoInicial?.value || configAno;
-      ANO_INICIAL = limitarAnoInicial(anoInformado, configAno || 2026);
+      const anoJogadorReal = Math.floor(Number(carreira.realPlayer?.anoInicio));
+      if (Number.isFinite(anoJogadorReal) && anoJogadorReal > 0) {
+        ANO_INICIAL = anoJogadorReal;
+      } else {
+        const anoInformado = campoAnoInicial?.value || configAno;
+        ANO_INICIAL = limitarAnoInicial(anoInformado, configAno || 2026);
+      }
       carreira.anoInicial = ANO_INICIAL;
     } else {
       const anoSalvo =
@@ -5631,6 +5698,7 @@
       carreira.saldo = 0;
       carreira.clubeQualificado = "";
       carreira.competicoesQualificadas = [];
+      carreira.realPlayer = null;
       carreira.aposentadoriaSelecao = false;
       carreira.aposentadoriaVoluntaria = false;
       estado = null;
@@ -16098,6 +16166,66 @@
       $("nacionalidade").value =
         estado?.nacionalidade || carreira.nacionalidade || "";
     }
+    const jogadorRealInicial =
+      carreira.realPlayer && typeof carreira.realPlayer === "object"
+        ? carreira.realPlayer
+        : null;
+    if (jogadorRealInicial) {
+      const anoInicioReal = Math.floor(Number(jogadorRealInicial.anoInicio));
+      const idadeInicioReal = Math.max(
+        16,
+        anoInicioReal -
+          Math.floor(Number(jogadorRealInicial.anoNascimento)),
+      );
+      if ($("nome")) $("nome").value = jogadorRealInicial.nome || carreira.nome || "";
+      if ($("idade")) $("idade").value = idadeInicioReal;
+      if ($("idade-limite"))
+        $("idade-limite").value = Math.min(
+          50,
+          Math.max(
+            1,
+            Math.floor(Number(jogadorRealInicial.idadeLimite)) || 40,
+          ),
+        );
+      const campoAnoReal = $("ano-inicial-carreira");
+      if (campoAnoReal && Number.isFinite(anoInicioReal)) {
+        campoAnoReal.value = String(anoInicioReal);
+        campoAnoReal.min = String(Math.min(2000, anoInicioReal));
+      }
+      if ($("nacionalidade"))
+        $("nacionalidade").value = jogadorRealInicial.nacionalidade || "";
+      const codigoPosicaoReal =
+        typeof mapearPosicaoJogadorReal === "function"
+          ? mapearPosicaoJogadorReal(jogadorRealInicial.posicao)
+          : "";
+      if (codigoPosicaoReal) {
+        const radioReal = document.querySelector(
+          `input[name="posicao"]#${codigoPosicaoReal}`,
+        );
+        if (radioReal) {
+          radioReal.checked = true;
+          radioReal.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      }
+      [
+        "nome",
+        "idade",
+        "ano-inicial-carreira",
+        "idade-limite",
+        "nacionalidade",
+        "filtro-regiao-nacionalidade",
+      ].forEach((id) => {
+        const campo = $(id);
+        if (campo) campo.disabled = true;
+      });
+      const botaoClubeAlvo = $("clube-alvo");
+      if (botaoClubeAlvo) botaoClubeAlvo.disabled = true;
+      document
+        .querySelectorAll('input[name="posicao"]')
+        .forEach((radio) => {
+          radio.disabled = true;
+        });
+    }
     configurarDecisoesPartida();
     ["jja-tabela", "jja-calendario"].forEach((id) => {
       const painel = $(id)?.closest("details");
@@ -16314,6 +16442,24 @@
       window.setTimeout(() => {
         void simularFimCarreira({ retomadaAutomatica: true });
       }, 0);
+    }
+    try {
+      if (
+        jogadorRealInicial &&
+        !estado &&
+        !historicoCarreira.length &&
+        sessionStorage.getItem("footmain_iniciar_real") === "1"
+      ) {
+        sessionStorage.removeItem("footmain_iniciar_real");
+        window.setTimeout(() => {
+          void iniciarOuAvancar();
+        }, 60);
+      }
+    } catch (erro) {
+      console.warn(
+        "Não foi possível iniciar a carreira de jogador real automaticamente:",
+        erro,
+      );
     }
   }
   if (document.readyState === "loading")
