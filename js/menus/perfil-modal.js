@@ -44,8 +44,19 @@
     if (resumo.selecao)
       resumo.selecao.textContent = texto(campos.selecao, "Sem seleção");
     if (resumo.avatar) {
-      const inicial = nome.trim().charAt(0).toUpperCase();
-      resumo.avatar.textContent = inicial || "J";
+      const clube =
+        typeof obterClubeParaExibicao === "function" &&
+        typeof obterCarreiraAtual === "function"
+          ? obterClubeParaExibicao(obterCarreiraAtual().clube)
+          : null;
+      if (clube && typeof htmlEscudoClube === "function") {
+        resumo.avatar.innerHTML = htmlEscudoClube(clube, "medio");
+        resumo.avatar.classList.add("player-strip__avatar--escudo");
+      } else {
+        const inicial = nome.trim().charAt(0).toUpperCase();
+        resumo.avatar.textContent = inicial || "J";
+        resumo.avatar.classList.remove("player-strip__avatar--escudo");
+      }
     }
   }
 

@@ -2101,6 +2101,32 @@
     );
   }
 
+  function formatarMinutoPartida(minuto) {
+    const m = Math.max(0, Math.min(90, Math.floor(Number(minuto) || 0)));
+    return m <= 45 ? `1T ${m}'` : `2T ${m - 45}'`;
+  }
+
+  function minutosPorConfianca(relacaoTreinador) {
+    const relacao = Math.max(0, Math.min(100, Number(relacaoTreinador) || 0));
+    if (relacao < 20) return 10;
+    if (relacao < 35) return 30;
+    if (relacao < 50) return 45;
+    if (relacao < 65) return 60;
+    if (relacao < 80) return 75;
+    return 90;
+  }
+
+  function calcularJanelaMinutosJogador(relacaoTreinador, titular = true) {
+    const minutosBase = minutosPorConfianca(relacaoTreinador);
+    const minutos = titular ? minutosBase : Math.min(45, minutosBase);
+    return {
+      inicio: titular ? 0 : 90 - minutos,
+      fim: titular ? minutos : 90,
+      minutos,
+      titular,
+    };
+  }
+
   function atualizarRelacaoComPartida(
     participou,
     gols,
@@ -2194,6 +2220,7 @@
     golsCasa,
     golsFora,
     participacaoForcada = null,
+    minutosForcados = null,
   ) {
     const pos = String(estado.posicao || "CA").toUpperCase();
     const forcaTime = forcaClube(meuClube);
@@ -2224,11 +2251,26 @@
     if (!participou)
       return {
         participou: false,
+        minutos: 0,
         gols: 0,
         assistencias: 0,
         amarelo: 0,
         vermelho: 0,
       };
+    const chanceTitular = Number(partida?.chanceTitularJogador);
+    const janelaMinutos = minutosForcados
+      ? {
+          minutos: Math.max(
+            1,
+            Math.min(90, Math.floor(Number(minutosForcados)) || 90),
+          ),
+        }
+      : calcularJanelaMinutosJogador(
+          relacaoTreinador,
+          Math.random() <
+            (Number.isFinite(chanceTitular) ? chanceTitular : 0.5),
+        );
+    const fatorMinutos = janelaMinutos.minutos / 90;
     const golsEquipe = partida.casa ? golsCasa : golsFora;
     const rel = Math.max(
       0.65,
@@ -2247,7 +2289,7 @@
             : pos === "GOL"
               ? 0.001
               : 0.09;
-    const gols = sortearPoisson(baseGol * rel);
+    const gols = sortearPoisson(baseGol * rel * fatorMinutos);
     const baseAssist = ["ME", "MC", "MD"].includes(pos)
       ? 0.58
       : ["PE", "PD"].includes(pos)
@@ -2257,7 +2299,7 @@
           : pos === "GOL"
             ? 0.001
             : 0.2;
-    const assistencias = sortearPoisson(baseAssist * rel);
+    const assistencias = sortearPoisson(baseAssist * rel * fatorMinutos);
     const cfg = typeof getConfig === "function" ? getConfig() : {};
     const cartoes = cfg.cartoes || {};
     const categoria = ["PE", "CA", "PD"].includes(pos)
@@ -2277,10 +2319,13 @@
       0,
       Math.min(1, Number(cartoes.chanceDoisAmarelosMesmoJogo ?? 0.02)),
     );
-    const recebeuAmarelo = Math.random() < amareloBase * fatorPosicao;
+    const fatorTempoCartao = Math.max(0.2, fatorMinutos);
+    const recebeuAmarelo =
+      Math.random() < amareloBase * fatorPosicao * fatorTempoCartao;
     const segundo = recebeuAmarelo && Math.random() < segundoAmarelo;
     const amarelo = (recebeuAmarelo ? 1 : 0) + (segundo ? 1 : 0);
-    const vermelhoDireto = !segundo && Math.random() < vermelhoBase;
+    const vermelhoDireto =
+      !segundo && Math.random() < vermelhoBase * fatorTempoCartao;
     const vermelho = segundo || vermelhoDireto ? 1 : 0;
     const motmChance = Math.min(
       0.78,
@@ -2292,6 +2337,7 @@
     const motm = Math.random() < motmChance;
     return {
       participou: true,
+      minutos: janelaMinutos.minutos,
       gols,
       assistencias,
       amarelo,
@@ -2671,6 +2717,7 @@
         };
         estado.estatisticas = {
           jogos: 0,
+          minutosJogados: 0,
           gols: 0,
           assistencias: 0,
           jogosClube: 0,
@@ -5458,6 +5505,7 @@
         desempenhoPosicional: desempenhoPosicionalInicial(),
         estatisticas: {
           jogos: 0,
+          minutosJogados: 0,
           gols: 0,
           assistencias: 0,
           jogosClube: 0,
@@ -10673,6 +10721,11 @@
     );
     const participou =
       !motivoAusencia && Math.random() < chanceParticipar;
+    const janelaMinutosRapida = calcularJanelaMinutosJogador(
+      Number(estado.relacaoTreinador ?? 60),
+      Math.random() < 0.5,
+    );
+    const fatorMinutosRapido = janelaMinutosRapida.minutos / 90;
     const baseGols =
       posicao === "CA"
         ? 1.08
@@ -10693,10 +10746,10 @@
             ? 0.001
             : 0.2;
     const golsSorteados = participou
-      ? sortearPoisson(baseGols * relacaoForca)
+      ? sortearPoisson(baseGols * relacaoForca * fatorMinutosRapido)
       : 0;
     const assistenciasSorteadas = participou
-      ? sortearPoisson(baseAssistencias * relacaoForca)
+      ? sortearPoisson(baseAssistencias * relacaoForca * fatorMinutosRapido)
       : 0;
     const golsDoMeuTime = partida.casa ? golsCasa : golsFora;
     const golsJogador = participou
@@ -10740,6 +10793,9 @@
       estatisticas.jogadasCriadas += jogadasCriadas;
       if (motm) estatisticas.motm = (estatisticas.motm || 0) + 1;
       estatisticas.jogos++;
+      estatisticas.minutosJogados =
+        (Number(estatisticas.minutosJogados) || 0) +
+        janelaMinutosRapida.minutos;
       estatisticas.gols += golsJogador;
       estatisticas.assistencias += assistJogador;
       if (pelaSelecao) {
@@ -10792,6 +10848,7 @@
     partida.desarmes = desarmes;
     partida.defesas = defesas;
     partida.jogadasCriadas = jogadasCriadas;
+    partida.minutosJogador = participou ? janelaMinutosRapida.minutos : 0;
     partida.simulacaoRapida = true;
     partida.eventosIndividuais = [];
     if (hatTrick) {
@@ -10928,6 +10985,7 @@
       competicao: partida.competicao,
       rodada: partida.numero,
       participou,
+      minutos: participou ? janelaMinutosRapida.minutos : 0,
       golsJogador,
       assistJogador,
       driblesCompletos,
@@ -11046,6 +11104,7 @@
     const statsJogador = motivoAusencia
       ? {
           participou: false,
+          minutos: 0,
           gols: 0,
           assistencias: 0,
           amarelo: 0,
@@ -11058,6 +11117,7 @@
           golsCasa,
           golsFora,
           interacao?.participou ?? null,
+          interacao?.minutos ?? null,
         );
     // No modo interativo, gols e assistências do atleta vêm das decisões exibidas
     // no modal, mantendo o placar ao vivo idêntico ao resultado persistido.
@@ -11282,6 +11342,9 @@
           (golsPorCompeticao[competicao] || 0) + golsJogador;
       }
       estado.estatisticas.jogos++;
+      estado.estatisticas.minutosJogados =
+        (Number(estado.estatisticas.minutosJogados) || 0) +
+        (Number(statsJogador.minutos) || 0);
       estado.estatisticas.gols += golsJogador;
       estado.estatisticas.assistencias += assistJogador;
       estado.estatisticas.driblesCompletos +=
@@ -11520,12 +11583,15 @@
     const penaltisTexto = partida.penaltis
       ? ` Decisão por pênaltis: ${partida.penaltis.golsCasa} × ${partida.penaltis.golsFora}.`
       : "";
+    const minutosJogadosPartida = Number(statsJogador.minutos) || 0;
     const detalhes = participou
-      ? `${estado.nome}: ${golsJogador} gol(s)${hatTrick ? " — HAT-TRICK!" : ""}, ${assistJogador} assistência(s)${motm ? ", MOTM (melhor em campo)" : ""}${amarelo ? ", cartão amarelo" : ""}${vermelho ? ", cartão vermelho" : ""}.${jogosSuspensaoCartao ? ` Suspenso por ${jogosSuspensaoCartao} próxima(s) partida(s)${suspensaoPorAmarelos ? " por acúmulo de amarelos" : ""}.` : ""}${detalheLesao}${penaltisTexto}${resumoTorneio ? ` ${resumoTorneio}` : ""}`
+      ? `${estado.nome}: ${minutosJogadosPartida} min em campo · ${golsJogador} gol(s)${hatTrick ? " — HAT-TRICK!" : ""}, ${assistJogador} assistência(s)${motm ? ", MOTM (melhor em campo)" : ""}${amarelo ? ", cartão amarelo" : ""}${vermelho ? ", cartão vermelho" : ""}.${jogosSuspensaoCartao ? ` Suspenso por ${jogosSuspensaoCartao} próxima(s) partida(s)${suspensaoPorAmarelos ? " por acúmulo de amarelos" : ""}.` : ""}${detalheLesao}${penaltisTexto}${resumoTorneio ? ` ${resumoTorneio}` : ""}`
       : `${estado.nome} não entrou em campo${motivoAusencia ? ` (${motivoAusencia})` : ""}.${penaltisTexto}${resumoTorneio ? ` ${resumoTorneio}` : ""}`;
+    partida.minutosJogador = minutosJogadosPartida;
     estado.ultima = {
       resumo,
       detalhes,
+      minutos: minutosJogadosPartida,
       competicao: partida.competicao,
       rodada: partida.numero,
       participou,
@@ -12377,20 +12443,29 @@
     elemento.setAttribute("aria-label", `Placar: ${base.casaNome} ${placar.golsCasa}, ${base.foraNome} ${placar.golsFora}`);
   }
 
-  function criarAgendaPartida(placarInicial, lances) {
+  function criarAgendaPartida(placarInicial, lances, janela = null) {
     const minutosOcupados = new Set();
     const agenda = [];
-    const sortearMinuto = () => {
+    const sortearMinuto = (minimo = 2, maximo = 88) => {
+      const faixa = Math.max(1, maximo - minimo + 1);
       let minuto;
+      let tentativas = 0;
       do {
-        minuto = 2 + Math.floor(Math.random() * 87);
-      } while (minutosOcupados.has(minuto));
+        minuto = minimo + Math.floor(Math.random() * faixa);
+        tentativas++;
+      } while (minutosOcupados.has(minuto) && tentativas < 30);
       minutosOcupados.add(minuto);
       return minuto;
     };
+    const inicioLance = janela
+      ? Math.max(2, Math.min(88, Math.floor(janela.inicio) + 1))
+      : 2;
+    const fimLance = janela
+      ? Math.max(inicioLance, Math.min(88, Math.floor(janela.fim)))
+      : 88;
 
     lances.forEach(() => {
-      agenda.push({ tipo: "lance", minuto: sortearMinuto() });
+      agenda.push({ tipo: "lance", minuto: sortearMinuto(inicioLance, fimLance) });
     });
     ["casa", "fora"].forEach((lado) => {
       const gols = Math.max(0, Number(placarInicial[`gols${lado === "casa" ? "Casa" : "Fora"}`]) || 0);
@@ -12416,7 +12491,7 @@
   function atualizarRelogioPartida() {
     const fluxo = fluxoDecisao;
     if (!fluxo) return;
-    $("jja-decisao-minuto").textContent = `${fluxo.minuto}'`;
+    $("jja-decisao-minuto").textContent = formatarMinutoPartida(fluxo.minuto);
   }
 
   function atualizarBotaoVelocidade() {
@@ -12433,7 +12508,9 @@
     $("jja-decisao-status").textContent = "Partida em andamento";
     $("jja-decisao-titulo").textContent = "Partida em andamento";
     $("jja-decisao-contexto").textContent =
-      "Acompanhe o jogo. Uma chance aparecerá para você decidir.";
+      fluxo.janela && fluxo.janela.inicio > 0
+        ? `Você entrou em campo aos ${formatarMinutoPartida(fluxo.janela.inicio)}. Acompanhe o jogo. Uma chance aparecerá para você decidir.`
+        : "Acompanhe o jogo. Uma chance aparecerá para você decidir.";
     $("jja-decisao-opcoes").hidden = true;
     $("jja-decisao-confirmar-lance").hidden = true;
     $("jja-decisao-feedback").textContent = "";
@@ -12470,7 +12547,7 @@
         const lance = fluxo.lances[evento.indiceLance];
         $("jja-decisao-status").textContent = "Chance de gol";
         $("jja-decisao-progresso").textContent =
-          `Lance ${evento.indiceLance + 1} de ${fluxo.lances.length} · ${fluxo.minuto}'`;
+          `Lance ${evento.indiceLance + 1} de ${fluxo.lances.length} · ${formatarMinutoPartida(fluxo.minuto)}`;
         $("jja-decisao-titulo").textContent = lance.titulo;
         $("jja-decisao-contexto").textContent =
           "Uma oportunidade surgiu. Confirme para escolher sua ação.";
@@ -12479,6 +12556,18 @@
         confirmarLance.disabled = false;
         confirmarLance.hidden = false;
         $("jja-decisao-confirmar-lance").focus();
+        return;
+      }
+
+      const fimParticipacao = Number(fluxo.janela?.fim ?? 90);
+      if (fluxo.minuto >= fimParticipacao && fimParticipacao < 90) {
+        $("jja-decisao-status").textContent = "Fim da sua participação";
+        $("jja-decisao-feedback").textContent =
+          `Você saiu de campo aos ${formatarMinutoPartida(fimParticipacao)}.`;
+        pararRelogioPartida();
+        setTimeout(() => {
+          if (fluxoDecisao === fluxo) encerrarDecisoesPartida(true);
+        }, 1600);
         return;
       }
 
@@ -12505,7 +12594,7 @@
     const modal = $("jja-modal-decisao");
     const opcoes = $("jja-decisao-opcoes");
     $("jja-decisao-progresso").textContent =
-      `Lance ${fluxoDecisao.indiceLance + 1} de ${fluxoDecisao.lances.length} · ${fluxoDecisao.minuto}'`;
+      `Lance ${fluxoDecisao.indiceLance + 1} de ${fluxoDecisao.lances.length} · ${formatarMinutoPartida(fluxoDecisao.minuto)}`;
     $("jja-decisao-status").textContent = "Escolha sua ação";
     atualizarPlacarDecisao();
     $("jja-decisao-titulo").textContent = lance.titulo;
@@ -12672,6 +12761,7 @@
             true,
             {
               participou: fluxo.participou,
+              minutos: fluxo.janela?.minutos ?? null,
               ...fluxo.resultado,
               placarInicial: fluxo.placarInicial,
               minutosGols: fluxo.golsPartida,
@@ -13113,9 +13203,20 @@
       });
       return;
     }
+    const chanceTitular = Number(partida.chanceTitularJogador);
+    const janelaMinutos = calcularJanelaMinutosJogador(
+      relacaoTreinador,
+      Math.random() < (Number.isFinite(chanceTitular) ? chanceTitular : 0.5),
+    );
     await mostrarCarregamento("Preparando a partida...");
     try {
-      const lances = criarLancesDaPartida();
+      const lancesCriados = criarLancesDaPartida();
+      const lances = Array.isArray(lancesCriados)
+        ? lancesCriados.slice(
+            0,
+            Math.max(1, Math.min(3, Math.round(janelaMinutos.minutos / 30))),
+          )
+        : lancesCriados;
       if (!Array.isArray(lances) || !lances.length) {
         await simularPartidaComCarregamento(indice, "Preparando a partida...", {
           participou: true,
@@ -13146,18 +13247,34 @@
           : meuClube.nome || "Seleção",
         meuLado: partida.casa ? "casa" : "fora",
       };
+      const agenda = criarAgendaPartida(placarInicial, lances, janelaMinutos);
+      const placarAoVivo = { golsCasa: 0, golsFora: 0 };
+      const golsPartida = [];
+      let indiceAgenda = 0;
+      while (
+        indiceAgenda < agenda.length &&
+        agenda[indiceAgenda].minuto <= janelaMinutos.inicio
+      ) {
+        const evento = agenda[indiceAgenda];
+        if (evento.tipo === "gol") {
+          placarAoVivo[evento.lado === "casa" ? "golsCasa" : "golsFora"]++;
+          golsPartida.push({ lado: evento.lado, minuto: evento.minuto });
+        }
+        indiceAgenda++;
+      }
       fluxoDecisao = {
         indice,
         participou: true,
         placarInicial,
-        placarAoVivo: { golsCasa: 0, golsFora: 0 },
-        golsPartida: [],
+        placarAoVivo,
+        golsPartida,
         lances,
         indiceLance: 0,
-        minuto: 0,
+        minuto: janelaMinutos.inicio,
+        janela: janelaMinutos,
         velocidade: 1,
-        agenda: criarAgendaPartida(placarInicial, lances),
-        indiceAgenda: 0,
+        agenda,
+        indiceAgenda,
         relogio: null,
         escolhaConfirmada: false,
         decisaoRespondida: false,
@@ -13446,7 +13563,9 @@
           : 0;
       temporada.penaltisDefendidos = 0;
       temporada.penaltisCometidos = 0;
-      temporada.minutosJogados = e.jogos * 90;
+      temporada.minutosJogados =
+        Math.max(0, Math.round(Number(e.minutosJogados) || 0)) ||
+        e.jogos * 90;
       temporada.clube = estado.clubeId;
       temporada.rankingLiga = estado.liga
         ? {
@@ -15098,10 +15217,13 @@
     const ultimaJogadas =
       Number(ultimaPartida?.jogadasCriadas ?? partidaSalva?.jogadasCriadas) ||
       0;
+    const ultimaMinutos =
+      Number(ultimaPartida?.minutos ?? partidaSalva?.minutosJogador) || 0;
     const estatisticaUltimaPartida = `
       <section class="jja-resumo-secao" aria-label="Estatísticas da partida">
         <h4>Desempenho na partida</h4>
         <div class="jja-resumo-estatisticas">
+          <div class="jja-resumo-stat"><strong>${ultimaMinutos}</strong><span>Minutos</span></div>
           <div class="jja-resumo-stat"><strong>${ultimaDefesas}</strong><span>Defesas</span></div>
           <div class="jja-resumo-stat"><strong>${ultimaDesarmes}</strong><span>Desarmes</span></div>
           <div class="jja-resumo-stat"><strong>${ultimaDribles}</strong><span>Dribles</span></div>
@@ -15163,7 +15285,7 @@
       fora: partidaSalva?.foraNome || "Fora",
     };
     const renderizarGol = (gol, lado) => {
-      const minuto = `<span class="jja-resumo-gol-minuto">${gol.minuto}'</span>`;
+      const minuto = `<span class="jja-resumo-gol-minuto">${formatarMinutoPartida(gol.minuto)}</span>`;
       const autor = gol.autorNome
         ? `<span class="jja-resumo-gol-autor" title="${escapar(gol.autorNome)}">${escapar(gol.autorNome)}</span>`
         : "";
@@ -15217,6 +15339,7 @@
       trofeusColetivos.size + (estado.trofeusIndividuais || []).length,
     );
     $("jja-motm").textContent = String(Number(e.motm) || 0);
+    $("jja-minutos").textContent = String(Number(e.minutosJogados) || 0);
     $("jja-amarelos").textContent = String(Number(e.amarelos) || 0);
     $("jja-vermelhos").textContent = String(Number(e.vermelhos) || 0);
     $("jja-hattricks").textContent = String(

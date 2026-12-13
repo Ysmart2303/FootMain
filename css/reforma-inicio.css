@@ -52,6 +52,17 @@
   line-height: 1;
 }
 
+.player-strip__avatar--escudo {
+  padding: 3px;
+  background: rgba(240, 253, 244, .08);
+  border-color: rgba(74, 222, 128, .25);
+}
+
+.player-strip__avatar--escudo .escudo-clube {
+  width: 100%;
+  height: 100%;
+}
+
 .player-strip__info {
   flex: 1 1 auto;
   display: grid;
