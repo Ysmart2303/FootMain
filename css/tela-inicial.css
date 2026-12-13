@@ -48,9 +48,9 @@
 .side-menu-start__button {
   min-height: 44px;
   padding: 0 14px;
-  border: 1px solid rgba(74, 222, 128, .4);
+  border: 1px solid rgba(74, 222, 128, .22);
   border-radius: 8px;
-  background: rgba(21, 128, 61, .2);
+  background: rgba(21, 128, 61, .13);
   color: #d1fae5;
   font-weight: 700;
   cursor: pointer;
@@ -59,8 +59,8 @@
 
 .side-menu-start__button:hover,
 .side-menu-start__button:focus-visible {
-  border-color: rgba(74, 222, 128, .75);
-  background: rgba(21, 128, 61, .34);
+  border-color: rgba(74, 222, 128, .4);
+  background: rgba(21, 128, 61, .2);
 }
 
 html.ti-sem-rolagem,
@@ -69,9 +69,9 @@ html.ti-sem-rolagem body {
 }
 
 .tela-inicial {
-  --ti-linha: rgba(148, 163, 184, .16);
-  --ti-painel: rgba(11, 27, 18, .82);
-  --ti-painel-forte: rgba(12, 33, 21, .94);
+  --ti-linha: rgba(226, 232, 240, .09);
+  --ti-painel: #0a140f;
+  --ti-painel-forte: #0e1a13;
   position: fixed;
   inset: 0;
   z-index: 1350;
@@ -96,22 +96,19 @@ html.ti-sem-rolagem body {
   overflow: hidden;
   pointer-events: none;
   background:
-    radial-gradient(circle at 16% 12%, rgba(74, 222, 128, .17), transparent 38%),
-    radial-gradient(circle at 86% 82%, rgba(21, 128, 61, .24), transparent 44%),
-    linear-gradient(180deg, #04120b 0%, #071b12 55%, #030c07 100%);
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, .016) 0 96px, transparent 96px 192px),
+    #060d09;
 }
 
 .ti-fundo::before {
   content: "";
   position: absolute;
-  inset: -12%;
-  opacity: .5;
+  inset: 0;
+  opacity: .32;
   background-image:
-    linear-gradient(rgba(148, 163, 184, .055) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(148, 163, 184, .055) 1px, transparent 1px);
+    linear-gradient(rgba(148, 163, 184, .035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, .035) 1px, transparent 1px);
   background-size: 72px 72px;
-  transform: perspective(700px) rotateX(52deg) translateY(16%);
-  transform-origin: center bottom;
   mask-image: linear-gradient(180deg, transparent, #000 30%, #000 70%, transparent);
 }
 
@@ -122,12 +119,9 @@ html.ti-sem-rolagem body {
   left: 50%;
   width: min(78vmin, 680px);
   height: min(78vmin, 680px);
-  border: 1px solid rgba(74, 222, 128, .12);
+  border: 1px solid rgba(74, 222, 128, .07);
   border-radius: 50%;
   transform: translate(-50%, -50%);
-  box-shadow:
-    0 0 0 18vmin rgba(74, 222, 128, .025),
-    0 0 80px rgba(74, 222, 128, .08) inset;
 }
 
 .ti-conteudo {
@@ -169,11 +163,10 @@ html.ti-sem-rolagem body {
   width: 38px;
   height: 38px;
   place-items: center;
-  border: 1px solid rgba(74, 222, 128, .45);
-  border-radius: 12px;
-  background: linear-gradient(145deg, #15803d, #166534);
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 10px;
+  background: #15803d;
   font-size: 1.1rem;
-  box-shadow: 0 8px 24px rgba(21, 128, 61, .3);
 }
 
 .ti-versao {
@@ -230,12 +223,10 @@ html.ti-sem-rolagem body {
   gap: 12px;
   margin-top: 6px;
   padding: 14px;
-  border: 1px solid rgba(74, 222, 128, .34);
-  border-radius: 16px;
-  background:
-    linear-gradient(135deg, rgba(21, 128, 61, .26), rgba(8, 26, 16, .72)),
-    var(--ti-painel);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, .22);
+  border: 1px solid rgba(74, 222, 128, .2);
+  border-left: 3px solid #22c55e;
+  border-radius: 12px;
+  background: var(--ti-painel-forte);
 }
 
 .ti-continuar__avatar {
@@ -243,9 +234,9 @@ html.ti-sem-rolagem body {
   width: 46px;
   height: 46px;
   place-items: center;
-  border: 1px solid rgba(74, 222, 128, .4);
-  border-radius: 13px;
-  background: linear-gradient(145deg, #15803d, #166534);
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 11px;
+  background: #15803d;
   color: #f0fdf4;
   font-size: 1.1rem;
   font-weight: 900;
@@ -307,46 +298,42 @@ html.ti-sem-rolagem body {
   text-align: center;
   cursor: pointer;
   transition:
-    transform .16s ease,
     background-color .16s ease,
     border-color .16s ease,
     color .16s ease;
 }
 
-.ti-btn:hover {
-  transform: translateY(-1px);
-}
-
 .ti-btn--primary {
   border-color: transparent;
-  background: linear-gradient(180deg, #22c55e, #15803d);
+  background: #1faa59;
   color: #04120b;
-  box-shadow: 0 10px 24px rgba(21, 128, 61, .28);
 }
 
 .ti-btn--primary:hover {
-  background: linear-gradient(180deg, #4ade80, #16a34a);
+  background: #27bd65;
 }
 
 .ti-btn--soft {
-  border-color: rgba(74, 222, 128, .38);
-  background: rgba(21, 128, 61, .2);
+  border-color: rgba(74, 222, 128, .2);
+  background: rgba(74, 222, 128, .07);
   color: #d1fae5;
 }
 
 .ti-btn--soft:hover {
-  border-color: rgba(74, 222, 128, .7);
-  background: rgba(21, 128, 61, .32);
+  border-color: rgba(74, 222, 128, .32);
+  background: rgba(74, 222, 128, .12);
 }
 
 .ti-btn--ghost {
-  background: rgba(255, 255, 255, .045);
-  color: var(--clean-text);
+  border-color: transparent;
+  background: transparent;
+  color: var(--clean-muted);
 }
 
 .ti-btn--ghost:hover {
-  border-color: rgba(74, 222, 128, .45);
-  background: rgba(255, 255, 255, .08);
+  border-color: transparent;
+  background: rgba(255, 255, 255, .06);
+  color: var(--clean-text);
 }
 
 .ti-contagem {
@@ -385,16 +372,14 @@ html.ti-sem-rolagem body {
   text-decoration: none;
   cursor: pointer;
   transition:
-    transform .16s ease,
     border-color .16s ease,
     background-color .16s ease;
 }
 
 .ti-menu__item:hover,
 .ti-menu__item:focus-visible {
-  border-color: rgba(74, 222, 128, .5);
+  border-color: rgba(74, 222, 128, .28);
   background: var(--ti-painel-forte);
-  transform: translateX(3px);
 }
 
 .ti-menu__icone {
@@ -466,9 +451,7 @@ html.ti-sem-rolagem body {
   z-index: 2;
   min-height: 100%;
   padding: clamp(20px, 4vw, 52px);
-  background:
-    radial-gradient(circle at 85% 10%, rgba(74, 222, 128, .12), transparent 40%),
-    linear-gradient(180deg, #05160e, #030c07);
+  background: #060d09;
   animation: tiEntrada .24s ease both;
 }
 
@@ -509,7 +492,8 @@ html.ti-sem-rolagem body {
 }
 
 .ti-voltar:hover {
-  border-color: rgba(74, 222, 128, .45);
+  border-color: rgba(74, 222, 128, .3);
+  background: rgba(255, 255, 255, .06);
 }
 
 .ti-importar {
@@ -553,11 +537,8 @@ html.ti-sem-rolagem body {
 }
 
 .ti-slot.is-ativa {
-  border-color: rgba(74, 222, 128, .48);
-  background:
-    linear-gradient(150deg, rgba(21, 128, 61, .24), transparent 62%),
-    var(--ti-painel-forte);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, .2);
+  border-color: rgba(74, 222, 128, .32);
+  background: rgba(21, 128, 61, .13);
 }
 
 .ti-slot.is-encerrada {
@@ -642,18 +623,18 @@ html.ti-sem-rolagem body {
 }
 
 .ti-acao:hover {
-  border-color: rgba(74, 222, 128, .42);
-  background: rgba(255, 255, 255, .08);
+  border-color: rgba(74, 222, 128, .26);
+  background: rgba(255, 255, 255, .06);
 }
 
 .ti-acao--primaria {
   border-color: transparent;
-  background: linear-gradient(180deg, #22c55e, #15803d);
+  background: #1faa59;
   color: #04120b;
 }
 
 .ti-acao--primaria:hover {
-  background: linear-gradient(180deg, #4ade80, #16a34a);
+  background: #27bd65;
 }
 
 .ti-acao--perigo {
@@ -672,9 +653,8 @@ html.ti-sem-rolagem body {
 
 html[data-theme="light"] .ti-fundo {
   background:
-    radial-gradient(circle at 16% 12%, rgba(21, 128, 61, .14), transparent 38%),
-    radial-gradient(circle at 86% 82%, rgba(21, 128, 61, .16), transparent 44%),
-    linear-gradient(180deg, #f4faf5 0%, #e8f3ea 55%, #dcecdf 100%);
+    repeating-linear-gradient(90deg, rgba(20, 60, 35, .03) 0 96px, transparent 96px 192px),
+    #edf3ee;
 }
 
 html[data-theme="light"] .ti-fundo::before {
@@ -684,14 +664,14 @@ html[data-theme="light"] .ti-fundo::before {
 }
 
 html[data-theme="light"] .tela-inicial {
-  --ti-linha: rgba(51, 65, 55, .16);
-  --ti-painel: rgba(255, 255, 255, .86);
+  --ti-linha: rgba(51, 65, 55, .12);
+  --ti-painel: #fbfdfe;
   --ti-painel-forte: #ffffff;
-  background: #f4faf5;
+  background: #edf3ee;
 }
 
 html[data-theme="light"] .ti-continuar {
-  box-shadow: 0 14px 34px rgba(15, 23, 42, .08);
+  box-shadow: none;
 }
 
 html[data-theme="light"] .ti-btn--primary,
@@ -700,21 +680,27 @@ html[data-theme="light"] .ti-acao--primaria {
 }
 
 html[data-theme="light"] .ti-btn--soft {
-  background: rgba(21, 128, 61, .1);
+  border-color: rgba(21, 128, 61, .22);
+  background: rgba(21, 128, 61, .08);
   color: #14532d;
 }
 
 html[data-theme="light"] .ti-painel {
-  background:
-    radial-gradient(circle at 85% 10%, rgba(21, 128, 61, .1), transparent 40%),
-    linear-gradient(180deg, #f4faf5, #e7f2e9);
+  background: #edf3ee;
 }
 
 html[data-theme="light"] .ti-menu__icone,
 html[data-theme="light"] .ti-voltar,
-html[data-theme="light"] .ti-btn--ghost,
 html[data-theme="light"] .ti-acao {
   background: #ffffff;
+}
+
+html[data-theme="light"] .ti-btn--ghost {
+  background: transparent;
+}
+
+html[data-theme="light"] .ti-btn--ghost:hover {
+  background: rgba(20, 60, 35, .06);
 }
 
 html[data-theme="light"] .ti-status {
@@ -869,14 +855,12 @@ html[data-theme="light"] .side-menu-start__button {
 
 .ti-real-item:hover,
 .ti-real-item:focus-visible {
-  border-color: rgba(74, 222, 128, .5);
+  border-color: rgba(74, 222, 128, .35);
 }
 
 .ti-real-item.is-selecionado {
-  border-color: rgba(74, 222, 128, .65);
-  background:
-    linear-gradient(150deg, rgba(21, 128, 61, .24), transparent 62%),
-    var(--ti-painel-forte);
+  border-color: rgba(74, 222, 128, .4);
+  background: rgba(21, 128, 61, .13);
 }
 
 .ti-real-item__nome {
