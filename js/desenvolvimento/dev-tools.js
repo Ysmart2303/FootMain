@@ -14,6 +14,13 @@
         "footmain_ranking",
         "footmain_carreira_atual",
         "footmain_jogo_a_jogo_carreira_v2",
+        "footmain_slots_v1",
+        "footmain_slot_1_carreira",
+        "footmain_slot_1_jogo",
+        "footmain_slot_2_carreira",
+        "footmain_slot_2_jogo",
+        "footmain_slot_3_carreira",
+        "footmain_slot_3_jogo",
     ];
 
     // ---- Ativação via URL ----

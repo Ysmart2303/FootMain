@@ -78,6 +78,15 @@ Todos os dados ficam salvos no localStorage do navegador, então suas carreiras,
 · Menu lateral acessível com navegação por teclado.
 · Modais acessíveis (ARIA) para confirmações e escolhas.
 
+💾 Tela inicial e carreiras salvas
+
+· Tela inicial ao abrir o jogo, com botão **Continuar** em destaque e atalhos para ranking, histórico, conquistas e configurações.
+· Até **3 carreiras** salvas por navegador, com troca de carreira sem perder o progresso da anterior.
+· Renomear saves, apagar carreiras e importar/exportar backups em `.json`.
+· A carreira ativa é arquivada automaticamente antes de criar outra ou trocar de slot.
+· Histórico e ranking continuam compartilhados entre todas as carreiras.
+· A tela inicial pode ser reaberta pelo topo do site ou pelo menu lateral; `?menu=1` força a abertura.
+
 ---
 
 🚀 Como usar
@@ -122,15 +131,16 @@ FootMain/
 ├── configuracoes.html      # Página de configurações
 ├── README.md
 ├── css/
-│   └── style.css           # Estilos globais, temas e responsividade
+│   ├── style.css           # Estilos globais, temas e responsividade
+│   └── tela-inicial.css    # Tela inicial e gerenciador de carreiras
 └── js/
     ├── configuracoes/      # Configuração global e tela de configurações
     ├── dados/              # Dados de jogadores
     ├── desenvolvimento/    # Ferramentas de desenvolvimento
     ├── diagnostico/        # Logs de erros
-    ├── menus/              # Tema, navegação e modais de seleção
+    ├── menus/              # Tema, navegação, tela inicial e modais
     ├── otimizacao/         # Cálculos de recordes e Web Worker
-    └── simulacao/          # Simulação principal e jogo a jogo
+    └── simulacao/          # Simulação principal, slots e jogo a jogo
 ```
 
 ---
