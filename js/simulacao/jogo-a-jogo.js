@@ -1769,7 +1769,11 @@
       desempenho,
       estado.estatisticas,
     );
-    const aumento = pontuacao >= 1.2 ? 2 : pontuacao >= 0.45 ? 1 : 0;
+    const carreira =
+      typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : {};
+    const aumento =
+      (pontuacao >= 1.2 ? 2 : pontuacao >= 0.45 ? 1 : 0) +
+      (servicoPatrimonioAtivo(carreira, "preparadorFisico") ? 2 : 0);
     const atributosPrincipais = {
       go: ["reflexos", "fisico", "defesa", "passe"],
       zag: ["defesa", "fisico", "velocidade", "passe"],
@@ -1777,8 +1781,6 @@
       ata: ["finalizacao", "drible", "velocidade", "passe", "fisico"],
     }[categoria];
     const atributos = { ...(estado.atributos || temporada.atributos || {}) };
-    const carreira =
-      typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : {};
     atributosPrincipais.forEach((chave) => {
       let teto = 99;
       if (
@@ -5730,6 +5732,8 @@
       carreira.rompimentosContratoUsados = 0;
       carreira.salarioAtual = 0;
       carreira.saldo = 0;
+      carreira.patrimonio = normalizarPatrimonioCarreira(null);
+      carreira.ofertasExtras = 0;
       carreira.clubeQualificado = "";
       carreira.competicoesQualificadas = [];
       carreira.realPlayer = null;
@@ -11840,6 +11844,15 @@
         jogosLesao = 1 + Math.floor(Math.random() * 6);
       }
       if (tipoLesao) {
+        if (
+          tipoLesao !== "lesao-carreira" &&
+          servicoPatrimonioAtivo(
+            typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : {},
+            "fisioterapia",
+          )
+        ) {
+          jogosLesao = Math.max(1, Math.ceil(jogosLesao / 2));
+        }
         disponibilidade.jogosLesao = Math.max(
           disponibilidade.jogosLesao,
           jogosLesao,
@@ -13955,7 +13968,9 @@
       );
       estado.trofeusColetivos = temporada.trofeusColetivos;
       estado.trofeusIndividuais = temporada.trofeusIndividuais;
-      temporada.pontosReputacaoTemporada = Number(estado.pontosReputacaoTemporada) || 0;
+      temporada.pontosReputacaoTemporada =
+        (Number(estado.pontosReputacaoTemporada) || 0) +
+        (servicoPatrimonioAtivo(carreira, "midia") ? 2 : 0);
       const reputacao =
         typeof consolidarReputacaoTemporada === "function"
           ? consolidarReputacaoTemporada(carreira, temporada)
@@ -13980,6 +13995,16 @@
           (typeof calcularSalario === "function"
             ? calcularSalario(temporada.valorMercado, reputacao, estado.clubeId)
             : 0);
+      if (
+        servicoPatrimonioAtivo(carreira, "empresario") &&
+        temporada.salario > 0
+      ) {
+        temporada.salario = Math.round(temporada.salario * 1.15);
+        carreira.ofertasExtras = Math.min(
+          5,
+          (Number(carreira.ofertasExtras) || 0) + 1,
+        );
+      }
 
       temporada.anosContrato = Math.max(
         0,
@@ -14091,6 +14116,7 @@
         !salvarHistorico(novoHistorico)
       )
         throw new Error("Falha ao salvar o Histórico oficial.");
+      carreira.patrimonio = normalizarPatrimonioCarreira(null);
       if (typeof salvarCarreiraAtual === "function")
         salvarCarreiraAtual(carreira);
       estado.salvaOficialmente = true;
@@ -15310,6 +15336,85 @@
     </div>`;
   }
 
+  function formatarDinheiroPatrimonio(valor) {
+    return typeof formatarValorEuro === "function"
+      ? formatarValorEuro(Math.max(0, Number(valor) || 0))
+      : `€${Math.round(Number(valor) || 0).toLocaleString("pt-BR")}`;
+  }
+
+  function renderizarPatrimonio() {
+    const lista = $("jja-patrimonio-lista");
+    if (!lista) return;
+    const carreira =
+      typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : {};
+    const saldo = Math.max(0, Number(carreira.saldo) || 0);
+    const saldoEl = $("jja-patrimonio-saldo");
+    if (saldoEl) saldoEl.textContent = formatarDinheiroPatrimonio(saldo);
+    const temporadaAtiva = !!estado;
+    lista.innerHTML = SERVICOS_PATRIMONIO.map((servico) => {
+      const ativo = servicoPatrimonioAtivo(carreira, servico.id);
+      const custo = custoServicoPatrimonio(servico, carreira);
+      const podePagar = saldo >= custo;
+      const rotulo = ativo
+        ? "Contratado nesta temporada"
+        : !temporadaAtiva
+          ? "Inicie uma temporada"
+          : podePagar
+            ? "Contratar"
+            : "Saldo insuficiente";
+      return `<article class="jja-patrimonio-item${ativo ? " jja-patrimonio-item--ativo" : ""}">
+                <span class="jja-patrimonio-item__sigla" aria-hidden="true">${servico.sigla || ""}</span>
+                <div class="jja-patrimonio-item__texto">
+                    <strong>${servico.nome}</strong>
+                    <small>${servico.descricao}</small>
+                </div>
+                <span class="jja-patrimonio-item__custo">${ativo ? "Ativo" : formatarDinheiroPatrimonio(custo)}</span>
+                <button type="button" data-patrimonio-servico="${servico.id}"${ativo || !temporadaAtiva || !podePagar ? " disabled" : ""}>${rotulo}</button>
+            </article>`;
+    }).join("");
+  }
+
+  function contratarServicoPatrimonio(servicoId) {
+    if (!estado) return;
+    const servico = SERVICOS_PATRIMONIO.find((item) => item.id === servicoId);
+    if (!servico) return;
+    const carreira =
+      typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : {};
+    if (servicoPatrimonioAtivo(carreira, servicoId)) {
+      informar("Este serviço já foi contratado nesta temporada.", true);
+      return;
+    }
+    const custo = custoServicoPatrimonio(servico, carreira);
+    const saldo = Math.max(0, Number(carreira.saldo) || 0);
+    if (saldo < custo) {
+      informar("Saldo insuficiente para contratar este serviço.", true);
+      return;
+    }
+    carreira.saldo = saldo - custo;
+    carreira.patrimonio = normalizarPatrimonioCarreira(carreira.patrimonio);
+    carreira.patrimonio[servicoId] = true;
+    if (
+      servicoId === "fisioterapia" &&
+      !estado.disponibilidade?.lesaoCarreira &&
+      Number(estado.disponibilidade?.jogosLesao) > 0
+    ) {
+      estado.disponibilidade.jogosLesao = Math.max(
+        1,
+        Math.ceil(Number(estado.disponibilidade.jogosLesao) / 2),
+      );
+    }
+    if (typeof salvarCarreiraAtual === "function")
+      salvarCarreiraAtual(carreira);
+    salvar();
+    const perfilSaldo = $("perfil-saldo");
+    if (perfilSaldo)
+      perfilSaldo.textContent = formatarDinheiroPatrimonio(carreira.saldo);
+    informar(
+      `${servico.nome}: contratado por ${formatarDinheiroPatrimonio(custo)}.`,
+    );
+    renderizarPatrimonio();
+  }
+
   function renderizar() {
     if (simulandoCarreira) return;
     const ativo = !!estado;
@@ -15345,6 +15450,7 @@
     const carreira =
       typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : {};
     const historicoCarreira = obterHistoricoCarreira(carreira);
+    renderizarPatrimonio();
     if (window.FootMainPosicoes)
       window.FootMainPosicoes.renderizar(carreira, historicoCarreira);
     const encerrada = carreiraEncerrada(carreira, historicoCarreira);
@@ -16190,6 +16296,8 @@
     carreira.rompimentosContratoUsados = 0;
     carreira.salarioAtual = 500000;
     carreira.saldo = 0;
+    carreira.patrimonio = normalizarPatrimonioCarreira(null);
+    carreira.ofertasExtras = 0;
     carreira.aposentadoriaSelecao = false;
     carreira.aposentadoriaVoluntaria = false;
     carreira.clubeQualificado = "";
@@ -16448,6 +16556,14 @@
         Number(calendario.dataset.mes) + Number(botao.dataset.calendarioPasso),
       );
       renderizar();
+    });
+    $("jja-patrimonio")?.addEventListener("toggle", () => {
+      if ($("jja-patrimonio").open) renderizarPatrimonio();
+    });
+    $("jja-patrimonio-lista")?.addEventListener("click", (evento) => {
+      const botao = evento.target.closest("[data-patrimonio-servico]");
+      if (!botao || botao.disabled) return;
+      contratarServicoPatrimonio(botao.dataset.patrimonioServico);
     });
     $("jja-ranking-liga")?.addEventListener("toggle", () => {
       if ($("jja-ranking-liga").open) renderizarRankingLiga();

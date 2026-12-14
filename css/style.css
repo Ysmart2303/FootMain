@@ -5215,6 +5215,32 @@ html[data-theme="light"] .jja-cal-evento--oculto strong { color: #854d0e; }
 .jja-desempenho-painel .resultado-detalhes {
     border-color: rgba(74, 145, 105, .32);
 }
+.jja-patrimonio-conteudo { padding: 0 12px 13px; }
+.jja-patrimonio-saldo { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid #273449; border-radius: 9px; background: rgba(15, 23, 42, .75); }
+.jja-patrimonio-saldo span { color: #94a3b8; font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.jja-patrimonio-saldo strong { color: #e8d59a; font-size: 1.1rem; }
+.jja-patrimonio-dica { margin: 10px 2px; color: #94a3b8; font-size: .74rem; line-height: 1.45; }
+.jja-patrimonio-lista { display: grid; gap: 9px; }
+.jja-patrimonio-item { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 11px; border: 1px solid rgba(74, 145, 105, .32); border-radius: 9px; background-color: rgba(15, 23, 42, .75); background-image: linear-gradient(120deg, rgba(39, 110, 75, .12), transparent 58%); }
+.jja-patrimonio-item__sigla { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(74, 145, 105, .5); background: rgba(39, 110, 75, .22); color: #9ed0a5; font-size: .72rem; font-weight: 800; letter-spacing: .04em; }
+.jja-patrimonio-item__texto { min-width: 0; }
+.jja-patrimonio-item__texto strong { display: block; color: #e2e8f0; font-size: .86rem; }
+.jja-patrimonio-item__texto small { display: block; margin-top: 2px; color: #94a3b8; font-size: .7rem; line-height: 1.35; }
+.jja-patrimonio-item__custo { color: #e8d59a; font-size: .78rem; font-weight: 800; white-space: nowrap; }
+.jja-patrimonio-item > button { grid-column: 1 / -1; min-height: 38px; padding: 8px 10px; border: 1px solid rgba(74, 145, 105, .45); border-radius: 8px; background: rgba(39, 110, 75, .22); color: #e2e8f0; font-weight: 700; cursor: pointer; }
+.jja-patrimonio-item > button:hover:not(:disabled) { background: rgba(39, 110, 75, .4); }
+.jja-patrimonio-item > button:disabled { opacity: .55; cursor: not-allowed; }
+.jja-patrimonio-item--ativo { border-color: rgba(134, 239, 172, .5); }
+.jja-patrimonio-item--ativo .jja-patrimonio-item__sigla { border-color: rgba(134, 239, 172, .6); color: #86efac; }
+.jja-patrimonio-item--ativo .jja-patrimonio-item__custo { color: #86efac; }
+html[data-theme="light"] .jja-patrimonio-saldo,
+html[data-theme="light"] .jja-patrimonio-item { background-color: rgba(255, 255, 255, .8); border-color: rgba(67, 126, 83, .3); }
+html[data-theme="light"] .jja-patrimonio-saldo span,
+html[data-theme="light"] .jja-patrimonio-dica,
+html[data-theme="light"] .jja-patrimonio-item__texto small { color: #64748b; }
+html[data-theme="light"] .jja-patrimonio-item__texto strong { color: #1e293b; }
+html[data-theme="light"] .jja-patrimonio-item__sigla { background: #edf7ef; color: #287044; }
+html[data-theme="light"] .jja-patrimonio-item > button { background: #edf7ef; color: #1e293b; border-color: #cbd5e1; }
 
 /* Detalhes discretos em verde e dourado, preservando a paleta base dos painéis. */
 #inicio,

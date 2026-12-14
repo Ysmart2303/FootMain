@@ -2524,6 +2524,8 @@ function obterCarreiraAtual() {
     anoObjetivosAvaliados: 0,
     rescisaoPeloClube: false,
     saldo: 0,
+    patrimonio: normalizarPatrimonioCarreira(null),
+    ofertasExtras: 0,
     reputacaoGeral: 0,
     clubeQualificado: "",
     competicoesQualificadas: [],
@@ -2661,6 +2663,11 @@ function obterCarreiraAtual() {
       saldo: Number.isFinite(Number(carreira.saldo))
         ? Math.max(0, Math.floor(Number(carreira.saldo)))
         : 0,
+      patrimonio: normalizarPatrimonioCarreira(carreira.patrimonio),
+      ofertasExtras: Math.max(
+        0,
+        Math.min(5, Math.floor(Number(carreira.ofertasExtras) || 0)),
+      ),
       clubeQualificado: obterClube(carreira.clubeQualificado)?.id || "",
       competicoesQualificadas: Array.isArray(carreira.competicoesQualificadas)
         ? carreira.competicoesQualificadas.filter(
@@ -2779,6 +2786,11 @@ function salvarCarreiraAtual(carreira) {
       saldo: Number.isFinite(Number(carreiraAtual.saldo))
         ? Math.max(0, Math.floor(Number(carreiraAtual.saldo)))
         : 0,
+      patrimonio: normalizarPatrimonioCarreira(carreiraAtual.patrimonio),
+      ofertasExtras: Math.max(
+        0,
+        Math.min(5, Math.floor(Number(carreiraAtual.ofertasExtras) || 0)),
+      ),
       clubeQualificado: obterClube(carreiraAtual.clubeQualificado)?.id || "",
       competicoesQualificadas: Array.isArray(
         carreiraAtual.competicoesQualificadas,
@@ -6123,6 +6135,57 @@ function mediaAtributos(atributos, chaves) {
   );
 }
 
+const SERVICOS_PATRIMONIO = [
+  {
+    id: "preparadorFisico",
+    nome: "Preparador físico",
+    sigla: "PF",
+    descricao:
+      "Treino extra: +2 nos atributos principais ao fim da temporada.",
+    percentualCusto: 0.4,
+  },
+  {
+    id: "fisioterapia",
+    nome: "Fisioterapia",
+    sigla: "FS",
+    descricao:
+      "Lesões duram metade das partidas e a recuperação atual é acelerada.",
+    percentualCusto: 0.3,
+  },
+  {
+    id: "empresario",
+    nome: "Empresário",
+    sigla: "EM",
+    descricao:
+      "+15% no salário e uma oferta extra de clube na próxima janela.",
+    percentualCusto: 0.35,
+  },
+  {
+    id: "midia",
+    nome: "Assessoria de mídia",
+    sigla: "MD",
+    descricao: "+2 pontos de reputação ao fim da temporada.",
+    percentualCusto: 0.25,
+  },
+];
+
+function custoServicoPatrimonio(servico, carreira) {
+  const percentual = Math.max(0, Number(servico?.percentualCusto) || 0.3);
+  const base = Math.max(200000, Number(carreira?.salarioAtual) || 0);
+  return Math.max(20000, Math.round((base * percentual) / 10000) * 10000);
+}
+
+function normalizarPatrimonioCarreira(patrimonio) {
+  const dados = patrimonio && typeof patrimonio === "object" ? patrimonio : {};
+  return Object.fromEntries(
+    SERVICOS_PATRIMONIO.map((servico) => [servico.id, !!dados[servico.id]]),
+  );
+}
+
+function servicoPatrimonioAtivo(carreira, servicoId) {
+  return !!carreira?.patrimonio?.[servicoId];
+}
+
 function renderAtributos(temporada) {
   const painel = document.getElementById("painel-atributos");
   if (!painel) return;
@@ -7941,9 +8004,16 @@ async function escolherContratoParaTemporada(
     carreiraAtual.salarioAtual = Number(ultimaTemporada.salario) || 0;
   }
 
+  const quantidadeOfertas =
+    3 + Math.min(1, Math.max(0, Number(carreiraAtual.ofertasExtras) || 0));
   const clubesOfertados = temporadaInicial
-    ? sortearClubesParaCarreira(3, "", carreiraAtual.clubeAlvo, [])
-    : sortearClubes(3, clubeAtual, carreiraAtual.clubeAlvo, historicoCarreira);
+    ? sortearClubesParaCarreira(quantidadeOfertas, "", carreiraAtual.clubeAlvo, [])
+    : sortearClubes(
+        quantidadeOfertas,
+        clubeAtual,
+        carreiraAtual.clubeAlvo,
+        historicoCarreira,
+      );
   // O modo jogo a jogo pode acrescentar o clube escolhido como preferência,
   // sem perder as três ofertas aleatórias da carreira clássica.
   const clubePrincipalBase = CLUBES_BASE.find(
