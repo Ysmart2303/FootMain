@@ -5076,6 +5076,10 @@
       ? obterClube(jogadorReal.clube)?.id || ""
       : "";
     if (!historicoCarreira.length) {
+      carreira.jogadoresEspeciais =
+        typeof getConfig === "function"
+          ? getConfig()?.geral?.jogadoresEspeciais !== false
+          : true;
       carreira.clube = "";
       carreira.subiuProfissional = false;
       carreira.posicaoInicial = posicao;
@@ -6593,14 +6597,24 @@
   // Ao montar o ranking mundial isso repetia o mesmo trabalho dezenas de vezes.
   const cacheJogadoresReaisPorAno = new Map();
 
-  function obterIdJogadorRealControlado() {
+  function obterDadosJogadoresReaisDaCarreira() {
+    let carreira = null;
     try {
-      const carreira =
+      carreira =
         typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : null;
-      return carreira?.realPlayer?.id || "";
     } catch {
-      return "";
+      carreira = null;
     }
+    const incluirEspeciais = carreira?.jogadoresEspeciais !== false;
+    const jogadores =
+      typeof filtrarJogadoresReaisEspeciais === "function"
+        ? filtrarJogadoresReaisEspeciais(JOGADORES_REAIS, incluirEspeciais)
+        : JOGADORES_REAIS;
+    return {
+      idControlado: carreira?.realPlayer?.id || "",
+      incluirEspeciais,
+      jogadores,
+    };
   }
 
   function obterHistoricoPosicoesJogadorReal(jogador) {
@@ -6757,13 +6771,17 @@
 
   function obterJogadoresReaisDoClube(clubeId, ano) {
     const anoNumerico = Number(ano);
-    const idControlado = obterIdJogadorRealControlado();
-    const chaveCache = `${anoNumerico}:${idControlado}`;
+    const {
+      idControlado,
+      incluirEspeciais,
+      jogadores: jogadoresReais,
+    } = obterDadosJogadoresReaisDaCarreira();
+    const chaveCache = `${anoNumerico}:${idControlado}:${incluirEspeciais}`;
     let indiceAno = cacheJogadoresReaisPorAno.get(chaveCache);
 
     if (!indiceAno) {
       const porNome = new Map();
-      JOGADORES_REAIS.forEach((jogador) => {
+      jogadoresReais.forEach((jogador) => {
         if (jogador.id === idControlado) return;
         const clubeTemporada = clubeJogadorRealNaTemporada(
           jogador,
@@ -6828,8 +6846,9 @@
   function obterJogadoresReaisDaSelecao(selecaoId, ano, jogadorUsuario = null) {
     const anoAtual = Number(ano);
     const porNome = new Map();
-    const idControlado = obterIdJogadorRealControlado();
-    JOGADORES_REAIS.forEach((jogador) => {
+    const { idControlado, jogadores: jogadoresReais } =
+      obterDadosJogadoresReaisDaCarreira();
+    jogadoresReais.forEach((jogador) => {
       if (jogador.id === idControlado) return;
       const periodo = (jogador.selecao || []).find(
         (item) =>
@@ -9937,9 +9956,12 @@
       "Ligue 1",
       "Brasileirão",
     ]);
-    const idJogadorControlado = obterIdJogadorRealControlado();
+    const {
+      idControlado: idJogadorControlado,
+      jogadores: jogadoresReais,
+    } = obterDadosJogadoresReaisDaCarreira();
     const poolPorId = new Map();
-    JOGADORES_REAIS.forEach((cadastro) => {
+    jogadoresReais.forEach((cadastro) => {
       if (cadastro.id === idJogadorControlado) return;
       const posicao = obterPosicaoJogadorRealNaTemporada(
         cadastro,

@@ -207,10 +207,18 @@
   }
 
   function jogadoresReaisDisponiveis() {
-    return typeof JOGADORES_REAIS !== "undefined" &&
-      Array.isArray(JOGADORES_REAIS)
-      ? JOGADORES_REAIS
-      : [];
+    if (
+      typeof JOGADORES_REAIS === "undefined" ||
+      !Array.isArray(JOGADORES_REAIS)
+    )
+      return [];
+    const incluirEspeciais =
+      typeof getConfig === "function"
+        ? getConfig()?.geral?.jogadoresEspeciais !== false
+        : true;
+    return typeof filtrarJogadoresReaisEspeciais === "function"
+      ? filtrarJogadoresReaisEspeciais(JOGADORES_REAIS, incluirEspeciais)
+      : JOGADORES_REAIS;
   }
 
   function obterResumos() {

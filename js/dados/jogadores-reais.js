@@ -1,5 +1,15 @@
 /* Cadastro dos jogadores reais usados nos elencos da liga. */
 
+/* Jogadores que não existem no futebol real e podem ser desativados nas configurações. */
+const JOGADORES_ESPECIAIS_REAIS = ["ysmart", "haydex", "edi-queixinho", "axion"];
+
+function filtrarJogadoresReaisEspeciais(jogadores, incluirEspeciais = true) {
+  const lista = Array.isArray(jogadores) ? jogadores : JOGADORES_REAIS;
+  if (incluirEspeciais) return lista;
+  const especiais = new Set(JOGADORES_ESPECIAIS_REAIS);
+  return lista.filter((jogador) => !especiais.has(jogador.id));
+}
+
 const JOGADORES_REAIS = [
   {
     id: "messi",

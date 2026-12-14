@@ -3,7 +3,7 @@
  */
 
 const STORAGE_KEY_CONFIG = "footmain_config_v1";
-const VERSAO_APP = "2.21.3";
+const VERSAO_APP = "2.22.0";
 
 /* ---------- Definições base (as "de fábrica") ---------- */
 const POSICOES_PADRAO = {
@@ -952,7 +952,8 @@ const CONFIG_PADRAO = {
         multiplicadorAssistencias: 1,
         multiplicadorTitulos: 1,
         multiplicadorPremios: 1,
-        idadeAposentadoriaSelecao: 32
+        idadeAposentadoriaSelecao: 32,
+        jogadoresEspeciais: true
     },
     titulos: {
         chanceLigaNacional: 0.28,
@@ -1205,6 +1206,7 @@ function carregarConfig() {
         config.geral.idadeLimitePadrao = Number.isFinite(idadeLimitePadrao)
             ? Math.max(20, Math.min(50, Math.floor(idadeLimitePadrao)))
             : CONFIG_PADRAO.geral.idadeLimitePadrao;
+        config.geral.jogadoresEspeciais = config.geral.jogadoresEspeciais !== false;
 
         // Sanitize lesões
         if (!config.lesoes || typeof config.lesoes !== "object") {

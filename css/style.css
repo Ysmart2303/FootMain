@@ -2289,6 +2289,72 @@ html[data-theme="light"] .contrato-negociacao__abas button {
     cursor: pointer;
 }
 
+.config-campo--toggle { grid-column: 1 / -1; }
+
+.config-toggle {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.config-toggle input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.config-toggle-trilho {
+    position: relative;
+    flex: none;
+    width: 46px;
+    height: 26px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.35);
+    border: 1px solid rgba(148, 163, 184, 0.45);
+    transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.config-toggle-trilho::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #f8fafc;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    transition: transform 0.18s ease;
+}
+
+.config-toggle input:checked + .config-toggle-trilho {
+    background: linear-gradient(135deg, #22c55e, #16a34a);
+    border-color: rgba(74, 222, 128, 0.7);
+}
+
+.config-toggle input:checked + .config-toggle-trilho::after {
+    transform: translateX(20px);
+}
+
+.config-toggle input:focus-visible + .config-toggle-trilho {
+    box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.35);
+}
+
+.config-toggle-texto {
+    font-weight: 700;
+    color: #e2e8f0;
+    font-size: 0.92rem;
+}
+
+html[data-theme="light"] .config-toggle-texto { color: #0f172a; }
+html[data-theme="light"] .config-toggle-trilho { background: rgba(100, 116, 139, 0.25); }
+
 .config-avancado {
     background: rgba(15, 23, 42, 0.6);
     border: 1px solid rgba(148, 163, 184, 0.18);

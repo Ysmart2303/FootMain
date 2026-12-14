@@ -15,6 +15,15 @@ const SCHEMA_CONFIG = [
         ]
     },
     {
+        id: "jogadores-especiais",
+        titulo: "Jogadores especiais",
+        icone: "⭐",
+        descricao: "Ysmart, Haydex, Axion e Edi Queixinho não existem no futebol real. Desative para removê-los do jogo. A mudança só vale para a próxima carreira iniciada.",
+        campos: [
+            { caminho: "geral.jogadoresEspeciais", label: "Incluir jogadores especiais nas carreiras", tipo: "checkbox" }
+        ]
+    },
+    {
         id: "multiplicadores",
         titulo: "Multiplicadores",
         icone: "🎚️",
@@ -176,6 +185,16 @@ function renderPresets() {
 
 function renderCampo(campo, valor) {
     const idSeguro = campo.caminho.replace(/\./g, "-");
+    if (campo.tipo === "checkbox") {
+        return `
+            <div class="config-campo config-campo--toggle">
+                <label class="config-toggle" for="${idSeguro}">
+                    <input type="checkbox" id="${idSeguro}" data-caminho="${campo.caminho}" ${valor ? "checked" : ""}>
+                    <span class="config-toggle-trilho" aria-hidden="true"></span>
+                    <span class="config-toggle-texto">${campo.label}</span>
+                </label>
+            </div>`;
+    }
     if (campo.tipo === "range") {
         const valorFormatado = formatarValorCampo(valor, campo.passo, campo.formato);
         return `
@@ -315,8 +334,13 @@ function aoAlterarCampo(evento) {
     if (!input) return;
 
     const caminho = input.dataset.caminho;
-    let valor = input.type === "range" ? parseFloat(input.value) : Number(input.value);
-    if (!Number.isFinite(valor)) return;
+    let valor;
+    if (input.type === "checkbox") {
+        valor = input.checked;
+    } else {
+        valor = input.type === "range" ? parseFloat(input.value) : Number(input.value);
+        if (!Number.isFinite(valor)) return;
+    }
     if (caminho === "geral.limiteRompimentosContrato") {
         valor = Math.max(0, Math.min(10, Math.floor(valor)));
         input.value = String(valor);

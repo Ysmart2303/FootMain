@@ -2527,6 +2527,7 @@ function obterCarreiraAtual() {
     reputacaoGeral: 0,
     clubeQualificado: "",
     competicoesQualificadas: [],
+    jogadoresEspeciais: true,
     realPlayer: null,
   };
   carreiraPadrao.potencial = calcularPotencialDaCarreira(carreiraPadrao);
@@ -2672,6 +2673,7 @@ function obterCarreiraAtual() {
       estatisticasPorClube: normalizarEstatisticasPorClube(
         carreira.estatisticasPorClube,
       ),
+      jogadoresEspeciais: carreira.jogadoresEspeciais !== false,
       realPlayer: normalizarJogadorReal(carreira.realPlayer),
     };
   } catch (erro) {
@@ -2791,6 +2793,7 @@ function salvarCarreiraAtual(carreira) {
       estatisticasPorClube: normalizarEstatisticasPorClube(
         carreiraAtual.estatisticasPorClube,
       ),
+      jogadoresEspeciais: carreiraAtual.jogadoresEspeciais !== false,
       realPlayer: normalizarJogadorReal(carreiraAtual.realPlayer),
     }),
   );
