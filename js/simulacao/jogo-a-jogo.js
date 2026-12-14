@@ -5091,18 +5091,20 @@
     }
     if (jogadorReal) {
       nome = jogadorReal.nome || nome;
+      nacionalidade = jogadorReal.nacionalidade || "";
+      carreira.subiuProfissional = true;
       posicao =
         (typeof mapearPosicaoJogadorReal === "function"
           ? mapearPosicaoJogadorReal(jogadorReal.posicao)
           : "") || posicao;
-      nacionalidade = jogadorReal.nacionalidade || "";
-      carreira.subiuProfissional = true;
-      carreira.posicaoInicial = posicao;
-      carreira.posicaoAtual = posicao;
-      carreira.posicaoDetalhe = posicao;
-      carreira.posicao = POSICOES_CAMPO[posicao]?.nome || posicao;
-      carreira.familiaridadePosicoes = { [posicao]: 100 };
-      carreira.familiaridadePosicao = 100;
+      if (!historicoCarreira.length) {
+        carreira.posicaoInicial = posicao;
+        carreira.posicaoAtual = posicao;
+        carreira.posicaoDetalhe = posicao;
+        carreira.posicao = POSICOES_CAMPO[posicao]?.nome || posicao;
+        carreira.familiaridadePosicoes = { [posicao]: 100 };
+        carreira.familiaridadePosicao = 100;
+      }
     }
     let ultimaTemporada = historicoCarreira[historicoCarreira.length - 1];
     if (ultimaTemporada?.lesaoCarreira) {
@@ -5121,6 +5123,18 @@
         ? proximoAno(historicoCarreira)
         : Number(ultimaTemporada.ano) + 1
       : Number(typeof ANO_INICIAL !== "undefined" ? ANO_INICIAL : 2026) || 2026;
+    if (jogadorReal && historicoCarreira.length) {
+      posicao =
+        normalizarPosicaoDetalhada(
+          carreira.posicaoAtual || carreira.posicaoDetalhe || carreira.posicao,
+        ) || posicao;
+      posicao = await resolverMudancaPosicaoJogadorReal(
+        carreira,
+        jogadorReal,
+        ano,
+        posicao,
+      );
+    }
     let overall = Math.max(
       1,
       Math.min(
@@ -5213,8 +5227,12 @@
         );
         contratoEscolhido = {
           ...contratoEscolhido,
+          anosContrato: sortearDuracaoPrimeiroContrato(idade, idadeLimite),
           clube: contratoEscolhido.clube || contratoEscolhido.id || "",
         };
+        contratoEscolhido.detalheContrato = descreverDuracaoContrato(
+          contratoEscolhido.anosContrato,
+        );
         clubeId = contratoEscolhido.clube;
         carreira.clube = clubeId;
         carreira.subiuProfissional = true;
@@ -5227,7 +5245,8 @@
       } else if (
         temporadaInicial &&
         simulandoCarreira &&
-        carreira.subiuProfissional
+        carreira.subiuProfissional &&
+        !jogadorReal
       ) {
         const clubesOfertados = sortearClubesParaCarreira(
           3,
@@ -5260,8 +5279,12 @@
         );
         contratoEscolhido = {
           ...contratoEscolhido,
+          anosContrato: sortearDuracaoPrimeiroContrato(idade, idadeLimite),
           clube: contratoEscolhido.clube || contratoEscolhido.id || "",
         };
+        contratoEscolhido.detalheContrato = descreverDuracaoContrato(
+          contratoEscolhido.anosContrato,
+        );
         clubeId = contratoEscolhido.clube;
         carreira.clube = clubeId;
         carreira.anosContratoRestantes = Math.max(
@@ -5277,8 +5300,15 @@
           ultimaTemporada,
           historicoCarreira,
         );
+        const anosPrimeiroContrato = obterDuracaoPrimeiroContratoJogadorReal(
+          jogadorReal,
+          idade,
+          idadeLimite,
+        );
         contratoEscolhido = {
           ...contratoEscolhido,
+          anosContrato: anosPrimeiroContrato,
+          detalheContrato: descreverDuracaoContrato(anosPrimeiroContrato),
           clube:
             contratoEscolhido.clube || contratoEscolhido.id || clubeJogadorReal,
         };
@@ -6485,6 +6515,39 @@
     "real-madrid",
   ];
 
+  function obterDuracaoPrimeiroContratoJogadorReal(
+    jogadorReal,
+    idade,
+    idadeLimite,
+  ) {
+    const cadastro = JOGADORES_REAIS.find(
+      (item) => item.id === jogadorReal?.id,
+    );
+    const anoInicio =
+      Math.floor(Number(jogadorReal?.anoInicio)) ||
+      Math.floor(Number(cadastro?.anoInicioProfissional));
+    const periodos = Array.isArray(cadastro?.clubesHistoricos)
+      ? cadastro.clubesHistoricos
+      : [];
+    const primeiro =
+      periodos.find(
+        (periodo) =>
+          anoInicio >= Number(periodo.inicio) &&
+          anoInicio <= Number(periodo.fim),
+      ) || periodos[0];
+    const anoFim = Math.floor(Number(primeiro?.fim));
+    if (anoInicio && Number.isFinite(anoFim) && anoFim > anoInicio) {
+      return Math.max(
+        1,
+        Math.min(
+          obterLimiteDuracaoContrato(idade, idadeLimite),
+          anoFim - anoInicio,
+        ),
+      );
+    }
+    return sortearDuracaoPrimeiroContrato(idade, idadeLimite);
+  }
+
   function clubeJogadorRealNaTemporada(jogador, ano) {
     const anoAposentadoria = jogador.anoNascimento + jogador.idadeAposentadoria;
     const anoInicioProfissional =
@@ -6585,6 +6648,111 @@
     return String(
       registro?.posicao || jogador?.posicaoAtual || jogador?.posicao || "CA",
     ).toUpperCase();
+  }
+
+  function registrarRecusaMudancaPosicao(carreira, chave) {
+    if (!carreira?.realPlayer) return;
+    const recusadas = Array.isArray(carreira.realPlayer.posicoesRecusadas)
+      ? carreira.realPlayer.posicoesRecusadas
+      : [];
+    if (!recusadas.includes(chave)) {
+      carreira.realPlayer.posicoesRecusadas = [...recusadas, chave].slice(-12);
+    }
+  }
+
+  function aplicarMudancaPosicaoJogadorReal(carreira, novaPosicao, ano) {
+    const posicao = normalizarPosicaoDetalhada(novaPosicao);
+    if (!posicao) return;
+    const posicaoAtual = normalizarPosicaoDetalhada(
+      carreira.posicaoAtual || carreira.posicaoDetalhe || carreira.posicao,
+    );
+    const anoTemporada = Math.floor(Number(ano)) || 0;
+    const historico = normalizarHistoricoPosicoes(
+      carreira.historicoPosicoes,
+    );
+    const ultimo = historico[historico.length - 1];
+    if (ultimo && ultimo.posicao === posicao) {
+      ultimo.anoFim = null;
+    } else if (anoTemporada) {
+      if (ultimo)
+        ultimo.anoFim = Math.max(ultimo.anoInicio, anoTemporada - 1);
+      historico.push({ posicao, anoInicio: anoTemporada, anoFim: null });
+    }
+    carreira.posicaoInicial =
+      normalizarPosicaoDetalhada(carreira.posicaoInicial) ||
+      posicaoAtual ||
+      posicao;
+    carreira.posicaoAtual = posicao;
+    carreira.posicaoDetalhe = posicao;
+    carreira.posicao = obterNomePosicao(posicao);
+    carreira.historicoPosicoes = historico;
+    carreira.familiaridadePosicoes =
+      carreira.familiaridadePosicoes &&
+      typeof carreira.familiaridadePosicoes === "object"
+        ? carreira.familiaridadePosicoes
+        : {};
+    if (!Number.isFinite(Number(carreira.familiaridadePosicoes[posicao]))) {
+      carreira.familiaridadePosicoes[posicao] = 45;
+    }
+    carreira.familiaridadePosicao = Math.max(
+      0,
+      Math.min(
+        100,
+        Math.round(Number(carreira.familiaridadePosicoes[posicao]) || 45),
+      ),
+    );
+  }
+
+  async function resolverMudancaPosicaoJogadorReal(
+    carreira,
+    jogadorReal,
+    ano,
+    posicaoAtual,
+  ) {
+    const cadastro = JOGADORES_REAIS.find(
+      (item) => item.id === jogadorReal?.id,
+    );
+    if (!cadastro) return posicaoAtual;
+    const posicaoNova =
+      typeof mapearPosicaoJogadorReal === "function"
+        ? mapearPosicaoJogadorReal(
+            obterPosicaoJogadorRealNaTemporada(cadastro, ano),
+          )
+        : "";
+    if (!posicaoNova || posicaoNova === posicaoAtual) return posicaoAtual;
+    const registro = obterHistoricoPosicoesJogadorReal(cadastro).find(
+      (item) =>
+        Number(ano) >= Number(item.anoInicio) &&
+        (item.anoFim == null || Number(ano) <= Number(item.anoFim)),
+    );
+    const chave = `${Number(registro?.anoInicio) || Number(ano)}:${posicaoNova}`;
+    const recusadas = Array.isArray(carreira.realPlayer?.posicoesRecusadas)
+      ? carreira.realPlayer.posicoesRecusadas
+      : [];
+    if (recusadas.includes(chave)) return posicaoAtual;
+    const aceitou = simulandoCarreira
+      ? true
+      : typeof perguntarMudancaPosicao === "function"
+        ? await perguntarMudancaPosicao(
+            jogadorReal.nome,
+            posicaoAtual,
+            posicaoNova,
+            Number(ano),
+          )
+        : window.confirm(
+            `${jogadorReal.nome} passou a atuar como ${obterNomePosicao(posicaoNova)} (antes: ${obterNomePosicao(posicaoAtual)}). Aceitar a mudança?`,
+          );
+    if (!aceitou) {
+      registrarRecusaMudancaPosicao(carreira, chave);
+      return posicaoAtual;
+    }
+    aplicarMudancaPosicaoJogadorReal(carreira, posicaoNova, ano);
+    if (!simulandoCarreira && typeof informar === "function") {
+      informar(
+        `${jogadorReal.nome} mudou de posição: agora atua como ${obterNomePosicao(posicaoNova)}.`,
+      );
+    }
+    return posicaoNova;
   }
 
   function obterJogadoresReaisDoClube(clubeId, ano) {

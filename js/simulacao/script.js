@@ -2488,6 +2488,14 @@ function normalizarJogadorReal(valor) {
     )
       ? valor.nacionalidade
       : "",
+    posicoesRecusadas: Array.isArray(valor.posicoesRecusadas)
+      ? valor.posicoesRecusadas
+          .filter(
+            (item) =>
+              typeof item === "string" && /^\d{4}:[A-Z]{2,3}$/.test(item),
+          )
+          .slice(-12)
+      : [],
   };
 }
 
@@ -7139,6 +7147,86 @@ async function perguntarDestinoOuAposentadoriaBase(temporada, clubeDestino) {
   });
 }
 
+async function perguntarMudancaPosicao(
+  nomeJogador,
+  posicaoAtual,
+  posicaoNova,
+  ano,
+) {
+  await aguardarCarregamentosFootMain();
+  const overlay = document.getElementById("modal-confirmacao");
+  const tituloEl = document.getElementById("modal-titulo");
+  const mensagemEl = document.getElementById("modal-mensagem");
+  const btnManter = document.getElementById("modal-cancelar");
+  const btnMudar = document.getElementById("modal-confirmar");
+  const opcoesEl = document.getElementById("modal-opcoes-clube");
+  const filtroLiga = document.getElementById("filtro-liga-clube-alvo");
+  const icone = overlay?.querySelector(".modal-icone");
+  const nomeAtual = obterNomePosicao(posicaoAtual);
+  const nomeNova = obterNomePosicao(posicaoNova);
+
+  if (!overlay || !tituloEl || !mensagemEl || !btnManter || !btnMudar) {
+    return Promise.resolve(
+      window.confirm(
+        `${nomeJogador} passou a atuar como ${nomeNova} em ${ano} (antes: ${nomeAtual}). Aceitar a mudança de posição?`,
+      ),
+    );
+  }
+
+  return new Promise((resolve) => {
+    const estadoAnterior = {
+      titulo: tituloEl.textContent,
+      mensagem: mensagemEl.textContent,
+      manter: btnManter.textContent,
+      mudar: btnMudar.textContent,
+      classeMudar: btnMudar.className,
+      icone: icone?.textContent,
+      opcoesOcultas: opcoesEl?.hidden,
+      filtroOculto: filtroLiga?.hidden,
+    };
+    const fechar = (aceitou) => {
+      overlay.hidden = true;
+      btnManter.removeEventListener("click", aoManter);
+      btnMudar.removeEventListener("click", aoMudar);
+      overlay.removeEventListener("click", aoClicarFora);
+      document.removeEventListener("keydown", aoTeclar);
+      tituloEl.textContent = estadoAnterior.titulo;
+      mensagemEl.textContent = estadoAnterior.mensagem;
+      btnManter.textContent = estadoAnterior.manter;
+      btnMudar.textContent = estadoAnterior.mudar;
+      btnMudar.className = estadoAnterior.classeMudar;
+      if (icone) icone.textContent = estadoAnterior.icone;
+      if (opcoesEl) opcoesEl.hidden = estadoAnterior.opcoesOcultas;
+      if (filtroLiga) filtroLiga.hidden = estadoAnterior.filtroOculto;
+      resolve(aceitou);
+    };
+    const aoManter = () => fechar(false);
+    const aoMudar = () => fechar(true);
+    const aoClicarFora = (evento) => {
+      if (evento.target === overlay) fechar(false);
+    };
+    const aoTeclar = (evento) => {
+      if (evento.key === "Escape") fechar(false);
+      else if (evento.key === "Enter") fechar(true);
+    };
+
+    tituloEl.textContent = "Mudança de posição";
+    mensagemEl.textContent = `Em ${ano}, ${nomeJogador} passou a atuar como ${nomeNova} (antes: ${nomeAtual}). Deseja aceitar a mudança? Se recusar, ele permanece como ${nomeAtual}.`;
+    btnManter.textContent = `Manter ${nomeAtual}`;
+    btnMudar.textContent = `Mudar para ${nomeNova}`;
+    btnMudar.className = "modal-btn modal-btn--confirmar modal-btn--promocao";
+    if (icone) icone.textContent = "⚽";
+    if (opcoesEl) opcoesEl.hidden = true;
+    if (filtroLiga) filtroLiga.hidden = true;
+    btnManter.addEventListener("click", aoManter);
+    btnMudar.addEventListener("click", aoMudar);
+    overlay.addEventListener("click", aoClicarFora);
+    document.addEventListener("keydown", aoTeclar);
+    overlay.hidden = false;
+    btnMudar.focus();
+  });
+}
+
 async function exibirEscolhaClube(
   opcoes,
   titulo,
@@ -7332,6 +7420,19 @@ function obterLimiteDuracaoContrato(idade, idadeLimite) {
 function obterDuracaoContrato(idade, idadeLimite) {
   const anosDisponiveis = obterLimiteDuracaoContrato(idade, idadeLimite);
   return Math.floor(Math.random() * anosDisponiveis) + 1;
+}
+
+// Primeiro contrato profissional (saída da base): no máximo 4 anos.
+function sortearDuracaoPrimeiroContrato(idade, idadeLimite) {
+  const anosDisponiveis = Math.max(
+    1,
+    Math.min(4, obterLimiteDuracaoContrato(idade, idadeLimite)),
+  );
+  return Math.floor(Math.random() * anosDisponiveis) + 1;
+}
+
+function descreverDuracaoContrato(anos) {
+  return `Contrato por ${anos} ${anos === 1 ? "ano" : "anos"}`;
 }
 
 function criarOfertaContrato(
@@ -7718,8 +7819,17 @@ async function escolherContratoParaTemporada(
         historico[historico.length - 1] || null,
         historico,
       );
+      const anosPrimeiroContrato = sortearDuracaoPrimeiroContrato(
+        idade,
+        idadeLimite,
+      );
       const contrato = await confirmarContratoFechado(
-        { ...oferta, rompeContrato: false },
+        {
+          ...oferta,
+          anosContrato: anosPrimeiroContrato,
+          detalheContrato: descreverDuracaoContrato(anosPrimeiroContrato),
+          rompeContrato: false,
+        },
         clubeAtual,
       );
       if (contrato) carreiraAtual.subiuProfissional = true;
@@ -7790,10 +7900,15 @@ async function escolherContratoParaTemporada(
       historico[historico.length - 1] || null,
       historico,
     );
+    const anosPrimeiroContrato = sortearDuracaoPrimeiroContrato(
+      idade,
+      idadeLimite,
+    );
     return confirmarContratoFechado(
       {
         clube: convite.id,
-        anosContrato: convite.anosContrato,
+        anosContrato: anosPrimeiroContrato,
+        detalheContrato: descreverDuracaoContrato(anosPrimeiroContrato),
         rompeContrato: false,
         salarioProposto: convite.salarioProposto,
         valorMercado: convite.valorMercado,

@@ -187,13 +187,20 @@
       68,
       Math.min(99, Math.round(62 + pesoPico * 3.2)),
     );
+    const posicaoNoAno = Array.isArray(jogador.historicoPosicoes)
+      ? jogador.historicoPosicoes.find(
+          (item) =>
+            anoInicio >= Number(item.anoInicio) &&
+            (item.anoFim == null || anoInicio <= Number(item.anoFim)),
+        )?.posicao
+      : "";
     return {
       anoInicio,
       idadeInicio,
       idadeLimite,
       anoFim,
       clubeId,
-      posicao: mapearPosicaoReal(jogador.posicao),
+      posicao: mapearPosicaoReal(posicaoNoAno || jogador.posicao),
       nacionalidade,
       potencial,
     };
@@ -602,7 +609,13 @@
               anoInicio: item.anoInicio,
               anoFim: item.anoFim,
             }))
-            .filter((item) => item.posicao)
+            .filter(
+              (item) => item.posicao && Number(item.anoInicio) <= dados.anoInicio,
+            )
+            .map((item, indice, lista) => ({
+              ...item,
+              anoFim: indice === lista.length - 1 ? null : item.anoFim,
+            }))
         : [],
       familiaridadePosicoes: { [codigo]: 100 },
       familiaridadePosicao: 100,
