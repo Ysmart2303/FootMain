@@ -43,8 +43,7 @@ const JOGADORES_REAIS = [
     clube: "al-nassr",
     posicao: "CA",
     historicoPosicoes: [
-      { posicao: "ME", anoInicio: 2002, anoFim: 2007 },
-      { posicao: "PE", anoInicio: 2008, anoFim: 2013 },
+      { posicao: "PE", anoInicio: 2002, anoFim: 2013 },
       { posicao: "CA", anoInicio: 2014, anoFim: null }
     ],
     idadeAposentadoria: 42,
