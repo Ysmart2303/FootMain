@@ -89,6 +89,24 @@ const SCHEMA_CONFIG = [
             { caminho: "cartoes.fatorGoleiro",                label: "Fator — goleiro",                   tipo: "range",  min: 0, max: 3,    passo: 0.05 }
         ]
     },
+
+    {
+        id: "atributos",
+        titulo: "Atributos",
+        icone: "📊",
+        descricao: "Quanto cada atributo pesa nas jogadas. O atributo de referência é o valor 'neutro': acima dele o jogador rende mais, abaixo rende menos.",
+        campos: [
+            { caminho: "atributos.referencia",             label: "Atributo de referência",             tipo: "number", min: 40, max: 90,    passo: 1 },
+            { caminho: "atributos.influenciaParticipacao", label: "Velocidade → chance de jogar",       tipo: "range",  min: 0, max: 0.01,  passo: 0.001 },
+            { caminho: "atributos.influenciaLesao",        label: "Físico → chance de lesão",           tipo: "range",  min: 0, max: 0.03,  passo: 0.001 },
+            { caminho: "atributos.cleanSheetBase",         label: "Goleiro: clean sheet (base)",        tipo: "range",  min: 0, max: 0.8,   passo: 0.01,  formato: "percentual" },
+            { caminho: "atributos.cleanSheetReflexos",     label: "Goleiro: clean sheet por reflexos",  tipo: "range",  min: 0, max: 0.01,  passo: 0.001 },
+            { caminho: "atributos.cleanSheetDefesa",       label: "Goleiro: clean sheet por defesa",    tipo: "range",  min: 0, max: 0.01,  passo: 0.0005 },
+            { caminho: "atributos.penaltiDefendidoBase",   label: "Goleiro: pênalti defendido (base)",  tipo: "range",  min: 0, max: 0.05,  passo: 0.001, formato: "percentual" },
+            { caminho: "atributos.penaltiCometidoBase",    label: "Goleiro: pênalti cometido (base)",   tipo: "range",  min: 0, max: 0.02,  passo: 0.001, formato: "percentual" },
+            { caminho: "atributos.interceptacaoBase",      label: "Zagueiro: interceptação (base)",     tipo: "range",  min: 0, max: 0.2,   passo: 0.005, formato: "percentual" }
+        ]
+    },
 ];
 
 const LIGAS_CLUBES = [...new Set(CLUBES.map((clube) => clube.liga))];

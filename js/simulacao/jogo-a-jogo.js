@@ -1734,31 +1734,19 @@
           ? "go"
           : "zag";
     const pontuacao =
-      categoria === "go"
-        ? defesas * 0.45 +
-          jogosSemSofrer * 0.55 +
-          porJogo("reposicao") * 0.25 +
-          assistencias * 0.35 +
-          vitorias * 0.18
-        : categoria === "zag"
-          ? desarmes * 0.35 +
-            jogosSemSofrer * 0.45 +
-            porJogo("passe") * 0.3 +
-            (gols + assistencias) * 0.3 +
-            vitorias * 0.18
-          : categoria === "me"
-            ? porJogo("passe") * 0.75 +
-              porJogo("drible") * 0.45 +
-              desarmes * 0.3 +
-              assistencias * 0.55 +
-              gols * 0.25 +
-              vitorias * 0.18
-            : gols * 0.7 +
-              assistencias * 0.55 +
-              desarmes * 0.2 +
-              porJogo("drible") * 0.65 +
-              porJogo("passe") * 0.25 +
-              vitorias * 0.18;
+      typeof calcularPontuacaoDesempenho === "function"
+        ? calcularPontuacaoDesempenho(categoria, {
+            gols,
+            assistencias,
+            desarmes,
+            defesas,
+            jogosSemSofrer,
+            passe: porJogo("passe"),
+            drible: porJogo("drible"),
+            reposicao: porJogo("reposicao"),
+            vitorias,
+          })
+        : 0;
     return { categoria, pontuacao };
   }
   function aplicarDesempenhoPosicional(temporada) {
@@ -1771,41 +1759,86 @@
     );
     const carreira =
       typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : {};
-    const aumento =
-      (pontuacao >= 1.2 ? 2 : pontuacao >= 0.45 ? 1 : 0) +
-      (servicoPatrimonioAtivo(carreira, "preparadorFisico") ? 2 : 0);
-    const atributosPrincipais = {
-      go: ["reflexos", "fisico", "defesa", "passe"],
-      zag: ["defesa", "fisico", "velocidade", "passe"],
-      me: ["passe", "drible", "finalizacao", "velocidade", "defesa", "fisico"],
-      ata: ["finalizacao", "drible", "velocidade", "passe", "fisico"],
-    }[categoria];
-    const atributos = { ...(estado.atributos || temporada.atributos || {}) };
-    atributosPrincipais.forEach((chave) => {
-      let teto = 99;
-      if (
-        typeof obterModificadorPotencial === "function" &&
-        Number(carreira.potencial) > 0
-      ) {
-        teto = Math.min(
-          99,
-          Math.round(
-            carreira.potencial * obterModificadorPotencial(chave, categoria),
-          ),
-        );
-      }
-      atributos[chave] = Math.min(
-        teto,
-        (Number(atributos[chave]) || 1) + aumento,
-      );
-    });
+    const aumentoDesempenho = pontuacao >= 1.2 ? 2 : pontuacao >= 0.45 ? 1 : 0;
+    const aumentoTreino = servicoPatrimonioAtivo(
+      carreira,
+      "preparadorFisico",
+    )
+      ? 2
+      : 0;
+    const atributosPrincipais =
+      (typeof ATRIBUTOS_PRINCIPAIS_POSICAO === "object"
+        ? ATRIBUTOS_PRINCIPAIS_POSICAO[categoria]
+        : null) || [];
+    const baseAtributos =
+      typeof normalizarAtributos === "function"
+        ? normalizarAtributos(
+            estado.atributos || temporada.atributos,
+            categoria,
+            estado.idade,
+          )
+        : { ...(estado.atributos || temporada.atributos || {}) };
+    const aplicarVariacoes =
+      typeof aplicarVariacoesAtributos === "function"
+        ? aplicarVariacoesAtributos
+        : (atributos) => atributos;
+    const registrar =
+      typeof registrarEvolucaoAtributos === "function"
+        ? registrarEvolucaoAtributos
+        : () => {};
+    const diferenca =
+      typeof diferencaAtributos === "function"
+        ? diferencaAtributos
+        : () => ({});
+
+    const variacoesDesempenho = Object.fromEntries(
+      atributosPrincipais.map((chave) => [chave, aumentoDesempenho]),
+    );
+    const comDesempenho = aplicarVariacoes(
+      baseAtributos,
+      categoria,
+      carreira.potencial,
+      variacoesDesempenho,
+    );
+    registrar(
+      temporada,
+      "desempenho",
+      diferenca(baseAtributos, comDesempenho),
+    );
+
+    const variacoesTreino = Object.fromEntries(
+      atributosPrincipais.map((chave) => [chave, aumentoTreino]),
+    );
+    const chaveTreino =
+      typeof ATRIBUTOS_NOMES === "object" &&
+      ATRIBUTOS_NOMES[carreira.treinoFocado]
+        ? carreira.treinoFocado
+        : "";
+    if (
+      chaveTreino &&
+      servicoPatrimonioAtivo(carreira, "treinoFocado")
+    ) {
+      variacoesTreino[chaveTreino] = (variacoesTreino[chaveTreino] || 0) + 1;
+    }
+    const atributos = aplicarVariacoes(
+      comDesempenho,
+      categoria,
+      carreira.potencial,
+      variacoesTreino,
+    );
+    registrar(temporada, "treino", diferenca(comDesempenho, atributos));
+
+    const familiaridade =
+      typeof obterFamiliaridadePosicao === "function"
+        ? obterFamiliaridadePosicao(carreira, estado.posicao || categoria)
+        : 100;
     const overallBase =
       typeof calcularOverall === "function" && estado.atributos
         ? calcularOverall(categoria, estado.atributos)
         : Number(estado.overall) || Number(temporada.overall) || 0;
     const overall =
-      typeof calcularOverall === "function"
-        ? calcularOverall(categoria, atributos)
+      typeof calcularOverallComFamiliaridade === "function"
+        ? calcularOverallComFamiliaridade(categoria, atributos, familiaridade)
         : overallBase;
     estado.atributos = atributos;
     estado.overall = overall;
@@ -15367,6 +15400,13 @@
                 <div class="jja-patrimonio-item__texto">
                     <strong>${servico.nome}</strong>
                     <small>${servico.descricao}</small>
+                    ${
+                      servico.id === "treinoFocado"
+                        ? `<select class="jja-patrimonio-item__treino" data-treino-atributo aria-label="Atributo do treino focado"${ativo ? "" : " disabled"}>
+                            ${Object.entries(ATRIBUTOS_NOMES).map(([chave, nome]) => `<option value="${chave}"${carreira.treinoFocado === chave ? " selected" : ""}>${nome}</option>`).join("")}
+                        </select>`
+                        : ""
+                    }
                 </div>
                 <span class="jja-patrimonio-item__custo">${ativo ? "Ativo" : formatarDinheiroPatrimonio(custo)}</span>
                 <button type="button" data-patrimonio-servico="${servico.id}"${ativo || !temporadaAtiva || !podePagar ? " disabled" : ""}>${rotulo}</button>
@@ -15393,6 +15433,15 @@
     carreira.saldo = saldo - custo;
     carreira.patrimonio = normalizarPatrimonioCarreira(carreira.patrimonio);
     carreira.patrimonio[servicoId] = true;
+    if (
+      servicoId === "treinoFocado" &&
+      typeof ATRIBUTOS_NOMES === "object" &&
+      !ATRIBUTOS_NOMES[carreira.treinoFocado]
+    ) {
+      const categoria = categoriaPosicao(estado.posicao);
+      carreira.treinoFocado =
+        (ATRIBUTOS_PRINCIPAIS_POSICAO[categoria] || ["finalizacao"])[0];
+    }
     if (
       servicoId === "fisioterapia" &&
       !estado.disponibilidade?.lesaoCarreira &&
@@ -16564,6 +16613,21 @@
       const botao = evento.target.closest("[data-patrimonio-servico]");
       if (!botao || botao.disabled) return;
       contratarServicoPatrimonio(botao.dataset.patrimonioServico);
+    });
+    $("jja-patrimonio-lista")?.addEventListener("change", (evento) => {
+      const seletor = evento.target.closest("[data-treino-atributo]");
+      if (!seletor) return;
+      const carreira =
+        typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : {};
+      carreira.treinoFocado =
+        typeof ATRIBUTOS_NOMES === "object" && ATRIBUTOS_NOMES[seletor.value]
+          ? seletor.value
+          : "";
+      if (typeof salvarCarreiraAtual === "function")
+        salvarCarreiraAtual(carreira);
+      informar(
+        `Treino focado: ${ATRIBUTOS_NOMES[carreira.treinoFocado] || "nenhum"}.`,
+      );
     });
     $("jja-ranking-liga")?.addEventListener("toggle", () => {
       if ($("jja-ranking-liga").open) renderizarRankingLiga();

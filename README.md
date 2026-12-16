@@ -152,7 +152,21 @@ O motor do jogo calcula cada temporada em três etapas principais:
 
 1️⃣ Evolução dos atributos
 
-Cada atributo evolui conforme a idade, com curva mais acentuada na juventude e queda a partir dos 34 anos. O potencial do jogador (derivado do seu ID de carreira) define o teto de cada atributo — nenhum jogador ultrapassa seu próprio limite.
+Cada atributo evolui conforme a idade, com curva mais acentuada na juventude e queda a partir dos 34 anos. O potencial do jogador (derivado do seu ID de carreira) define o teto de cada atributo — nenhum jogador ultrapassa seu próprio limite. Ao fim de cada temporada, o desempenho rende +1/+2 nos atributos principais da posição (nos dois modos de jogo) e o preparador físico soma mais +2. O treinador de fundamentos permite escolher um atributo para receber +1. O painel de atributos mostra de onde veio cada ganho (idade, desempenho, treino), o teto do potencial e um radar com a evolução em relação à temporada anterior.
+
+Onde cada atributo pesa hoje:
+
+| Atributo | Onde pesa hoje |
+| --- | --- |
+| Finalização | Gols na simulação (λ por posição); chance de hat-trick; Puskás (≥72); decisões de chute e pênalti no jogo a jogo |
+| Passe | Assistências (λ); bônus de assistência; jogadas criadas; reposição do goleiro; transição CA→MC (≥65 com drible); decisões de passe |
+| Drible | Gols e assistências (λ); dribles completos; Puskás (≥72); decisões de drible |
+| Velocidade | Overall de ATA/ME/ZAG; chance de jogar; interceptações; decisões de recuperação defensiva |
+| Defesa | Overall de ZAG/GOL; desarmes; interceptações; pênaltis cometidos; decisões defensivas |
+| Físico | Overall de todas as posições; reduz cartões amarelos; reduz lesões; decisões de disputa |
+| Reflexos | Overall de GOL; clean sheets; defesas; pênaltis defendidos no motor e no jogo a jogo |
+
+Cada efeito é ajustável na tela de Configurações, na seção Atributos.
 
 2️⃣ Overall
 
@@ -163,6 +177,8 @@ Atacante Finalização (35%), Drible (22%), Velocidade (18%)
 Meio-campo Passe (35%), Drible (25%), Finalização (15%)
 Zagueiro Defesa (45%), Físico (30%), Passe (15%)
 Goleiro Reflexos (50%), Físico (20%), Defesa (20%)
+
+O overall salvo em cada temporada é um cache: é calculado a partir dos atributos (com o fator de familiaridade da posição) e alimenta participação nos jogos, convocação, mercado, prêmios e conquistas.
 
 3️⃣ Simulação jogo a jogo
 

@@ -3,7 +3,7 @@
  */
 
 const STORAGE_KEY_CONFIG = "footmain_config_v1";
-const VERSAO_APP = "2.22.0";
+const VERSAO_APP = "2.24.0";
 
 /* ---------- Definições base (as "de fábrica") ---------- */
 const POSICOES_PADRAO = {
@@ -1010,6 +1010,18 @@ const CONFIG_PADRAO = {
         fatorMeia: 0.9,
         fatorZagueiro: 1.2,
         fatorGoleiro: 0.15
+    },
+
+    atributos: {
+        referencia: 70,              // valor de atributo considerado "neutro" nas fórmulas
+        influenciaParticipacao: 0.002, // velocidade → chance de jogar (por ponto de diferença)
+        influenciaLesao: 0.01,       // físico → chance de lesão (por ponto abaixo da referência)
+        cleanSheetBase: 0.30,        // goleiro: chance base de não sofrer gol por jogo
+        cleanSheetReflexos: 0.003,   // goleiro: ajuste por ponto de reflexos
+        cleanSheetDefesa: 0.0015,    // goleiro: ajuste por ponto de defesa
+        penaltiDefendidoBase: 0.012, // goleiro: chance base por jogo
+        penaltiCometidoBase: 0.003,  // goleiro: chance base por jogo
+        interceptacaoBase: 0.04     // zagueiro central: chance base por jogo
     },
   
     selecao: {
