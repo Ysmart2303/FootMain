@@ -684,6 +684,74 @@ function calcularOverall(posicao, atributos) {
   return Math.max(1, Math.min(99, overall));
 }
 
+function calcularOverallComFamiliaridade(
+  posicao,
+  atributos,
+  familiaridade = 100,
+) {
+  const valor = Number.isFinite(Number(familiaridade))
+    ? Math.max(0, Math.min(100, Number(familiaridade)))
+    : 100;
+  return Math.max(
+    1,
+    Math.min(
+      99,
+      Math.round(calcularOverall(posicao, atributos) * (0.94 + 0.0006 * valor)),
+    ),
+  );
+}
+
+// Pontuação de desempenho por posição, compartilhada pelo motor rápido e pelo
+// jogo a jogo. Todas as taxas são por jogo.
+function calcularPontuacaoDesempenho(categoria, taxas = {}) {
+  const n = (valor) => Number(valor) || 0;
+  const gols = n(taxas.gols),
+    assistencias = n(taxas.assistencias),
+    desarmes = n(taxas.desarmes),
+    defesas = n(taxas.defesas),
+    semSofrer = n(taxas.jogosSemSofrer),
+    passe = n(taxas.passe),
+    drible = n(taxas.drible),
+    reposicao = n(taxas.reposicao),
+    vitorias = n(taxas.vitorias);
+  if (categoria === "go") {
+    return (
+      defesas * 0.45 +
+      semSofrer * 0.55 +
+      reposicao * 0.25 +
+      assistencias * 0.35 +
+      vitorias * 0.18
+    );
+  }
+  if (categoria === "zag") {
+    return (
+      desarmes * 0.35 +
+      semSofrer * 0.45 +
+      passe * 0.3 +
+      (gols + assistencias) * 0.3 +
+      vitorias * 0.18
+    );
+  }
+  if (categoria === "me") {
+    return (
+      passe * 0.75 +
+      drible * 0.45 +
+      desarmes * 0.3 +
+      assistencias * 0.55 +
+      gols * 0.25 +
+      vitorias * 0.18
+    );
+  }
+  return (
+    gols * 0.7 +
+    assistencias * 0.55 +
+    desarmes * 0.2 +
+    drible * 0.65 +
+    passe * 0.25 +
+    vitorias * 0.18
+  );
+}
+
 function obterClube(clubeId) {
   return MAPA_CLUBES.get(clubeId) || null;
 }
@@ -799,8 +867,14 @@ const CACHE_MAPA_ESCUDOS_POR_PAIS = new Map();
 const PAISES_ESCUDOS_EM_RESOLUCAO = new Set();
 const CACHE_ESCUDOS_GENERICOS = new Map();
 const CACHE_CADASTRO_ESCUDOS_POR_ID = new Map();
+const CACHE_ESCUDO_TEAMSPORTSDB = new Map();
+const CACHE_ARVORE_ESCUDOS = { dados: null, requisicao: null };
 const REPO_ESCUDOS_BASE =
   "https://raw.githubusercontent.com/JoseArroyave/football-logos/refs/heads/main/logos";
+// Chave de teste pública do TheSportsDB, usada apenas como fonte alternativa
+// quando o repositório de escudos não possui o clube. Pode ser trocada por uma
+// chave própria sem alterar o restante do código.
+const THESPORTSDB_CHAVE = "123";
 
 function normalizarNomeParaEscudo(valor = "") {
   return String(valor)
@@ -859,8 +933,50 @@ function resolverFallbackEscudo(imagem) {
     imagem.src = candidatos[proximo];
     return;
   }
+  // Se o repositório e os candidatos diretos falharam, tenta a fonte alternativa.
+  const nomeAlternativo = imagem.dataset.escudoNome || "Clube";
+  if (imagem.dataset.escudoAlternativa !== "1") {
+    imagem.dataset.escudoAlternativa = "1";
+    buscarEscudoTeamSportsDB(nomeAlternativo).then((url) => {
+      if (url) {
+        imagem.onerror = () => resolverFallbackEscudo(imagem);
+        imagem.src = url;
+      } else {
+        imagem.onerror = null;
+        imagem.src = criarEscudoGenericoSvg(nomeAlternativo);
+      }
+    });
+    return;
+  }
   imagem.onerror = null;
-  imagem.src = criarEscudoGenericoSvg(imagem.dataset.escudoNome || "Clube");
+  imagem.src = criarEscudoGenericoSvg(nomeAlternativo);
+}
+
+// Fonte alternativa: TheSportsDB (https://www.thesportsdb.com/free_sports_api).
+// Retorna a URL do escudo do clube ou null quando não encontra.
+function buscarEscudoTeamSportsDB(nome) {
+  if (!nome || typeof fetch !== "function") return Promise.resolve(null);
+  const chaveCache = String(nome).trim().toLowerCase();
+  if (CACHE_ESCUDO_TEAMSPORTSDB.has(chaveCache))
+    return CACHE_ESCUDO_TEAMSPORTSDB.get(chaveCache);
+  const requisicao = fetch(
+    `https://www.thesportsdb.com/api/v1/json/${THESPORTSDB_CHAVE}/searchteams.php?t=${encodeURIComponent(nome)}`,
+  )
+    .then((resposta) => (resposta.ok ? resposta.json() : null))
+    .then((dados) => {
+      const times = Array.isArray(dados?.teams) ? dados.teams : [];
+      const normalizado = normalizarNomeParaEscudo(nome);
+      const time =
+        times.find((item) => normalizarNomeParaEscudo(item.strTeam) === normalizado) ||
+        times[0];
+      return time?.strBadge || time?.strTeamBadge || null;
+    })
+    .catch((erro) => {
+      console.warn(`[FootMain] TheSportsDB indisponível para "${nome}":`, erro);
+      return null;
+    });
+  CACHE_ESCUDO_TEAMSPORTSDB.set(chaveCache, requisicao);
+  return requisicao;
 }
 
 function criarEscudoGenericoSvg(nome = "Clube") {
@@ -943,29 +1059,69 @@ function obterPaisEscudoClube(clube, cadastro = null) {
   );
 }
 
-async function obterIndiceEscudosPais(pais) {
-  if (!pais) return [];
-  if (!CACHE_INDICE_ESCUDOS_POR_PAIS.has(pais)) {
-    const requisicao = fetch(
-      `https://api.github.com/repos/JoseArroyave/football-logos/contents/logos/${encodeURIComponent(pais)}?ref=main`,
-      {
-        headers: { Accept: "application/vnd.github+json" },
-      },
+// Baixa a árvore completa do repositório de escudos uma única vez. A resposta
+// do endpoint "git/trees" é muito mais barata que listar cada pasta de país e,
+// além disso, entrega os nomes reais dos arquivos (com acentos preservados),
+// o que é essencial para casar "São Paulo", "Grêmio" e "Ceará".
+function obterArvoreEscudos() {
+  if (CACHE_ARVORE_ESCUDOS.dados) return Promise.resolve(CACHE_ARVORE_ESCUDOS.dados);
+  if (!CACHE_ARVORE_ESCUDOS.requisicao) {
+    CACHE_ARVORE_ESCUDOS.requisicao = fetch(
+      "https://api.github.com/repos/JoseArroyave/football-logos/git/trees/main?recursive=1",
+      { headers: { Accept: "application/vnd.github+json" } },
     )
       .then((resposta) => {
         if (!resposta.ok)
-          throw new Error(
-            `Índice de escudos indisponível (${resposta.status})`,
-          );
+          throw new Error(`Árvore de escudos indisponível (${resposta.status})`);
+        return resposta.json();
+      })
+      .then((dados) => {
+        const porPais = new Map();
+        (dados?.tree || []).forEach((item) => {
+          if (item.type !== "blob") return;
+          const encontrado = /^logos\/([^/]+)\/(.+)\.svg$/i.exec(item.path);
+          if (!encontrado) return;
+          const pais = encontrado[1];
+          const arquivo = encontrado[2];
+          if (!porPais.has(pais)) porPais.set(pais, []);
+          porPais.get(pais).push({
+            nome: arquivo,
+            url: `${REPO_ESCUDOS_BASE}/${encodeURIComponent(pais)}/${encodeURIComponent(arquivo)}.svg`,
+          });
+        });
+        CACHE_ARVORE_ESCUDOS.dados = porPais;
+        return porPais;
+      })
+      .catch((erro) => {
+        console.warn("[FootMain] Não foi possível consultar a árvore de escudos:", erro);
+        // Permite uma nova tentativa numa próxima renderização se a API falhar.
+        CACHE_ARVORE_ESCUDOS.requisicao = null;
+        return null;
+      });
+  }
+  return CACHE_ARVORE_ESCUDOS.requisicao;
+}
+
+async function obterIndiceEscudosPais(pais) {
+  if (!pais) return [];
+  if (CACHE_INDICE_ESCUDOS_POR_PAIS.has(pais))
+    return CACHE_INDICE_ESCUDOS_POR_PAIS.get(pais);
+  const requisicao = obterArvoreEscudos().then((arvore) => {
+    if (arvore) return arvore.get(pais) || [];
+    // Fallback: se a árvore falhar, tenta listar apenas a pasta do país.
+    return fetch(
+      `https://api.github.com/repos/JoseArroyave/football-logos/contents/logos/${encodeURIComponent(pais)}?ref=main`,
+      { headers: { Accept: "application/vnd.github+json" } },
+    )
+      .then((resposta) => {
+        if (!resposta.ok)
+          throw new Error(`Índice de escudos indisponível (${resposta.status})`);
         return resposta.json();
       })
       .then((arquivos) =>
         Array.isArray(arquivos)
           ? arquivos
-              .filter(
-                (arquivo) =>
-                  arquivo.type === "file" && /\.svg$/i.test(arquivo.name),
-              )
+              .filter((arquivo) => arquivo.type === "file" && /\.svg$/i.test(arquivo.name))
               .map((arquivo) => ({
                 nome: arquivo.name.replace(/\.svg$/i, ""),
                 url:
@@ -975,16 +1131,13 @@ async function obterIndiceEscudosPais(pais) {
           : [],
       )
       .catch((erro) => {
-        console.warn(
-          `[FootMain] Não foi possível consultar escudos de ${pais}:`,
-          erro,
-        );
+        console.warn(`[FootMain] Não foi possível consultar escudos de ${pais}:`, erro);
         // Evita repetir requisições a cada renderização se a API estiver fora do ar.
         return [];
       });
-    CACHE_INDICE_ESCUDOS_POR_PAIS.set(pais, requisicao);
-  }
-  return CACHE_INDICE_ESCUDOS_POR_PAIS.get(pais);
+  });
+  CACHE_INDICE_ESCUDOS_POR_PAIS.set(pais, requisicao);
+  return requisicao;
 }
 
 function encontrarArquivoEscudo(clube, arquivos, mapa = null) {
@@ -997,15 +1150,39 @@ function encontrarArquivoEscudo(clube, arquivos, mapa = null) {
     .filter(Boolean)
     .map(normalizarNomeParaEscudo)
     .filter(Boolean);
-  mapa ||= new Map(
-    arquivos.map((arquivo) => [
-      normalizarNomeParaEscudo(arquivo.nome),
-      arquivo,
-    ]),
-  );
+  mapa ||= new Map();
+  if (!mapa.size) {
+    arquivos.forEach((arquivo) => {
+      const chave = normalizarNomeParaEscudo(arquivo.nome);
+      // O primeiro arquivo de cada nome vence; mantém a ordem do repositório.
+      if (!mapa.has(chave)) mapa.set(chave, arquivo);
+    });
+  }
   for (const chave of chaves) {
     const encontrado = mapa.get(chave);
     if (encontrado) return encontrado;
+  }
+  // Casamento aproximado: cobre nomes como "Santos" -> "Santos_FC" ou
+  // "West Ham" -> "West_Ham_United", quando não há correspondência exata.
+  if (chaves.length) {
+    let melhor = null;
+    let melhorPontuacao = 0;
+    for (const [chaveArquivo, arquivo] of mapa) {
+      if (!chaveArquivo) continue;
+      for (const chave of chaves) {
+        const pontuacao =
+          chaveArquivo === chave
+            ? 1
+            : chaveArquivo.startsWith(`${chave} `) || chave.startsWith(`${chaveArquivo} `)
+              ? 0.85
+              : 0;
+        if (pontuacao > melhorPontuacao) {
+          melhorPontuacao = pontuacao;
+          melhor = arquivo;
+        }
+      }
+    }
+    if (melhor) return melhor;
   }
   return null;
 }
@@ -1042,11 +1219,18 @@ function resolverEscudosPendentes(pais) {
           if (encontrado) {
             imagem.dataset.escudoCandidatoIndice = "-1";
             imagem.src = encontrado.url;
-          } else if (!imagem.dataset.escudoCandidatos) {
-            imagem.src = criarEscudoGenericoSvg(
-              imagem.dataset.escudoNome || "Clube",
-            );
+            return;
           }
+          // O repositório não tem este clube: tenta a fonte alternativa antes
+          // de cair no escudo genérico.
+          const nomeImagem = imagem.dataset.escudoNome || "Clube";
+          buscarEscudoTeamSportsDB(nomeImagem).then((urlAlternativa) => {
+            if (urlAlternativa) {
+              imagem.src = urlAlternativa;
+            } else if (!imagem.dataset.escudoCandidatos) {
+              imagem.src = criarEscudoGenericoSvg(nomeImagem);
+            }
+          });
         });
     })
     .catch((erro) => {
@@ -1060,10 +1244,11 @@ function resolverEscudosPendentes(pais) {
         )
         .forEach((imagem) => {
           imagem.dataset.escudoPendente = "0";
-          if (!imagem.dataset.escudoCandidatos)
-            imagem.src = criarEscudoGenericoSvg(
-              imagem.dataset.escudoNome || "Clube",
-            );
+          if (imagem.dataset.escudoCandidatos) return;
+          const nomeImagem = imagem.dataset.escudoNome || "Clube";
+          buscarEscudoTeamSportsDB(nomeImagem).then((urlAlternativa) => {
+            imagem.src = urlAlternativa || criarEscudoGenericoSvg(nomeImagem);
+          });
         });
     })
     .finally(() => PAISES_ESCUDOS_EM_RESOLUCAO.delete(pais));
@@ -1915,11 +2100,15 @@ function validarTemporada(temporada) {
     idade,
   );
 
-  // Overall: tenta o salvo, senão recalcula, senão cai no padrão.
+  // Overall: cache salvo; se faltar, recalcula com a mesma fórmula do motor.
   const overallSalvo = Number(temporada.overall);
   const overall = Number.isFinite(overallSalvo)
     ? Math.max(1, Math.min(99, Math.round(overallSalvo)))
-    : calcularOverall(posicaoNormalizada, atributos);
+    : calcularOverallComFamiliaridade(
+        posicaoNormalizada,
+        atributos,
+        temporada.familiaridadePosicao ?? 100,
+      );
 
   const reputacao = Math.max(
     0,
@@ -2016,6 +2205,7 @@ function validarTemporada(temporada) {
     ),
     atributos,
     overall,
+    evolucaoAtributos: normalizarEvolucaoAtributos(temporada.evolucaoAtributos),
     trofeusColetivos,
     trofeusClube,
     trofeusSelecao,
@@ -2334,6 +2524,54 @@ function atualizarConfiancaContrato(carreira, temporada) {
   }
 }
 
+function mapearPosicaoJogadorReal(valor) {
+  const codigo = String(valor || "").trim().toUpperCase();
+  if (codigo === "ATA") return "CA";
+  return POSICOES_CAMPO[codigo] ? codigo : "";
+}
+
+function normalizarJogadorReal(valor) {
+  if (!valor || typeof valor !== "object") return null;
+  const id = String(valor.id || "").trim();
+  const nome = String(valor.nome || "").trim().slice(0, 60);
+  const anoNascimento = Math.floor(Number(valor.anoNascimento));
+  const anoInicio = Math.floor(Number(valor.anoInicio));
+  if (
+    !id ||
+    !nome ||
+    !Number.isFinite(anoNascimento) ||
+    !Number.isFinite(anoInicio) ||
+    anoInicio <= 0
+  ) {
+    return null;
+  }
+  return {
+    id,
+    nome,
+    anoNascimento,
+    anoInicio,
+    idadeLimite: Math.max(
+      1,
+      Math.min(50, Math.floor(Number(valor.idadeLimite)) || 40),
+    ),
+    posicao: mapearPosicaoJogadorReal(valor.posicao || valor.posicaoDetalhe) || "CA",
+    clube: obterClube(valor.clube)?.id || "",
+    nacionalidade: SELECOES.some(
+      (selecao) => selecao.id === valor.nacionalidade,
+    )
+      ? valor.nacionalidade
+      : "",
+    posicoesRecusadas: Array.isArray(valor.posicoesRecusadas)
+      ? valor.posicoesRecusadas
+          .filter(
+            (item) =>
+              typeof item === "string" && /^\d{4}:[A-Z]{2,3}$/.test(item),
+          )
+          .slice(-12)
+      : [],
+  };
+}
+
 function obterCarreiraAtual() {
   const carreiraRaw = safeStorageGet(STORAGE_KEY_CARREIRA_ATUAL);
   const carreiraPadrao = {
@@ -2359,11 +2597,16 @@ function obterCarreiraAtual() {
     anoObjetivosAvaliados: 0,
     rescisaoPeloClube: false,
     saldo: 0,
+    patrimonio: normalizarPatrimonioCarreira(null),
+    ofertasExtras: 0,
     reputacaoGeral: 0,
     clubeQualificado: "",
     competicoesQualificadas: [],
+    jogadoresEspeciais: true,
+    realPlayer: null,
   };
   carreiraPadrao.potencial = calcularPotencialDaCarreira(carreiraPadrao);
+  carreiraPadrao.treinoFocado = "";
 
   if (!carreiraRaw) {
     return carreiraPadrao;
@@ -2494,6 +2737,13 @@ function obterCarreiraAtual() {
       saldo: Number.isFinite(Number(carreira.saldo))
         ? Math.max(0, Math.floor(Number(carreira.saldo)))
         : 0,
+      patrimonio: normalizarPatrimonioCarreira(carreira.patrimonio),
+      treinoFocado:
+        typeof carreira.treinoFocado === "string" ? carreira.treinoFocado : "",
+      ofertasExtras: Math.max(
+        0,
+        Math.min(5, Math.floor(Number(carreira.ofertasExtras) || 0)),
+      ),
       clubeQualificado: obterClube(carreira.clubeQualificado)?.id || "",
       competicoesQualificadas: Array.isArray(carreira.competicoesQualificadas)
         ? carreira.competicoesQualificadas.filter(
@@ -2506,6 +2756,8 @@ function obterCarreiraAtual() {
       estatisticasPorClube: normalizarEstatisticasPorClube(
         carreira.estatisticasPorClube,
       ),
+      jogadoresEspeciais: carreira.jogadoresEspeciais !== false,
+      realPlayer: normalizarJogadorReal(carreira.realPlayer),
     };
   } catch (erro) {
     console.error("Erro ao ler a carreira atual:", erro);
@@ -2610,6 +2862,11 @@ function salvarCarreiraAtual(carreira) {
       saldo: Number.isFinite(Number(carreiraAtual.saldo))
         ? Math.max(0, Math.floor(Number(carreiraAtual.saldo)))
         : 0,
+      patrimonio: normalizarPatrimonioCarreira(carreiraAtual.patrimonio),
+      ofertasExtras: Math.max(
+        0,
+        Math.min(5, Math.floor(Number(carreiraAtual.ofertasExtras) || 0)),
+      ),
       clubeQualificado: obterClube(carreiraAtual.clubeQualificado)?.id || "",
       competicoesQualificadas: Array.isArray(
         carreiraAtual.competicoesQualificadas,
@@ -2624,6 +2881,8 @@ function salvarCarreiraAtual(carreira) {
       estatisticasPorClube: normalizarEstatisticasPorClube(
         carreiraAtual.estatisticasPorClube,
       ),
+      jogadoresEspeciais: carreiraAtual.jogadoresEspeciais !== false,
+      realPlayer: normalizarJogadorReal(carreiraAtual.realPlayer),
     }),
   );
 }
@@ -3663,6 +3922,41 @@ function gerarGraficoEvolucao(temporadas) {
     </svg></div>`;
 }
 
+function gerarSparklinesAtributos(temporadas) {
+  const pontos = (temporadas || [])
+    .filter((t) => t && t.atributos && typeof t.atributos === "object")
+    .slice()
+    .sort((a, b) => Number(a.ano) - Number(b.ano));
+  if (pontos.length < 2) return "";
+  const W = 120,
+    H = 34,
+    P = 3;
+  const x = (indice) =>
+    P + (indice / Math.max(1, pontos.length - 1)) * (W - 2 * P);
+  const y = (valor) =>
+    H - P - (Math.max(0, Math.min(100, Number(valor) || 0)) / 100) * (H - 2 * P);
+  return `<div class="sparklines-atributos">${Object.entries(ATRIBUTOS_NOMES)
+    .map(([chave, nome]) => {
+      const valores = pontos.map((t) => Number(t.atributos[chave]) || 0);
+      const ultimo = valores[valores.length - 1];
+      const maximo = Math.max(...valores);
+      const coords = valores
+        .map((valor, indice) => `${x(indice).toFixed(1)},${y(valor).toFixed(1)}`)
+        .join(" ");
+      return `<figure class="sparkline-atributo">
+        <figcaption><span>${nome}</span><strong>${ultimo}</strong></figcaption>
+        <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${nome} por temporada: ${valores.join(", ")}">
+          <line x1="${P}" y1="${y(100)}" x2="${W - P}" y2="${y(100)}" stroke="currentColor" opacity=".15"/>
+          <line x1="${P}" y1="${y(50)}" x2="${W - P}" y2="${y(50)}" stroke="currentColor" opacity=".1"/>
+          <polyline points="${coords}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+          <circle cx="${x(valores.length - 1).toFixed(1)}" cy="${y(ultimo).toFixed(1)}" r="2.5" fill="currentColor"/>
+        </svg>
+        <small>máx. ${maximo}</small>
+      </figure>`;
+    })
+    .join("")}</div>`;
+}
+
 function renderMapaCalorTemporadas(temporadas) {
   if (!temporadas.length)
     return '<p class="visual-vazio">Sem temporadas para exibir.</p>';
@@ -3800,6 +4094,8 @@ function renderConteudoDetalhesCarreira(carreira) {
             </div>
             <h4 class="trajetoria-titulo-lista">Evolução do overall</h4>
             ${gerarGraficoEvolucao(temporadas)}
+            <h4 class="trajetoria-titulo-lista">Evolução dos atributos</h4>
+            ${gerarSparklinesAtributos(temporadas)}
             <h4 class="trajetoria-titulo-lista">Sala de troféus</h4>
             ${renderSalaTrofeus(temporadas)}
             <h4 class="trajetoria-titulo-lista">Mapa de gols e assistências</h4>
@@ -5829,6 +6125,23 @@ const ATRIBUTOS_NOMES = {
   reflexos: "Reflexos",
 };
 
+const ATRIBUTOS_PRINCIPAIS_POSICAO = {
+  go: ["reflexos", "fisico", "defesa", "passe"],
+  zag: ["defesa", "fisico", "velocidade", "passe"],
+  me: ["passe", "drible", "finalizacao", "velocidade", "defesa", "fisico"],
+  ata: ["finalizacao", "drible", "velocidade", "passe", "fisico"],
+};
+
+const ATRIBUTOS_DESCRICOES = {
+  finalizacao: "Gols, hat-tricks e prêmio Puskás.",
+  passe: "Assistências, jogadas criadas e transição de posição.",
+  drible: "Dribles completos e gols de quem conduz a bola.",
+  velocidade: "Jogos disputados, recuperações e interceptações.",
+  defesa: "Desarmes, interceptações e segurança no gol.",
+  fisico: "Menos cartões e menos lesões ao longo da carreira.",
+  reflexos: "Defesas, pênaltis e clean sheets do goleiro.",
+};
+
 function limitarAtributo(valor) {
   return Math.max(1, Math.min(99, Math.round(Number(valor) || 1)));
 }
@@ -5885,6 +6198,60 @@ function normalizarAtributos(atributos, posicao, idade = 18) {
   return dados;
 }
 
+function obterTetoAtributo(chave, posicao, potencial) {
+  const valorPotencial = Number(potencial);
+  if (!Number.isFinite(valorPotencial) || valorPotencial <= 0) return 99;
+  return Math.min(
+    99,
+    Math.round(valorPotencial * obterModificadorPotencial(chave, posicao)),
+  );
+}
+
+function variacaoAtributosPorIdade(idade) {
+  // Curva mais generosa: 18-20: +2 a +6 | 21-23: +2 a +5 | 24-27: +1 a +3
+  // 28-30: +0 a +1 | 31-33: ~estável | 34+: queda
+  if (idade <= 20) {
+    return Math.random() < 0.9 ? 2 + Math.floor(Math.random() * 5) : 0;
+  }
+  if (idade <= 23) {
+    return Math.random() < 0.85 ? 2 + Math.floor(Math.random() * 4) : 0;
+  }
+  if (idade <= 27) {
+    return Math.random() < 0.75 ? 1 + Math.floor(Math.random() * 3) : 0;
+  }
+  if (idade <= 30) {
+    return Math.random() < 0.6 ? 1 : 0;
+  }
+  if (idade <= 33) {
+    return Math.random() < 0.3 ? 1 : Math.random() < 0.4 ? -1 : 0;
+  }
+  if (idade <= 36) {
+    return Math.random() < 0.7 ? -1 : 0;
+  }
+  return -(1 + Math.floor(Math.random() * 2));
+}
+
+// Ponto único de mudança de atributos: aplica a variação, respeita o teto do
+// potencial quando o atributo sobe e mantém reflexos baixo fora do gol.
+function aplicarVariacoesAtributos(anterior, posicao, potencial, variacoes) {
+  const resultado = {};
+  Object.keys(ATRIBUTOS_NOMES).forEach((chave) => {
+    const valorAnterior = Number(anterior?.[chave]);
+    const base = Number.isFinite(valorAnterior) ? valorAnterior : 1;
+    const variacao = Number(variacoes?.[chave]) || 0;
+    let novoValor = base + variacao;
+
+    if (variacao > 0) {
+      novoValor = Math.min(novoValor, obterTetoAtributo(chave, posicao, potencial));
+    }
+    if (chave === "reflexos" && posicao !== "go") {
+      novoValor = Math.min(20, novoValor);
+    }
+    resultado[chave] = limitarAtributo(novoValor);
+  });
+  return resultado;
+}
+
 function evoluirAtributos(
   temporadasAnteriores,
   posicao,
@@ -5898,58 +6265,256 @@ function evoluirAtributos(
         idade - 1,
       )
     : normalizarAtributos(null, posicao, idade);
-  const resultado = {};
-
+  const variacoes = {};
   Object.keys(ATRIBUTOS_NOMES).forEach((chave) => {
-    let variacao = 0;
-
-    // Curva mais generosa: 18-20: +2 a +6 | 21-23: +2 a +5 | 24-27: +1 a +3
-    // 28-30: +0 a +1 | 31-33: ~estável | 34+: queda
-    if (idade <= 20) {
-      variacao = Math.random() < 0.9 ? 2 + Math.floor(Math.random() * 5) : 0;
-    } else if (idade <= 23) {
-      variacao = Math.random() < 0.85 ? 2 + Math.floor(Math.random() * 4) : 0;
-    } else if (idade <= 27) {
-      variacao = Math.random() < 0.75 ? 1 + Math.floor(Math.random() * 3) : 0;
-    } else if (idade <= 30) {
-      variacao = Math.random() < 0.6 ? 1 : 0;
-    } else if (idade <= 33) {
-      variacao = Math.random() < 0.3 ? 1 : Math.random() < 0.4 ? -1 : 0;
-    } else if (idade <= 36) {
-      variacao = Math.random() < 0.7 ? -1 : 0;
-    } else {
-      variacao = -(1 + Math.floor(Math.random() * 2));
-    }
-
-    // Teto deste atributo, dado o potencial do jogador e sua posição.
-    const modificador = obterModificadorPotencial(chave, posicao);
-    const teto = Math.min(99, Math.round(potencial * modificador));
-
-    let novoValor = anterior[chave] + variacao;
-
-    // Não deixa crescer acima do teto — o jogador bate o próprio limite.
-    if (variacao > 0 && novoValor > teto) {
-      novoValor = teto;
-    }
-
-    // Reflexos: goleiros treinam, jogadores de linha não.
-    if (chave === "reflexos" && posicao !== "go") {
-      resultado[chave] = limitarAtributo(Math.min(20, novoValor));
-    } else {
-      resultado[chave] = limitarAtributo(novoValor);
-    }
+    variacoes[chave] = variacaoAtributosPorIdade(idade);
   });
+  return aplicarVariacoesAtributos(anterior, posicao, potencial, variacoes);
+}
 
+const ORIGENS_EVOLUCAO_ATRIBUTOS = ["idade", "desempenho", "treino"];
+
+function diferencaAtributos(antes, depois) {
+  const delta = {};
+  Object.keys(ATRIBUTOS_NOMES).forEach((chave) => {
+    const valor =
+      (Number(depois?.[chave]) || 0) - (Number(antes?.[chave]) || 0);
+    if (valor) delta[chave] = valor;
+  });
+  return delta;
+}
+
+function registrarEvolucaoAtributos(temporada, origem, variacoes) {
+  if (!temporada || !variacoes || !Object.keys(variacoes).length) return;
+  const atual =
+    temporada.evolucaoAtributos && typeof temporada.evolucaoAtributos === "object"
+      ? temporada.evolucaoAtributos
+      : {};
+  const anterior =
+    atual[origem] && typeof atual[origem] === "object" ? atual[origem] : {};
+  const acumulado = { ...anterior };
+  Object.entries(variacoes).forEach(([chave, valor]) => {
+    acumulado[chave] = (Number(acumulado[chave]) || 0) + (Number(valor) || 0);
+  });
+  temporada.evolucaoAtributos = { ...atual, [origem]: acumulado };
+}
+
+function normalizarEvolucaoAtributos(valor) {
+  if (!valor || typeof valor !== "object") return {};
+  const resultado = {};
+  ORIGENS_EVOLUCAO_ATRIBUTOS.forEach((origem) => {
+    const fonte = valor[origem];
+    if (!fonte || typeof fonte !== "object") return;
+    const variacoes = {};
+    Object.keys(ATRIBUTOS_NOMES).forEach((chave) => {
+      const numero = Math.round(Number(fonte[chave]) || 0);
+      if (numero) variacoes[chave] = Math.max(-99, Math.min(99, numero));
+    });
+    if (Object.keys(variacoes).length) resultado[origem] = variacoes;
+  });
   return resultado;
 }
 
-function mediaAtributos(atributos, chaves) {
-  return (
-    chaves.reduce(
-      (total, chave) => total + (Number(atributos[chave]) || 0),
-      0,
-    ) / chaves.length
+// Consolida o desempenho da temporada em atributos (e o treino focado, se
+// contratado), registrando de onde veio cada ganho.
+function aplicarBonusDesempenhoTemporada(temporada, carreira = {}) {
+  if (!temporada) return null;
+  const categoria =
+    temporada.posicaoKey ||
+    categoriaPosicao(temporada.posicaoDetalhe || temporada.posicao) ||
+    "ata";
+  const jogos = Math.max(
+    1,
+    Number(temporada.jogosClube ?? temporada.jogos) || 0,
   );
+  const porJogo = (valor) => (Number(valor) || 0) / jogos;
+  const pontuacao = calcularPontuacaoDesempenho(categoria, {
+    gols: porJogo(temporada.golsClube ?? temporada.gols),
+    assistencias: porJogo(
+      temporada.assistenciasClube ?? temporada.assistencias,
+    ),
+    desarmes: porJogo(temporada.desarmes),
+    defesas: porJogo(temporada.defesas),
+    jogosSemSofrer: porJogo(temporada.cleanSheets),
+  });
+  const aumento = pontuacao >= 1.2 ? 2 : pontuacao >= 0.45 ? 1 : 0;
+  const potencial =
+    Number(carreira.potencial) || Number(temporada.potencial) || 0;
+  const principais = ATRIBUTOS_PRINCIPAIS_POSICAO[categoria] || [];
+
+  const base = normalizarAtributos(
+    temporada.atributos,
+    categoria,
+    temporada.idade,
+  );
+  const variacoesDesempenho = {};
+  principais.forEach((chave) => {
+    variacoesDesempenho[chave] = aumento;
+  });
+  const comDesempenho = aplicarVariacoesAtributos(
+    base,
+    categoria,
+    potencial,
+    variacoesDesempenho,
+  );
+  registrarEvolucaoAtributos(
+    temporada,
+    "desempenho",
+    diferencaAtributos(base, comDesempenho),
+  );
+
+  const chaveTreino = ATRIBUTOS_NOMES[carreira.treinoFocado]
+    ? carreira.treinoFocado
+    : "";
+  const temTreino =
+    !!chaveTreino && servicoPatrimonioAtivo(carreira, "treinoFocado");
+  const comTreino = temTreino
+    ? aplicarVariacoesAtributos(comDesempenho, categoria, potencial, {
+        [chaveTreino]: 1,
+      })
+    : comDesempenho;
+  registrarEvolucaoAtributos(
+    temporada,
+    "treino",
+    diferencaAtributos(comDesempenho, comTreino),
+  );
+
+  temporada.atributos = comTreino;
+  temporada.overall = calcularOverallComFamiliaridade(
+    categoria,
+    comTreino,
+    temporada.familiaridadePosicao ?? carreira.familiaridadePosicao ?? 100,
+  );
+  return { pontuacao, aumento, treino: temTreino ? chaveTreino : "" };
+}
+
+const SERVICOS_PATRIMONIO = [
+  {
+    id: "preparadorFisico",
+    nome: "Preparador físico",
+    sigla: "PF",
+    descricao:
+      "Treino extra: +2 nos atributos principais ao fim da temporada.",
+    percentualCusto: 0.4,
+  },
+  {
+    id: "fisioterapia",
+    nome: "Fisioterapia",
+    sigla: "FS",
+    descricao:
+      "Lesões duram metade das partidas e a recuperação atual é acelerada.",
+    percentualCusto: 0.3,
+  },
+  {
+    id: "empresario",
+    nome: "Empresário",
+    sigla: "EM",
+    descricao:
+      "+15% no salário e uma oferta extra de clube na próxima janela.",
+    percentualCusto: 0.35,
+  },
+  {
+    id: "midia",
+    nome: "Assessoria de mídia",
+    sigla: "MD",
+    descricao: "+2 pontos de reputação ao fim da temporada.",
+    percentualCusto: 0.25,
+  },
+  {
+    id: "treinoFocado",
+    nome: "Treinador de fundamentos",
+    sigla: "TF",
+    descricao:
+      "Treino focado: +1 no atributo escolhido ao fim da temporada.",
+    percentualCusto: 0.35,
+  },
+];
+
+function custoServicoPatrimonio(servico, carreira) {
+  const percentual = Math.max(0, Number(servico?.percentualCusto) || 0.3);
+  const base = Math.max(200000, Number(carreira?.salarioAtual) || 0);
+  return Math.max(20000, Math.round((base * percentual) / 10000) * 10000);
+}
+
+function normalizarPatrimonioCarreira(patrimonio) {
+  const dados = patrimonio && typeof patrimonio === "object" ? patrimonio : {};
+  return Object.fromEntries(
+    SERVICOS_PATRIMONIO.map((servico) => [servico.id, !!dados[servico.id]]),
+  );
+}
+
+function servicoPatrimonioAtivo(carreira, servicoId) {
+  return !!carreira?.patrimonio?.[servicoId];
+}
+
+function gerarRadarAtributos(atributos, anteriores = null) {
+  const chaves = Object.keys(ATRIBUTOS_NOMES);
+  const abreviacoes = {
+    finalizacao: "FIN",
+    passe: "PAS",
+    drible: "DRI",
+    velocidade: "VEL",
+    defesa: "DEF",
+    fisico: "FIS",
+    reflexos: "REF",
+  };
+  const largura = 260,
+    altura = 220,
+    cx = largura / 2,
+    cy = 104,
+    raio = 72;
+  const angulo = (indice) =>
+    -Math.PI / 2 + (indice * 2 * Math.PI) / chaves.length;
+  const ponto = (indice, valor) => {
+    const distancia =
+      (raio * Math.max(0, Math.min(100, Number(valor) || 0))) / 100;
+    return [
+      cx + Math.cos(angulo(indice)) * distancia,
+      cy + Math.sin(angulo(indice)) * distancia,
+    ];
+  };
+  const poligono = (valores) =>
+    valores
+      .map((valor, indice) =>
+        ponto(indice, valor)
+          .map((numero) => numero.toFixed(1))
+          .join(","),
+      )
+      .join(" ");
+  const aneis = [25, 50, 75, 100]
+    .map(
+      (nivel) =>
+        `<polygon points="${poligono(chaves.map(() => nivel))}" fill="none" stroke="currentColor" opacity=".14"/>`,
+    )
+    .join("");
+  const eixos = chaves
+    .map((_, indice) => {
+      const [x, y] = ponto(indice, 100);
+      return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="currentColor" opacity=".12"/>`;
+    })
+    .join("");
+  const rotulos = chaves
+    .map((chave, indice) => {
+      const [x, y] = ponto(indice, 118);
+      return `<text x="${x.toFixed(1)}" y="${(y + 3).toFixed(1)}" text-anchor="middle" fill="currentColor" opacity=".75" font-size="9">${abreviacoes[chave] || chave}</text>`;
+    })
+    .join("");
+  const atual = poligono(chaves.map((chave) => atributos[chave]));
+  const anteriorPoligono = anteriores
+    ? poligono(chaves.map((chave) => anteriores[chave]))
+    : "";
+  return `<div class="atributos-radar-wrap">
+    <svg class="atributos-radar" viewBox="0 0 ${largura} ${altura}" role="img" aria-label="Radar dos atributos do jogador">
+      ${aneis}${eixos}
+      ${anteriorPoligono ? `<polygon points="${anteriorPoligono}" fill="none" stroke="#94a3b8" stroke-dasharray="4 3" stroke-width="1.5" opacity=".9"/>` : ""}
+      <polygon points="${atual}" fill="rgba(34,197,94,.22)" stroke="#22c55e" stroke-width="2"/>
+      ${rotulos}
+    </svg>
+    <div class="atributos-radar-legenda">
+      <span class="radar-atual">Temporada atual</span>
+      ${anteriores ? '<span class="radar-anterior">Temporada anterior</span>' : ""}
+    </div>
+  </div>`;
 }
 
 function renderAtributos(temporada) {
@@ -5968,10 +6533,27 @@ function renderAtributos(temporada) {
     temporada.idade,
   );
 
-  // *** NOVO: overall da engine ***
   const overall = temporada.overall || calcularOverall(posicao, atributos);
+  const carreiraAtual =
+    typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : {};
+  const potencial =
+    Number(temporada.potencial) > 0
+      ? Number(temporada.potencial)
+      : Number(carreiraAtual.potencial) > 0
+        ? Number(carreiraAtual.potencial)
+        : null;
+  const raridade = !potencial
+    ? ""
+    : potencial >= 96
+      ? "Gênio"
+      : potencial >= 92
+        ? "Craque"
+        : potencial >= 86
+          ? "Bom"
+          : "Comum";
 
-  const anterior = lerHistoricoAtiva()
+  const historicoAtivo = lerHistoricoAtiva();
+  const anterior = historicoAtivo
     .filter((item) => item.ano < temporada.ano)
     .sort((a, b) => b.ano - a.ano)[0];
   const atributosAnteriores = anterior
@@ -5982,6 +6564,7 @@ function renderAtributos(temporada) {
       )
     : null;
 
+  let noTeto = 0;
   const linhas = Object.entries(ATRIBUTOS_NOMES)
     .map(([chave, nome]) => {
       const valor = atributos[chave];
@@ -5997,7 +6580,32 @@ function renderAtributos(temporada) {
             : "Estável nesta temporada";
       const classe =
         diferenca > 0 ? "atributo-subiu" : diferenca < 0 ? "atributo-caiu" : "";
-      return `<div class="atributo-linha"><div class="atributo-cabecalho"><span>${nome}</span><strong>${valor}<small class="${classe}">${tendencia}</small></strong></div><div class="atributo-trilho"><span class="${classe}" style="width:${valor}%"></span></div></div>`;
+      const recorde = Math.max(
+        valor,
+        ...historicoAtivo.map((item) => Number(item.atributos?.[chave]) || 0),
+      );
+      const teto = potencial
+        ? obterTetoAtributo(chave, posicao, potencial)
+        : null;
+      const atingiuTeto = teto !== null && valor >= teto;
+      if (atingiuTeto) noTeto++;
+      const marcador =
+        teto !== null
+          ? `<i class="atributo-teto" style="left:${Math.max(0, Math.min(100, teto))}%" title="Teto de ${nome}: ${teto}"></i>`
+          : "";
+      const selo = atingiuTeto
+        ? '<em class="atributo-selo">no teto</em>'
+        : teto !== null
+          ? `<em class="atributo-distancia">faltam ${teto - valor}</em>`
+          : "";
+      return `<div class="atributo-linha">
+        <div class="atributo-cabecalho">
+          <span>${nome}${selo}</span>
+          <strong>${valor}<small class="${classe}">${tendencia} · recorde ${recorde}</small></strong>
+        </div>
+        <div class="atributo-trilho"><span class="${classe}" style="width:${valor}%"></span>${marcador}</div>
+        <p class="atributo-descricao">${ATRIBUTOS_DESCRICOES[chave] || ""}</p>
+      </div>`;
     })
     .join("");
 
@@ -6010,11 +6618,40 @@ function renderAtributos(temporada) {
           ? "Experiência e maturidade"
           : "Declínio físico";
 
+  const evolucao =
+    temporada.evolucaoAtributos && typeof temporada.evolucaoAtributos === "object"
+      ? temporada.evolucaoAtributos
+      : {};
+  const rotulosOrigem = {
+    idade: "idade",
+    desempenho: "desempenho",
+    treino: "treino focado",
+  };
+  const totaisOrigem = ORIGENS_EVOLUCAO_ATRIBUTOS.map((origem) => ({
+    origem,
+    total: Object.values(evolucao[origem] || {}).reduce(
+      (total, valor) => total + (Number(valor) || 0),
+      0,
+    ),
+  })).filter((item) => item.total !== 0);
+  const linhaOrigem = totaisOrigem.length
+    ? `<p class="atributos-origem">Origem do ganho nesta temporada: ${totaisOrigem
+        .map(
+          ({ origem, total }) =>
+            `<span class="origem-${origem}">${total > 0 ? "+" : ""}${total} por ${rotulosOrigem[origem]}</span>`,
+        )
+        .join("")}</p>`
+    : "";
+
   painel.innerHTML = `
         <div class="atributos-resumo">
             <div><span>Overall</span><strong>${overall}</strong></div>
+            <div><span>Potencial (teto)</span><strong>${potencial ?? "?"}${raridade ? ` <small class="atributos-raridade">${raridade}</small>` : ""}</strong></div>
             <div><span>Fase da carreira</span><strong>${fase}</strong></div>
+            <div><span>Atributos no teto</span><strong>${noTeto} de ${Object.keys(ATRIBUTOS_NOMES).length}</strong></div>
         </div>
+        ${gerarRadarAtributos(atributos, atributosAnteriores)}
+        ${linhaOrigem}
         <div class="atributos-lista">${linhas}</div>`;
 }
 
@@ -6213,12 +6850,10 @@ function simularTemporadaPorJogo(
   familiaridadePosicao = 100,
 ) {
   const cfg = getConfig(),
-    overall = Math.max(
-      1,
-      Math.round(
-        calcularOverall(posicao, atributos) *
-          (0.94 + 0.0006 * Math.max(0, Math.min(100, Number(familiaridadePosicao) || 0))),
-      ),
+    overall = calcularOverallComFamiliaridade(
+      posicao,
+      atributos,
+      familiaridadePosicao,
     );
   const fatorIdade =
     idade <= 19
@@ -6260,6 +6895,22 @@ function simularTemporadaPorJogo(
         eCapitao = true;
     }
   }
+  const cfgAtributos = cfg.atributos || {};
+  const referenciaAtributos = Math.max(
+    1,
+    Number(cfgAtributos.referencia) || 70,
+  );
+  const velocidadeAtributo =
+    Number(atributos?.velocidade) || referenciaAtributos;
+  const fatorVelocidadeParticipacao = Math.max(
+    0.85,
+    Math.min(
+      1.15,
+      1 +
+        (velocidadeAtributo - referenciaAtributos) *
+          (Number(cfgAtributos.influenciaParticipacao) || 0.002),
+    ),
+  );
   const probParticipar = Math.max(
     0.05,
     Math.min(
@@ -6267,7 +6918,8 @@ function simularTemporadaPorJogo(
       ((overall - 10) / 90) *
         fatorIdade *
         (houveTrocaTreinador ? 0.94 : 1) *
-        (eCapitao ? 1.025 : 1),
+        (eCapitao ? 1.025 : 1) *
+        fatorVelocidadeParticipacao,
     ),
   );
   const maxJogosClube = clubeId
@@ -6279,6 +6931,28 @@ function simularTemporadaPorJogo(
   const fin = Number(atributos?.finalizacao) || OVERALL_PADRAO,
     pas = Number(atributos?.passe) || OVERALL_PADRAO,
     dri = Number(atributos?.drible) || OVERALL_PADRAO;
+  const defAtributo = Number(atributos?.defesa) || referenciaAtributos,
+    fisAtributo = Number(atributos?.fisico) || referenciaAtributos,
+    refAtributo = Number(atributos?.reflexos) || referenciaAtributos;
+  // Fatores normalizados pela referência: 1 = atributo "neutro".
+  const razaoAtributo = (valor) =>
+    Math.max(0.4, Math.min(1.8, valor / referenciaAtributos));
+  const fatorHatTrick = Math.max(
+    0.4,
+    Math.min(1.6, (fin * 0.7 + dri * 0.3) / referenciaAtributos),
+  );
+  const fatorAssistencia = Math.max(
+    0.4,
+    Math.min(1.6, (pas * 0.7 + dri * 0.3) / referenciaAtributos),
+  );
+  const fatorInterceptacao = Math.max(
+    0.4,
+    Math.min(
+      1.8,
+      razaoAtributo(defAtributo) * (0.85 + 0.15 * razaoAtributo(velocidadeAtributo)),
+    ),
+  );
+  const fatorReflexos = razaoAtributo(refAtributo);
   const carreiraAtualRef =
     typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : {};
   const idadeAposentadoriaSelecao =
@@ -6308,6 +6982,15 @@ function simularTemporadaPorJogo(
   lambdaGol *= fatorIdade * (cfg.geral.multiplicadorGols || 1);
   lambdaAssist *= fatorIdade * (cfg.geral.multiplicadorAssistencias || 1);
   const cfgL = cfg.lesoes || {},
+    fatorFisicoLesao = Math.max(
+      0.5,
+      Math.min(
+        1.6,
+        1 +
+          (referenciaAtributos - fisAtributo) *
+            (Number(cfgAtributos.influenciaLesao) || 0.01),
+      ),
+    ),
     escala =
       (idade >= 33
         ? Number(cfgL.fatorIdoso) || 1.8
@@ -6318,7 +7001,8 @@ function simularTemporadaPorJogo(
             : 1) *
       (Number.isFinite(Number(cfgL.multiplicador))
         ? Math.max(0, Number(cfgL.multiplicador))
-        : 1);
+        : 1) *
+      fatorFisicoLesao;
 
   // ====== Configuração de cartões ======
   const cfgC = cfg.cartoes || {};
@@ -6359,7 +7043,11 @@ function simularTemporadaPorJogo(
     cartaoVermelho = 0,
     cleanSheets = 0,
     penaltisDefendidos = 0,
-    penaltisCometidos = 0;
+    penaltisCometidos = 0,
+    driblesCompletos = 0,
+    desarmes = 0,
+    defesas = 0,
+    jogadasCriadas = 0;
   let amarelosDesdeUltimaSuspensao = 0; // NOVO
   const eventos = [];
   let lesaoGrave = false,
@@ -6430,7 +7118,8 @@ function simularTemporadaPorJogo(
     assistenciasClube += assJ;
     if (
       Math.random() <
-      ({ ata: 0.04, me: 0.025, zag: 0.008, go: 0 }[posicao] || 0)
+      ({ ata: 0.04, me: 0.025, zag: 0.008, go: 0 }[posicao] || 0) *
+        fatorHatTrick
     ) {
       golsClube += 3;
       golsJ += 3;
@@ -6438,7 +7127,8 @@ function simularTemporadaPorJogo(
     }
     if (
       Math.random() <
-      ({ ata: 0.008, me: 0.012, zag: 0.003, go: 0.001 }[posicao] || 0)
+      ({ ata: 0.008, me: 0.012, zag: 0.003, go: 0.001 }[posicao] || 0) *
+        fatorAssistencia
     ) {
       assistenciasClube += 2;
       assJ += 2;
@@ -6446,16 +7136,46 @@ function simularTemporadaPorJogo(
     }
     let cleanSheetNesteJogo = false;
     if (posicao === "go") {
-      cleanSheetNesteJogo = Math.random() < 0.3;
+      const baseCleanSheet = Number.isFinite(
+        Number(cfgAtributos.cleanSheetBase),
+      )
+        ? Number(cfgAtributos.cleanSheetBase)
+        : 0.3;
+      const chanceCleanSheet = Math.max(
+        0.08,
+        Math.min(
+          0.6,
+          baseCleanSheet +
+            (refAtributo - referenciaAtributos) *
+              (Number(cfgAtributos.cleanSheetReflexos) || 0.003) +
+            (defAtributo - referenciaAtributos) *
+              (Number(cfgAtributos.cleanSheetDefesa) || 0.0015),
+        ),
+      );
+      cleanSheetNesteJogo = Math.random() < chanceCleanSheet;
       if (cleanSheetNesteJogo) cleanSheets++;
-      if (Math.random() < 0.012) {
+      if (Math.random() < 0.012 * (0.5 + 0.5 * fatorReflexos)) {
         eventos.push({ tipo: "defesa-ultimo-lance", jogo: numeroJogo });
       }
-      if (Math.random() < 0.012) {
+      const basePenaltiDefendido = Number.isFinite(
+        Number(cfgAtributos.penaltiDefendidoBase),
+      )
+        ? Number(cfgAtributos.penaltiDefendidoBase)
+        : 0.012;
+      if (Math.random() < basePenaltiDefendido * (0.4 + 0.6 * fatorReflexos)) {
         penaltisDefendidos++;
         eventos.push({ tipo: "penalti-defendido", jogo: numeroJogo });
       }
-      if (Math.random() < 0.003) {
+      const basePenaltiCometido = Number.isFinite(
+        Number(cfgAtributos.penaltiCometidoBase),
+      )
+        ? Number(cfgAtributos.penaltiCometidoBase)
+        : 0.003;
+      if (
+        Math.random() <
+        basePenaltiCometido *
+          Math.max(0.5, Math.min(1.5, 1.2 - 0.2 * razaoAtributo(defAtributo)))
+      ) {
         penaltisCometidos++;
         eventos.push({ tipo: "penalti-causado", jogo: numeroJogo });
       }
@@ -6464,11 +7184,44 @@ function simularTemporadaPorJogo(
     if (
       posicao === "zag" &&
       ["ZCE", "ZCD"].includes(posicaoDetalhe) &&
-      Math.random() < 0.04
+      Math.random() <
+        (Number(cfgAtributos.interceptacaoBase) || 0.04) * fatorInterceptacao
     ) {
       eventos.push({ tipo: "interceptacao-decisiva", jogo: numeroJogo });
       interceptacaoDecisivaNesteJogo = true;
     }
+
+    // Estatísticas detalhadas, agora também no motor rápido.
+    const driblesNesteJogo = amostrarPoisson(
+      Math.max(
+        0,
+        Math.pow(dri / 100, 2) * 1.6 + (velocidadeAtributo / 100) * 0.4,
+      ),
+    );
+    const desarmesNesteJogo = amostrarPoisson(
+      Math.max(
+        0,
+        Math.pow(defAtributo / 100, 2) *
+          (posicao === "zag" || posicao === "me" ? 2.2 : 0.5) +
+          (posicao === "zag" || posicao === "me" ? fisAtributo / 250 : 0),
+      ),
+    );
+    const defesasNesteJogo =
+      posicao === "go"
+        ? amostrarPoisson(
+            Math.max(0, (refAtributo / 100) * 2 + (defAtributo / 100) * 0.8),
+          )
+        : 0;
+    const jogadasNesteJogo =
+      posicao === "me" || posicao === "ata"
+        ? amostrarPoisson(
+            Math.max(0, Math.pow(pas / 100, 2.5) * 2 + (dri / 100) * 0.5),
+          )
+        : 0;
+    driblesCompletos += driblesNesteJogo;
+    desarmes += desarmesNesteJogo;
+    defesas += defesasNesteJogo;
+    jogadasCriadas += jogadasNesteJogo;
 
     // ====== CARTÕES (nova lógica) ======
     let expulsoNesteJogo = false;
@@ -6526,6 +7279,13 @@ function simularTemporadaPorJogo(
     let chanceMOTM = 0.015 + golsJ * 0.14 + assJ * 0.09;
     if (posicao === "go" && cleanSheetNesteJogo) chanceMOTM += 0.18;
     if (posicao === "zag" && interceptacaoDecisivaNesteJogo) chanceMOTM += 0.12;
+    chanceMOTM += Math.min(
+      0.05,
+      desarmesNesteJogo * 0.004 +
+        defesasNesteJogo * 0.003 +
+        jogadasNesteJogo * 0.004 +
+        driblesNesteJogo * 0.002,
+    );
     if (Math.random() < Math.min(chanceMOTM, 0.6)) motm++;
     const lesao = Math.random();
     if (lesao < cCar) {
@@ -6690,6 +7450,10 @@ function simularTemporadaPorJogo(
     cleanSheets,
     penaltisDefendidos,
     penaltisCometidos,
+    driblesCompletos,
+    desarmes,
+    defesas,
+    jogadasCriadas,
     minutosJogados: Math.round(
       (jogosClube + jogosSelecao) * 90 * (0.5 + overall / 200),
     ),
@@ -6723,6 +7487,13 @@ function criarTemporada(
   const ultima = temporadasAnteriores[temporadasAnteriores.length - 1];
   const jogosForaInicio = ultima?.jogosForaProximaTemporada || 0;
 
+  const atributosAnteriores = temporadasAnteriores.length
+    ? normalizarAtributos(
+        temporadasAnteriores[temporadasAnteriores.length - 1].atributos,
+        categoria,
+        idade - 1,
+      )
+    : null;
   const atributos = medirEtapaFootMain("evolucao_atributos", () =>
     evoluirAtributos(
       temporadasAnteriores,
@@ -6731,16 +7502,17 @@ function criarTemporada(
       carreiraAtual.potencial,
     ),
   );
+  const evolucaoIdade = atributosAnteriores
+    ? diferencaAtributos(atributosAnteriores, atributos)
+    : {};
   const familiaridadePosicao = obterFamiliaridadePosicao(
     carreiraAtual,
     posicaoDetalhe,
   );
-  const overall = Math.max(
-    1,
-    Math.round(
-      calcularOverall(categoria, atributos) *
-        (0.94 + 0.0006 * familiaridadePosicao),
-    ),
+  const overall = calcularOverallComFamiliaridade(
+    categoria,
+    atributos,
+    familiaridadePosicao,
   );
   const sim = medirEtapaFootMain("simulacao_partidas_e_competicoes", () =>
     simularTemporadaPorJogo(
@@ -6815,11 +7587,19 @@ function criarTemporada(
     cleanSheets: sim.cleanSheets,
     penaltisDefendidos: sim.penaltisDefendidos,
     penaltisCometidos: sim.penaltisCometidos,
+    driblesCompletos: sim.driblesCompletos,
+    desarmes: sim.desarmes,
+    defesas: sim.defesas,
+    jogadasCriadas: sim.jogadasCriadas,
     minutosJogados: sim.minutosJogados,
     eventos: sim.eventos,
     overall: overall,
     potencial: carreiraAtual.potencial,
     atributos: atributos,
+    familiaridadePosicao,
+    evolucaoAtributos: Object.keys(evolucaoIdade).length
+      ? { idade: evolucaoIdade }
+      : {},
     trofeusColetivos: trofeus.trofeusColetivos,
     trofeusIndividuais: trofeus.trofeusIndividuais,
     base,
@@ -6976,6 +7756,86 @@ async function perguntarDestinoOuAposentadoriaBase(temporada, clubeDestino) {
     document.addEventListener("keydown", aoTeclar);
     overlay.hidden = false;
     btnDestino.focus();
+  });
+}
+
+async function perguntarMudancaPosicao(
+  nomeJogador,
+  posicaoAtual,
+  posicaoNova,
+  ano,
+) {
+  await aguardarCarregamentosFootMain();
+  const overlay = document.getElementById("modal-confirmacao");
+  const tituloEl = document.getElementById("modal-titulo");
+  const mensagemEl = document.getElementById("modal-mensagem");
+  const btnManter = document.getElementById("modal-cancelar");
+  const btnMudar = document.getElementById("modal-confirmar");
+  const opcoesEl = document.getElementById("modal-opcoes-clube");
+  const filtroLiga = document.getElementById("filtro-liga-clube-alvo");
+  const icone = overlay?.querySelector(".modal-icone");
+  const nomeAtual = obterNomePosicao(posicaoAtual);
+  const nomeNova = obterNomePosicao(posicaoNova);
+
+  if (!overlay || !tituloEl || !mensagemEl || !btnManter || !btnMudar) {
+    return Promise.resolve(
+      window.confirm(
+        `${nomeJogador} passou a atuar como ${nomeNova} em ${ano} (antes: ${nomeAtual}). Aceitar a mudança de posição?`,
+      ),
+    );
+  }
+
+  return new Promise((resolve) => {
+    const estadoAnterior = {
+      titulo: tituloEl.textContent,
+      mensagem: mensagemEl.textContent,
+      manter: btnManter.textContent,
+      mudar: btnMudar.textContent,
+      classeMudar: btnMudar.className,
+      icone: icone?.textContent,
+      opcoesOcultas: opcoesEl?.hidden,
+      filtroOculto: filtroLiga?.hidden,
+    };
+    const fechar = (aceitou) => {
+      overlay.hidden = true;
+      btnManter.removeEventListener("click", aoManter);
+      btnMudar.removeEventListener("click", aoMudar);
+      overlay.removeEventListener("click", aoClicarFora);
+      document.removeEventListener("keydown", aoTeclar);
+      tituloEl.textContent = estadoAnterior.titulo;
+      mensagemEl.textContent = estadoAnterior.mensagem;
+      btnManter.textContent = estadoAnterior.manter;
+      btnMudar.textContent = estadoAnterior.mudar;
+      btnMudar.className = estadoAnterior.classeMudar;
+      if (icone) icone.textContent = estadoAnterior.icone;
+      if (opcoesEl) opcoesEl.hidden = estadoAnterior.opcoesOcultas;
+      if (filtroLiga) filtroLiga.hidden = estadoAnterior.filtroOculto;
+      resolve(aceitou);
+    };
+    const aoManter = () => fechar(false);
+    const aoMudar = () => fechar(true);
+    const aoClicarFora = (evento) => {
+      if (evento.target === overlay) fechar(false);
+    };
+    const aoTeclar = (evento) => {
+      if (evento.key === "Escape") fechar(false);
+      else if (evento.key === "Enter") fechar(true);
+    };
+
+    tituloEl.textContent = "Mudança de posição";
+    mensagemEl.textContent = `Em ${ano}, ${nomeJogador} passou a atuar como ${nomeNova} (antes: ${nomeAtual}). Deseja aceitar a mudança? Se recusar, ele permanece como ${nomeAtual}.`;
+    btnManter.textContent = `Manter ${nomeAtual}`;
+    btnMudar.textContent = `Mudar para ${nomeNova}`;
+    btnMudar.className = "modal-btn modal-btn--confirmar modal-btn--promocao";
+    if (icone) icone.textContent = "⚽";
+    if (opcoesEl) opcoesEl.hidden = true;
+    if (filtroLiga) filtroLiga.hidden = true;
+    btnManter.addEventListener("click", aoManter);
+    btnMudar.addEventListener("click", aoMudar);
+    overlay.addEventListener("click", aoClicarFora);
+    document.addEventListener("keydown", aoTeclar);
+    overlay.hidden = false;
+    btnMudar.focus();
   });
 }
 
@@ -7172,6 +8032,19 @@ function obterLimiteDuracaoContrato(idade, idadeLimite) {
 function obterDuracaoContrato(idade, idadeLimite) {
   const anosDisponiveis = obterLimiteDuracaoContrato(idade, idadeLimite);
   return Math.floor(Math.random() * anosDisponiveis) + 1;
+}
+
+// Primeiro contrato profissional (saída da base): no máximo 4 anos.
+function sortearDuracaoPrimeiroContrato(idade, idadeLimite) {
+  const anosDisponiveis = Math.max(
+    1,
+    Math.min(4, obterLimiteDuracaoContrato(idade, idadeLimite)),
+  );
+  return Math.floor(Math.random() * anosDisponiveis) + 1;
+}
+
+function descreverDuracaoContrato(anos) {
+  return `Contrato por ${anos} ${anos === 1 ? "ano" : "anos"}`;
 }
 
 function criarOfertaContrato(
@@ -7558,8 +8431,17 @@ async function escolherContratoParaTemporada(
         historico[historico.length - 1] || null,
         historico,
       );
+      const anosPrimeiroContrato = sortearDuracaoPrimeiroContrato(
+        idade,
+        idadeLimite,
+      );
       const contrato = await confirmarContratoFechado(
-        { ...oferta, rompeContrato: false },
+        {
+          ...oferta,
+          anosContrato: anosPrimeiroContrato,
+          detalheContrato: descreverDuracaoContrato(anosPrimeiroContrato),
+          rompeContrato: false,
+        },
         clubeAtual,
       );
       if (contrato) carreiraAtual.subiuProfissional = true;
@@ -7630,10 +8512,15 @@ async function escolherContratoParaTemporada(
       historico[historico.length - 1] || null,
       historico,
     );
+    const anosPrimeiroContrato = sortearDuracaoPrimeiroContrato(
+      idade,
+      idadeLimite,
+    );
     return confirmarContratoFechado(
       {
         clube: convite.id,
-        anosContrato: convite.anosContrato,
+        anosContrato: anosPrimeiroContrato,
+        detalheContrato: descreverDuracaoContrato(anosPrimeiroContrato),
         rompeContrato: false,
         salarioProposto: convite.salarioProposto,
         valorMercado: convite.valorMercado,
@@ -7663,9 +8550,16 @@ async function escolherContratoParaTemporada(
     carreiraAtual.salarioAtual = Number(ultimaTemporada.salario) || 0;
   }
 
+  const quantidadeOfertas =
+    3 + Math.min(1, Math.max(0, Number(carreiraAtual.ofertasExtras) || 0));
   const clubesOfertados = temporadaInicial
-    ? sortearClubesParaCarreira(3, "", carreiraAtual.clubeAlvo, [])
-    : sortearClubes(3, clubeAtual, carreiraAtual.clubeAlvo, historicoCarreira);
+    ? sortearClubesParaCarreira(quantidadeOfertas, "", carreiraAtual.clubeAlvo, [])
+    : sortearClubes(
+        quantidadeOfertas,
+        clubeAtual,
+        carreiraAtual.clubeAlvo,
+        historicoCarreira,
+      );
   // O modo jogo a jogo pode acrescentar o clube escolhido como preferência,
   // sem perder as três ofertas aleatórias da carreira clássica.
   const clubePrincipalBase = CLUBES_BASE.find(
@@ -8949,6 +9843,7 @@ async function gerar() {
       nacionalidade,
       contratoEscolhido.clube,
     );
+    aplicarBonusDesempenhoTemporada(temporada, carreiraAtual);
     ocultarCarregamentoFootMain();
     temporada.base = ehClubeBase(contratoEscolhido.clube);
     if (temporada.base)
@@ -9380,6 +10275,7 @@ async function simularTudo() {
           clubeAtual,
         ),
       );
+      aplicarBonusDesempenhoTemporada(temporada, carreiraAtual);
       temporada.base = ehClubeBase(clubeAtual);
       temporada.campeaoCopinha =
         temporada.base && temporada.trofeusColetivos.includes("Copinha");

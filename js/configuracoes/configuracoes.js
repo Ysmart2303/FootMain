@@ -15,6 +15,15 @@ const SCHEMA_CONFIG = [
         ]
     },
     {
+        id: "jogadores-especiais",
+        titulo: "Jogadores especiais",
+        icone: "⭐",
+        descricao: "Ysmart, Haydex, Axion e Edi Queixinho não existem no futebol real. Desative para removê-los do jogo. A mudança só vale para a próxima carreira iniciada.",
+        campos: [
+            { caminho: "geral.jogadoresEspeciais", label: "Incluir jogadores especiais nas carreiras", tipo: "checkbox" }
+        ]
+    },
+    {
         id: "multiplicadores",
         titulo: "Multiplicadores",
         icone: "🎚️",
@@ -78,6 +87,24 @@ const SCHEMA_CONFIG = [
             { caminho: "cartoes.fatorMeia",                   label: "Fator — meio-campista",             tipo: "range",  min: 0, max: 3,    passo: 0.05 },
             { caminho: "cartoes.fatorZagueiro",               label: "Fator — zagueiro/lateral",          tipo: "range",  min: 0, max: 3,    passo: 0.05 },
             { caminho: "cartoes.fatorGoleiro",                label: "Fator — goleiro",                   tipo: "range",  min: 0, max: 3,    passo: 0.05 }
+        ]
+    },
+
+    {
+        id: "atributos",
+        titulo: "Atributos",
+        icone: "📊",
+        descricao: "Quanto cada atributo pesa nas jogadas. O atributo de referência é o valor 'neutro': acima dele o jogador rende mais, abaixo rende menos.",
+        campos: [
+            { caminho: "atributos.referencia",             label: "Atributo de referência",             tipo: "number", min: 40, max: 90,    passo: 1 },
+            { caminho: "atributos.influenciaParticipacao", label: "Velocidade → chance de jogar",       tipo: "range",  min: 0, max: 0.01,  passo: 0.001 },
+            { caminho: "atributos.influenciaLesao",        label: "Físico → chance de lesão",           tipo: "range",  min: 0, max: 0.03,  passo: 0.001 },
+            { caminho: "atributos.cleanSheetBase",         label: "Goleiro: clean sheet (base)",        tipo: "range",  min: 0, max: 0.8,   passo: 0.01,  formato: "percentual" },
+            { caminho: "atributos.cleanSheetReflexos",     label: "Goleiro: clean sheet por reflexos",  tipo: "range",  min: 0, max: 0.01,  passo: 0.001 },
+            { caminho: "atributos.cleanSheetDefesa",       label: "Goleiro: clean sheet por defesa",    tipo: "range",  min: 0, max: 0.01,  passo: 0.0005 },
+            { caminho: "atributos.penaltiDefendidoBase",   label: "Goleiro: pênalti defendido (base)",  tipo: "range",  min: 0, max: 0.05,  passo: 0.001, formato: "percentual" },
+            { caminho: "atributos.penaltiCometidoBase",    label: "Goleiro: pênalti cometido (base)",   tipo: "range",  min: 0, max: 0.02,  passo: 0.001, formato: "percentual" },
+            { caminho: "atributos.interceptacaoBase",      label: "Zagueiro: interceptação (base)",     tipo: "range",  min: 0, max: 0.2,   passo: 0.005, formato: "percentual" }
         ]
     },
 ];
@@ -176,6 +203,16 @@ function renderPresets() {
 
 function renderCampo(campo, valor) {
     const idSeguro = campo.caminho.replace(/\./g, "-");
+    if (campo.tipo === "checkbox") {
+        return `
+            <div class="config-campo config-campo--toggle">
+                <label class="config-toggle" for="${idSeguro}">
+                    <input type="checkbox" id="${idSeguro}" data-caminho="${campo.caminho}" ${valor ? "checked" : ""}>
+                    <span class="config-toggle-trilho" aria-hidden="true"></span>
+                    <span class="config-toggle-texto">${campo.label}</span>
+                </label>
+            </div>`;
+    }
     if (campo.tipo === "range") {
         const valorFormatado = formatarValorCampo(valor, campo.passo, campo.formato);
         return `
@@ -315,8 +352,13 @@ function aoAlterarCampo(evento) {
     if (!input) return;
 
     const caminho = input.dataset.caminho;
-    let valor = input.type === "range" ? parseFloat(input.value) : Number(input.value);
-    if (!Number.isFinite(valor)) return;
+    let valor;
+    if (input.type === "checkbox") {
+        valor = input.checked;
+    } else {
+        valor = input.type === "range" ? parseFloat(input.value) : Number(input.value);
+        if (!Number.isFinite(valor)) return;
+    }
     if (caminho === "geral.limiteRompimentosContrato") {
         valor = Math.max(0, Math.min(10, Math.floor(valor)));
         input.value = String(valor);

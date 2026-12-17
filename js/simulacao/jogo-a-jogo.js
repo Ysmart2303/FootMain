@@ -766,7 +766,6 @@
   }
 
   let estado = null;
-  let salvamentoCompacto = false;
   let avisoArmazenamentoExibido = false;
   let simulandoCarreira = false;
   let bloqueioAcoesPartida = false;
@@ -1735,31 +1734,19 @@
           ? "go"
           : "zag";
     const pontuacao =
-      categoria === "go"
-        ? defesas * 0.45 +
-          jogosSemSofrer * 0.55 +
-          porJogo("reposicao") * 0.25 +
-          assistencias * 0.35 +
-          vitorias * 0.18
-        : categoria === "zag"
-          ? desarmes * 0.35 +
-            jogosSemSofrer * 0.45 +
-            porJogo("passe") * 0.3 +
-            (gols + assistencias) * 0.3 +
-            vitorias * 0.18
-          : categoria === "me"
-            ? porJogo("passe") * 0.75 +
-              porJogo("drible") * 0.45 +
-              desarmes * 0.3 +
-              assistencias * 0.55 +
-              gols * 0.25 +
-              vitorias * 0.18
-            : gols * 0.7 +
-              assistencias * 0.55 +
-              desarmes * 0.2 +
-              porJogo("drible") * 0.65 +
-              porJogo("passe") * 0.25 +
-              vitorias * 0.18;
+      typeof calcularPontuacaoDesempenho === "function"
+        ? calcularPontuacaoDesempenho(categoria, {
+            gols,
+            assistencias,
+            desarmes,
+            defesas,
+            jogosSemSofrer,
+            passe: porJogo("passe"),
+            drible: porJogo("drible"),
+            reposicao: porJogo("reposicao"),
+            vitorias,
+          })
+        : 0;
     return { categoria, pontuacao };
   }
   function aplicarDesempenhoPosicional(temporada) {
@@ -1770,41 +1757,88 @@
       desempenho,
       estado.estatisticas,
     );
-    const aumento = pontuacao >= 1.2 ? 2 : pontuacao >= 0.45 ? 1 : 0;
-    const atributosPrincipais = {
-      go: ["reflexos", "fisico", "defesa", "passe"],
-      zag: ["defesa", "fisico", "velocidade", "passe"],
-      me: ["passe", "drible", "finalizacao", "velocidade", "defesa", "fisico"],
-      ata: ["finalizacao", "drible", "velocidade", "passe", "fisico"],
-    }[categoria];
-    const atributos = { ...(estado.atributos || temporada.atributos || {}) };
     const carreira =
       typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : {};
-    atributosPrincipais.forEach((chave) => {
-      let teto = 99;
-      if (
-        typeof obterModificadorPotencial === "function" &&
-        Number(carreira.potencial) > 0
-      ) {
-        teto = Math.min(
-          99,
-          Math.round(
-            carreira.potencial * obterModificadorPotencial(chave, categoria),
-          ),
-        );
-      }
-      atributos[chave] = Math.min(
-        teto,
-        (Number(atributos[chave]) || 1) + aumento,
-      );
-    });
+    const aumentoDesempenho = pontuacao >= 1.2 ? 2 : pontuacao >= 0.45 ? 1 : 0;
+    const aumentoTreino = servicoPatrimonioAtivo(
+      carreira,
+      "preparadorFisico",
+    )
+      ? 2
+      : 0;
+    const atributosPrincipais =
+      (typeof ATRIBUTOS_PRINCIPAIS_POSICAO === "object"
+        ? ATRIBUTOS_PRINCIPAIS_POSICAO[categoria]
+        : null) || [];
+    const baseAtributos =
+      typeof normalizarAtributos === "function"
+        ? normalizarAtributos(
+            estado.atributos || temporada.atributos,
+            categoria,
+            estado.idade,
+          )
+        : { ...(estado.atributos || temporada.atributos || {}) };
+    const aplicarVariacoes =
+      typeof aplicarVariacoesAtributos === "function"
+        ? aplicarVariacoesAtributos
+        : (atributos) => atributos;
+    const registrar =
+      typeof registrarEvolucaoAtributos === "function"
+        ? registrarEvolucaoAtributos
+        : () => {};
+    const diferenca =
+      typeof diferencaAtributos === "function"
+        ? diferencaAtributos
+        : () => ({});
+
+    const variacoesDesempenho = Object.fromEntries(
+      atributosPrincipais.map((chave) => [chave, aumentoDesempenho]),
+    );
+    const comDesempenho = aplicarVariacoes(
+      baseAtributos,
+      categoria,
+      carreira.potencial,
+      variacoesDesempenho,
+    );
+    registrar(
+      temporada,
+      "desempenho",
+      diferenca(baseAtributos, comDesempenho),
+    );
+
+    const variacoesTreino = Object.fromEntries(
+      atributosPrincipais.map((chave) => [chave, aumentoTreino]),
+    );
+    const chaveTreino =
+      typeof ATRIBUTOS_NOMES === "object" &&
+      ATRIBUTOS_NOMES[carreira.treinoFocado]
+        ? carreira.treinoFocado
+        : "";
+    if (
+      chaveTreino &&
+      servicoPatrimonioAtivo(carreira, "treinoFocado")
+    ) {
+      variacoesTreino[chaveTreino] = (variacoesTreino[chaveTreino] || 0) + 1;
+    }
+    const atributos = aplicarVariacoes(
+      comDesempenho,
+      categoria,
+      carreira.potencial,
+      variacoesTreino,
+    );
+    registrar(temporada, "treino", diferenca(comDesempenho, atributos));
+
+    const familiaridade =
+      typeof obterFamiliaridadePosicao === "function"
+        ? obterFamiliaridadePosicao(carreira, estado.posicao || categoria)
+        : 100;
     const overallBase =
       typeof calcularOverall === "function" && estado.atributos
         ? calcularOverall(categoria, estado.atributos)
         : Number(estado.overall) || Number(temporada.overall) || 0;
     const overall =
-      typeof calcularOverall === "function"
-        ? calcularOverall(categoria, atributos)
+      typeof calcularOverallComFamiliaridade === "function"
+        ? calcularOverallComFamiliaridade(categoria, atributos, familiaridade)
         : overallBase;
     estado.atributos = atributos;
     estado.overall = overall;
@@ -1930,7 +1964,12 @@
         Number(carreira?.anoInicial) ||
         Number(temporadas[0]?.ano) ||
         Number(estado?.ano);
-      if (anoSalvo) campo.value = String(limitarAnoInicial(anoSalvo));
+      const anoJogadorReal = Math.floor(
+        Number(carreira?.realPlayer?.anoInicio),
+      );
+      if (Number.isFinite(anoJogadorReal) && anoJogadorReal > 0) {
+        campo.value = String(anoJogadorReal);
+      } else if (anoSalvo) campo.value = String(limitarAnoInicial(anoSalvo));
     }
     campo.disabled = carreiraAtiva;
   }
@@ -2135,6 +2174,32 @@
     );
   }
 
+  function formatarMinutoPartida(minuto) {
+    const m = Math.max(0, Math.min(90, Math.floor(Number(minuto) || 0)));
+    return m <= 45 ? `1T ${m}'` : `2T ${m - 45}'`;
+  }
+
+  function minutosPorConfianca(relacaoTreinador) {
+    const relacao = Math.max(0, Math.min(100, Number(relacaoTreinador) || 0));
+    if (relacao < 20) return 10;
+    if (relacao < 35) return 30;
+    if (relacao < 50) return 45;
+    if (relacao < 65) return 60;
+    if (relacao < 80) return 75;
+    return 90;
+  }
+
+  function calcularJanelaMinutosJogador(relacaoTreinador, titular = true) {
+    const minutosBase = minutosPorConfianca(relacaoTreinador);
+    const minutos = titular ? minutosBase : Math.min(45, minutosBase);
+    return {
+      inicio: titular ? 0 : 90 - minutos,
+      fim: titular ? minutos : 90,
+      minutos,
+      titular,
+    };
+  }
+
   function atualizarRelacaoComPartida(
     participou,
     gols,
@@ -2228,6 +2293,7 @@
     golsCasa,
     golsFora,
     participacaoForcada = null,
+    minutosForcados = null,
   ) {
     const pos = String(estado.posicao || "CA").toUpperCase();
     const forcaTime = forcaClube(meuClube);
@@ -2258,11 +2324,26 @@
     if (!participou)
       return {
         participou: false,
+        minutos: 0,
         gols: 0,
         assistencias: 0,
         amarelo: 0,
         vermelho: 0,
       };
+    const chanceTitular = Number(partida?.chanceTitularJogador);
+    const janelaMinutos = minutosForcados
+      ? {
+          minutos: Math.max(
+            1,
+            Math.min(90, Math.floor(Number(minutosForcados)) || 90),
+          ),
+        }
+      : calcularJanelaMinutosJogador(
+          relacaoTreinador,
+          Math.random() <
+            (Number.isFinite(chanceTitular) ? chanceTitular : 0.5),
+        );
+    const fatorMinutos = janelaMinutos.minutos / 90;
     const golsEquipe = partida.casa ? golsCasa : golsFora;
     const rel = Math.max(
       0.65,
@@ -2281,7 +2362,7 @@
             : pos === "GOL"
               ? 0.001
               : 0.09;
-    const gols = sortearPoisson(baseGol * rel);
+    const gols = sortearPoisson(baseGol * rel * fatorMinutos);
     const baseAssist = ["ME", "MC", "MD"].includes(pos)
       ? 0.58
       : ["PE", "PD"].includes(pos)
@@ -2291,7 +2372,7 @@
           : pos === "GOL"
             ? 0.001
             : 0.2;
-    const assistencias = sortearPoisson(baseAssist * rel);
+    const assistencias = sortearPoisson(baseAssist * rel * fatorMinutos);
     const cfg = typeof getConfig === "function" ? getConfig() : {};
     const cartoes = cfg.cartoes || {};
     const categoria = ["PE", "CA", "PD"].includes(pos)
@@ -2311,10 +2392,13 @@
       0,
       Math.min(1, Number(cartoes.chanceDoisAmarelosMesmoJogo ?? 0.02)),
     );
-    const recebeuAmarelo = Math.random() < amareloBase * fatorPosicao;
+    const fatorTempoCartao = Math.max(0.2, fatorMinutos);
+    const recebeuAmarelo =
+      Math.random() < amareloBase * fatorPosicao * fatorTempoCartao;
     const segundo = recebeuAmarelo && Math.random() < segundoAmarelo;
     const amarelo = (recebeuAmarelo ? 1 : 0) + (segundo ? 1 : 0);
-    const vermelhoDireto = !segundo && Math.random() < vermelhoBase;
+    const vermelhoDireto =
+      !segundo && Math.random() < vermelhoBase * fatorTempoCartao;
     const vermelho = segundo || vermelhoDireto ? 1 : 0;
     const motmChance = Math.min(
       0.78,
@@ -2326,6 +2410,7 @@
     const motm = Math.random() < motmChance;
     return {
       participou: true,
+      minutos: janelaMinutos.minutos,
       gols,
       assistencias,
       amarelo,
@@ -2623,8 +2708,14 @@
     };
   }
 
+  const CHAVES_CACHE_NAO_PERSISTIDAS = new Set([
+    "jogadoresDistribuicaoColetiva",
+    "resultadosColetivosTemporada",
+  ]);
+
   function serializarEstadoCompacto() {
     return JSON.stringify(estado, (chave, valor) => {
+      if (CHAVES_CACHE_NAO_PERSISTIDAS.has(chave)) return undefined;
       if (
         chave !== "rankingGlobalOutrasLigas" ||
         !valor ||
@@ -2656,39 +2747,19 @@
       "salvamento_jogo_a_jogo",
     );
     try {
-      const conteudo = salvamentoCompacto
-        ? serializarEstadoCompacto()
-        : JSON.stringify(estado);
+      const conteudo = serializarEstadoCompacto();
       if (localStorage.getItem(KEY) !== conteudo) {
         localStorage.setItem(KEY, conteudo);
       }
       avisoArmazenamentoExibido = false;
     } catch (e) {
-      if (!ehErroDeQuota(e)) {
-        console.error("Não foi possível salvar a carreira beta", e);
-        finalizarMedicao?.();
-        return;
-      }
-      try {
-        const conteudoCompacto = serializarEstadoCompacto();
-        if (localStorage.getItem(KEY) !== conteudoCompacto) {
-          localStorage.setItem(KEY, conteudoCompacto);
-        }
-        salvamentoCompacto = true;
-        avisoArmazenamentoExibido = false;
-      } catch (erroCompacto) {
-        console.error(
-          "Não foi possível salvar a carreira beta mesmo após reduzir o cache de ranking",
-          erroCompacto,
-          e,
+      console.error("Não foi possível salvar a carreira beta", e);
+      if (ehErroDeQuota(e) && !avisoArmazenamentoExibido) {
+        informar(
+          "O armazenamento do navegador está cheio. A carreira não pôde ser salva; libere espaço nos dados deste site e tente novamente.",
+          true,
         );
-        if (!avisoArmazenamentoExibido) {
-          informar(
-            "O armazenamento do navegador está cheio. A carreira não pôde ser salva; libere espaço nos dados deste site e tente novamente.",
-            true,
-          );
-          avisoArmazenamentoExibido = true;
-        }
+        avisoArmazenamentoExibido = true;
       }
     }
     finalizarMedicao?.();
@@ -2719,6 +2790,7 @@
         };
         estado.estatisticas = {
           jogos: 0,
+          minutosJogados: 0,
           gols: 0,
           assistencias: 0,
           jogosClube: 0,
@@ -5031,14 +5103,14 @@
       informar("Selecione a posição do jogador no perfil principal.", true);
       return;
     }
-    const nome =
+    let nome =
       (typeof normalizarNome === "function"
         ? normalizarNome($("nome").value)
         : $("nome").value.trim()) ||
       carreira.nome ||
       "Jogador";
-    const posicao = posRadio.id.toUpperCase();
-    const nacionalidade =
+    let posicao = posRadio.id.toUpperCase();
+    let nacionalidade =
       $("nacionalidade")?.value || carreira.nacionalidade || "";
     const historicoCompleto =
       typeof lerHistorico === "function" ? lerHistorico() : [];
@@ -5064,7 +5136,18 @@
             .toLocaleLowerCase("pt-BR") === nomeNormalizado,
       );
     }
+    const jogadorReal =
+      carreira.realPlayer && typeof carreira.realPlayer === "object"
+        ? carreira.realPlayer
+        : null;
+    const clubeJogadorReal = jogadorReal
+      ? obterClube(jogadorReal.clube)?.id || ""
+      : "";
     if (!historicoCarreira.length) {
+      carreira.jogadoresEspeciais =
+        typeof getConfig === "function"
+          ? getConfig()?.geral?.jogadoresEspeciais !== false
+          : true;
       carreira.clube = "";
       carreira.subiuProfissional = false;
       carreira.posicaoInicial = posicao;
@@ -5078,6 +5161,23 @@
         reiniciarContratoCarreira(carreira);
       else carreira.anosContratoRestantes = 0;
     }
+    if (jogadorReal) {
+      nome = jogadorReal.nome || nome;
+      nacionalidade = jogadorReal.nacionalidade || "";
+      carreira.subiuProfissional = true;
+      posicao =
+        (typeof mapearPosicaoJogadorReal === "function"
+          ? mapearPosicaoJogadorReal(jogadorReal.posicao)
+          : "") || posicao;
+      if (!historicoCarreira.length) {
+        carreira.posicaoInicial = posicao;
+        carreira.posicaoAtual = posicao;
+        carreira.posicaoDetalhe = posicao;
+        carreira.posicao = POSICOES_CAMPO[posicao]?.nome || posicao;
+        carreira.familiaridadePosicoes = { [posicao]: 100 };
+        carreira.familiaridadePosicao = 100;
+      }
+    }
     let ultimaTemporada = historicoCarreira[historicoCarreira.length - 1];
     if (ultimaTemporada?.lesaoCarreira) {
       informar(
@@ -5087,7 +5187,7 @@
       return;
     }
     const idadeInformada = Math.max(16, Number($("idade").value) || 18);
-    const idade = ultimaTemporada
+    let idade = ultimaTemporada
       ? Number(ultimaTemporada.idade) + 1
       : idadeInformada;
     const ano = ultimaTemporada
@@ -5095,6 +5195,18 @@
         ? proximoAno(historicoCarreira)
         : Number(ultimaTemporada.ano) + 1
       : Number(typeof ANO_INICIAL !== "undefined" ? ANO_INICIAL : 2026) || 2026;
+    if (jogadorReal && historicoCarreira.length) {
+      posicao =
+        normalizarPosicaoDetalhada(
+          carreira.posicaoAtual || carreira.posicaoDetalhe || carreira.posicao,
+        ) || posicao;
+      posicao = await resolverMudancaPosicaoJogadorReal(
+        carreira,
+        jogadorReal,
+        ano,
+        posicao,
+      );
+    }
     let overall = Math.max(
       1,
       Math.min(
@@ -5103,7 +5215,7 @@
           Number(typeof OVERALL_PADRAO !== "undefined" ? OVERALL_PADRAO : 50),
       ),
     );
-    const idadeLimite = ultimaTemporada
+    let idadeLimite = ultimaTemporada
       ? Math.min(50, Number(carreira.idadeLimite) ||
         (typeof obterIdadeLimite === "function" ? obterIdadeLimite() : 40)
       )
@@ -5115,6 +5227,19 @@
               40,
           )),
         );
+    if (jogadorReal && !ultimaTemporada) {
+      idade = Math.max(
+        16,
+        ano - Math.floor(Number(jogadorReal.anoNascimento)),
+      );
+      idadeLimite = Math.max(
+        1,
+        Math.min(
+          50,
+          Math.floor(Number(jogadorReal.idadeLimite)) || idadeLimite,
+        ),
+      );
+    }
     if (!ultimaTemporada && !idadeInicialDentroDoLimite(idade, idadeLimite))
       return;
     if (idade > idadeLimite) {
@@ -5174,8 +5299,12 @@
         );
         contratoEscolhido = {
           ...contratoEscolhido,
+          anosContrato: sortearDuracaoPrimeiroContrato(idade, idadeLimite),
           clube: contratoEscolhido.clube || contratoEscolhido.id || "",
         };
+        contratoEscolhido.detalheContrato = descreverDuracaoContrato(
+          contratoEscolhido.anosContrato,
+        );
         clubeId = contratoEscolhido.clube;
         carreira.clube = clubeId;
         carreira.subiuProfissional = true;
@@ -5188,7 +5317,8 @@
       } else if (
         temporadaInicial &&
         simulandoCarreira &&
-        carreira.subiuProfissional
+        carreira.subiuProfissional &&
+        !jogadorReal
       ) {
         const clubesOfertados = sortearClubesParaCarreira(
           3,
@@ -5221,8 +5351,12 @@
         );
         contratoEscolhido = {
           ...contratoEscolhido,
+          anosContrato: sortearDuracaoPrimeiroContrato(idade, idadeLimite),
           clube: contratoEscolhido.clube || contratoEscolhido.id || "",
         };
+        contratoEscolhido.detalheContrato = descreverDuracaoContrato(
+          contratoEscolhido.anosContrato,
+        );
         clubeId = contratoEscolhido.clube;
         carreira.clube = clubeId;
         carreira.anosContratoRestantes = Math.max(
@@ -5230,6 +5364,35 @@
           Number(contratoEscolhido.anosContrato) || 0,
         );
         carreira.salarioAtual = Number(contratoEscolhido.salarioProposto) || 0;
+      } else if (temporadaInicial && jogadorReal && clubeJogadorReal) {
+        contratoEscolhido = criarOfertaContrato(
+          obterClube(clubeJogadorReal),
+          idade,
+          idadeLimite,
+          ultimaTemporada,
+          historicoCarreira,
+        );
+        const anosPrimeiroContrato = obterDuracaoPrimeiroContratoJogadorReal(
+          jogadorReal,
+          idade,
+          idadeLimite,
+        );
+        contratoEscolhido = {
+          ...contratoEscolhido,
+          anosContrato: anosPrimeiroContrato,
+          detalheContrato: descreverDuracaoContrato(anosPrimeiroContrato),
+          clube:
+            contratoEscolhido.clube || contratoEscolhido.id || clubeJogadorReal,
+        };
+        clubeId = contratoEscolhido.clube;
+        carreira.clube = clubeId;
+        carreira.subiuProfissional = true;
+        carreira.anosContratoRestantes = Math.max(
+          0,
+          Number(contratoEscolhido.anosContrato) || 1,
+        );
+        carreira.salarioAtual =
+          Number(contratoEscolhido.salarioProposto) || 0;
       } else if (temporadaInicial) {
         contratoEscolhido = await escolherContratoParaTemporada(
           ultimaTemporada?.clube || carreira.clube,
@@ -5506,6 +5669,7 @@
         desempenhoPosicional: desempenhoPosicionalInicial(),
         estatisticas: {
           jogos: 0,
+          minutosJogados: 0,
           gols: 0,
           assistencias: 0,
           jogosClube: 0,
@@ -5583,8 +5747,13 @@
         typeof getConfig === "function"
           ? Number(getConfig()?.geral?.anoInicial)
           : Number(typeof ANO_INICIAL !== "undefined" ? ANO_INICIAL : 2026);
-      const anoInformado = campoAnoInicial?.value || configAno;
-      ANO_INICIAL = limitarAnoInicial(anoInformado, configAno || 2026);
+      const anoJogadorReal = Math.floor(Number(carreira.realPlayer?.anoInicio));
+      if (Number.isFinite(anoJogadorReal) && anoJogadorReal > 0) {
+        ANO_INICIAL = anoJogadorReal;
+      } else {
+        const anoInformado = campoAnoInicial?.value || configAno;
+        ANO_INICIAL = limitarAnoInicial(anoInformado, configAno || 2026);
+      }
       carreira.anoInicial = ANO_INICIAL;
     } else {
       const anoSalvo =
@@ -5629,8 +5798,11 @@
       carreira.rompimentosContratoUsados = 0;
       carreira.salarioAtual = 0;
       carreira.saldo = 0;
+      carreira.patrimonio = normalizarPatrimonioCarreira(null);
+      carreira.ofertasExtras = 0;
       carreira.clubeQualificado = "";
       carreira.competicoesQualificadas = [];
+      carreira.realPlayer = null;
       carreira.aposentadoriaSelecao = false;
       carreira.aposentadoriaVoluntaria = false;
       estado = null;
@@ -6010,6 +6182,7 @@
   }
 
   const cacheNomesElencoPorAno = new Map();
+  const cacheAuxNomesElencoPorAno = new Map();
 
   function normalizarNomeElenco(nome) {
     return String(nome || "")
@@ -6026,14 +6199,22 @@
 
   function obterNomeFicticio(clubeId, indiceJogador, ano = estado?.ano) {
     const anoTemporada = Number(ano) || 0;
+    let aux = cacheAuxNomesElencoPorAno.get(anoTemporada);
     if (!cacheNomesElencoPorAno.has(anoTemporada)) {
       const combinacoes = NOMES_JOGADORES_LIGA.flatMap((nome) =>
         SOBRENOMES_JOGADORES_LIGA.map((sobrenome) => `${nome} ${sobrenome}`),
+      );
+      const combinacoesNorm = combinacoes.map((nome) =>
+        normalizarNomeElenco(nome),
+      );
+      const combinacoesPrimeiro = combinacoesNorm.map(
+        (nome) => nome.split(" ")[0] || "",
       );
       const usados = new Set([
         ...JOGADORES_REAIS.map((jogador) => normalizarNomeElenco(jogador.nome)),
         normalizarNomeElenco(estado?.nome),
       ]);
+      const primeirosPorClube = new Map();
       const nomes = new Map();
       const clubes = clubesDisponiveis()
         .filter((clube) => clube.tipo !== "base")
@@ -6048,25 +6229,32 @@
         }
         POSICOES_ELENCO_LIGA.forEach((_, indice) => {
           let tentativa = (base + indice * 977) % combinacoes.length;
-          let nome = combinacoes[tentativa];
           while (
-            usados.has(normalizarNomeElenco(nome)) ||
-            primeirosNomesUsados.has(primeiroNomeElenco(nome))
+            usados.has(combinacoesNorm[tentativa]) ||
+            primeirosNomesUsados.has(combinacoesPrimeiro[tentativa])
           ) {
             tentativa = (tentativa + 1) % combinacoes.length;
-            nome = combinacoes[tentativa];
           }
-          usados.add(normalizarNomeElenco(nome));
-          primeirosNomesUsados.add(primeiroNomeElenco(nome));
-          nomes.set(`${clube.id}:${indice}`, nome);
+          usados.add(combinacoesNorm[tentativa]);
+          primeirosNomesUsados.add(combinacoesPrimeiro[tentativa]);
+          nomes.set(`${clube.id}:${indice}`, combinacoes[tentativa]);
         });
+        primeirosPorClube.set(clube.id, primeirosNomesUsados);
       });
 
+      aux = {
+        combinacoes,
+        combinacoesNorm,
+        combinacoesPrimeiro,
+        usados,
+        primeirosPorClube,
+      };
+      cacheAuxNomesElencoPorAno.set(anoTemporada, aux);
       cacheNomesElencoPorAno.set(anoTemporada, nomes);
       while (cacheNomesElencoPorAno.size > 4) {
-        cacheNomesElencoPorAno.delete(
-          cacheNomesElencoPorAno.keys().next().value,
-        );
+        const chaveAntiga = cacheNomesElencoPorAno.keys().next().value;
+        cacheNomesElencoPorAno.delete(chaveAntiga);
+        cacheAuxNomesElencoPorAno.delete(chaveAntiga);
       }
     }
 
@@ -6074,19 +6262,18 @@
     const chave = `${clubeId}:${indiceJogador}`;
     if (nomes.has(chave)) return nomes.get(chave);
 
-    const combinacoes = NOMES_JOGADORES_LIGA.flatMap((nome) =>
-      SOBRENOMES_JOGADORES_LIGA.map((sobrenome) => `${nome} ${sobrenome}`),
-    );
-    const usados = new Set([
-      ...JOGADORES_REAIS.map((jogador) => normalizarNomeElenco(jogador.nome)),
-      normalizarNomeElenco(estado?.nome),
-      ...[...nomes.values()].map(normalizarNomeElenco),
-    ]);
-    const primeirosNomesEquipe = new Set(
-      [...nomes.entries()]
-        .filter(([nomeChave]) => nomeChave.startsWith(`${clubeId}:`))
-        .map(([, nome]) => primeiroNomeElenco(nome)),
-    );
+    const {
+      combinacoes,
+      combinacoesNorm,
+      combinacoesPrimeiro,
+      usados,
+      primeirosPorClube,
+    } = aux;
+    let primeirosNomesEquipe = primeirosPorClube.get(clubeId);
+    if (!primeirosNomesEquipe) {
+      primeirosNomesEquipe = new Set();
+      primeirosPorClube.set(clubeId, primeirosNomesEquipe);
+    }
     if (clubeId === estado?.clubeId) {
       const primeiroNomeUsuario = primeiroNomeElenco(estado?.nome);
       if (primeiroNomeUsuario) primeirosNomesEquipe.add(primeiroNomeUsuario);
@@ -6094,13 +6281,14 @@
     let tentativa =
       hashIdentificador(`${anoTemporada}:${chave}`) % combinacoes.length;
     for (let indice = 0; indice < combinacoes.length; indice++) {
-      const nome = combinacoes[tentativa];
       if (
-        !usados.has(normalizarNomeElenco(nome)) &&
-        !primeirosNomesEquipe.has(primeiroNomeElenco(nome))
+        !usados.has(combinacoesNorm[tentativa]) &&
+        !primeirosNomesEquipe.has(combinacoesPrimeiro[tentativa])
       ) {
-        nomes.set(chave, nome);
-        return nome;
+        nomes.set(chave, combinacoes[tentativa]);
+        usados.add(combinacoesNorm[tentativa]);
+        primeirosNomesEquipe.add(combinacoesPrimeiro[tentativa]);
+        return combinacoes[tentativa];
       }
       tentativa = (tentativa + 1) % combinacoes.length;
     }
@@ -6628,6 +6816,39 @@
     "real-madrid",
   ];
 
+  function obterDuracaoPrimeiroContratoJogadorReal(
+    jogadorReal,
+    idade,
+    idadeLimite,
+  ) {
+    const cadastro = JOGADORES_REAIS.find(
+      (item) => item.id === jogadorReal?.id,
+    );
+    const anoInicio =
+      Math.floor(Number(jogadorReal?.anoInicio)) ||
+      Math.floor(Number(cadastro?.anoInicioProfissional));
+    const periodos = Array.isArray(cadastro?.clubesHistoricos)
+      ? cadastro.clubesHistoricos
+      : [];
+    const primeiro =
+      periodos.find(
+        (periodo) =>
+          anoInicio >= Number(periodo.inicio) &&
+          anoInicio <= Number(periodo.fim),
+      ) || periodos[0];
+    const anoFim = Math.floor(Number(primeiro?.fim));
+    if (anoInicio && Number.isFinite(anoFim) && anoFim > anoInicio) {
+      return Math.max(
+        1,
+        Math.min(
+          obterLimiteDuracaoContrato(idade, idadeLimite),
+          anoFim - anoInicio,
+        ),
+      );
+    }
+    return sortearDuracaoPrimeiroContrato(idade, idadeLimite);
+  }
+
   function clubeJogadorRealNaTemporada(jogador, ano) {
     const anoAposentadoria = jogador.anoNascimento + jogador.idadeAposentadoria;
     const anoInicioProfissional =
@@ -6672,6 +6893,26 @@
   // Índice anual: antes, cada clube percorria JOGADORES_REAIS inteiro.
   // Ao montar o ranking mundial isso repetia o mesmo trabalho dezenas de vezes.
   const cacheJogadoresReaisPorAno = new Map();
+
+  function obterDadosJogadoresReaisDaCarreira() {
+    let carreira = null;
+    try {
+      carreira =
+        typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : null;
+    } catch {
+      carreira = null;
+    }
+    const incluirEspeciais = carreira?.jogadoresEspeciais !== false;
+    const jogadores =
+      typeof filtrarJogadoresReaisEspeciais === "function"
+        ? filtrarJogadoresReaisEspeciais(JOGADORES_REAIS, incluirEspeciais)
+        : JOGADORES_REAIS;
+    return {
+      idControlado: carreira?.realPlayer?.id || "",
+      incluirEspeciais,
+      jogadores,
+    };
+  }
 
   function obterHistoricoPosicoesJogadorReal(jogador) {
     const cadastrado = Array.isArray(jogador?.historicoPosicoes)
@@ -6720,13 +6961,125 @@
     ).toUpperCase();
   }
 
+  function registrarRecusaMudancaPosicao(carreira, chave) {
+    if (!carreira?.realPlayer) return;
+    const recusadas = Array.isArray(carreira.realPlayer.posicoesRecusadas)
+      ? carreira.realPlayer.posicoesRecusadas
+      : [];
+    if (!recusadas.includes(chave)) {
+      carreira.realPlayer.posicoesRecusadas = [...recusadas, chave].slice(-12);
+    }
+  }
+
+  function aplicarMudancaPosicaoJogadorReal(carreira, novaPosicao, ano) {
+    const posicao = normalizarPosicaoDetalhada(novaPosicao);
+    if (!posicao) return;
+    const posicaoAtual = normalizarPosicaoDetalhada(
+      carreira.posicaoAtual || carreira.posicaoDetalhe || carreira.posicao,
+    );
+    const anoTemporada = Math.floor(Number(ano)) || 0;
+    const historico = normalizarHistoricoPosicoes(
+      carreira.historicoPosicoes,
+    );
+    const ultimo = historico[historico.length - 1];
+    if (ultimo && ultimo.posicao === posicao) {
+      ultimo.anoFim = null;
+    } else if (anoTemporada) {
+      if (ultimo)
+        ultimo.anoFim = Math.max(ultimo.anoInicio, anoTemporada - 1);
+      historico.push({ posicao, anoInicio: anoTemporada, anoFim: null });
+    }
+    carreira.posicaoInicial =
+      normalizarPosicaoDetalhada(carreira.posicaoInicial) ||
+      posicaoAtual ||
+      posicao;
+    carreira.posicaoAtual = posicao;
+    carreira.posicaoDetalhe = posicao;
+    carreira.posicao = obterNomePosicao(posicao);
+    carreira.historicoPosicoes = historico;
+    carreira.familiaridadePosicoes =
+      carreira.familiaridadePosicoes &&
+      typeof carreira.familiaridadePosicoes === "object"
+        ? carreira.familiaridadePosicoes
+        : {};
+    if (!Number.isFinite(Number(carreira.familiaridadePosicoes[posicao]))) {
+      carreira.familiaridadePosicoes[posicao] = 45;
+    }
+    carreira.familiaridadePosicao = Math.max(
+      0,
+      Math.min(
+        100,
+        Math.round(Number(carreira.familiaridadePosicoes[posicao]) || 45),
+      ),
+    );
+  }
+
+  async function resolverMudancaPosicaoJogadorReal(
+    carreira,
+    jogadorReal,
+    ano,
+    posicaoAtual,
+  ) {
+    const cadastro = JOGADORES_REAIS.find(
+      (item) => item.id === jogadorReal?.id,
+    );
+    if (!cadastro) return posicaoAtual;
+    const posicaoNova =
+      typeof mapearPosicaoJogadorReal === "function"
+        ? mapearPosicaoJogadorReal(
+            obterPosicaoJogadorRealNaTemporada(cadastro, ano),
+          )
+        : "";
+    if (!posicaoNova || posicaoNova === posicaoAtual) return posicaoAtual;
+    const registro = obterHistoricoPosicoesJogadorReal(cadastro).find(
+      (item) =>
+        Number(ano) >= Number(item.anoInicio) &&
+        (item.anoFim == null || Number(ano) <= Number(item.anoFim)),
+    );
+    const chave = `${Number(registro?.anoInicio) || Number(ano)}:${posicaoNova}`;
+    const recusadas = Array.isArray(carreira.realPlayer?.posicoesRecusadas)
+      ? carreira.realPlayer.posicoesRecusadas
+      : [];
+    if (recusadas.includes(chave)) return posicaoAtual;
+    const aceitou = simulandoCarreira
+      ? true
+      : typeof perguntarMudancaPosicao === "function"
+        ? await perguntarMudancaPosicao(
+            jogadorReal.nome,
+            posicaoAtual,
+            posicaoNova,
+            Number(ano),
+          )
+        : window.confirm(
+            `${jogadorReal.nome} passou a atuar como ${obterNomePosicao(posicaoNova)} (antes: ${obterNomePosicao(posicaoAtual)}). Aceitar a mudança?`,
+          );
+    if (!aceitou) {
+      registrarRecusaMudancaPosicao(carreira, chave);
+      return posicaoAtual;
+    }
+    aplicarMudancaPosicaoJogadorReal(carreira, posicaoNova, ano);
+    if (!simulandoCarreira && typeof informar === "function") {
+      informar(
+        `${jogadorReal.nome} mudou de posição: agora atua como ${obterNomePosicao(posicaoNova)}.`,
+      );
+    }
+    return posicaoNova;
+  }
+
   function obterJogadoresReaisDoClube(clubeId, ano) {
     const anoNumerico = Number(ano);
-    let indiceAno = cacheJogadoresReaisPorAno.get(anoNumerico);
+    const {
+      idControlado,
+      incluirEspeciais,
+      jogadores: jogadoresReais,
+    } = obterDadosJogadoresReaisDaCarreira();
+    const chaveCache = `${anoNumerico}:${idControlado}:${incluirEspeciais}`;
+    let indiceAno = cacheJogadoresReaisPorAno.get(chaveCache);
 
     if (!indiceAno) {
       const porNome = new Map();
-      JOGADORES_REAIS.forEach((jogador) => {
+      jogadoresReais.forEach((jogador) => {
+        if (jogador.id === idControlado) return;
         const clubeTemporada = clubeJogadorRealNaTemporada(
           jogador,
           anoNumerico,
@@ -6775,7 +7128,7 @@
         });
       });
 
-      cacheJogadoresReaisPorAno.set(anoNumerico, indiceAno);
+      cacheJogadoresReaisPorAno.set(chaveCache, indiceAno);
       // Evita acumular índices de muitos anos em carreiras longas.
       while (cacheJogadoresReaisPorAno.size > 2) {
         cacheJogadoresReaisPorAno.delete(
@@ -6790,7 +7143,10 @@
   function obterJogadoresReaisDaSelecao(selecaoId, ano, jogadorUsuario = null) {
     const anoAtual = Number(ano);
     const porNome = new Map();
-    JOGADORES_REAIS.forEach((jogador) => {
+    const { idControlado, jogadores: jogadoresReais } =
+      obterDadosJogadoresReaisDaCarreira();
+    jogadoresReais.forEach((jogador) => {
+      if (jogador.id === idControlado) return;
       const periodo = (jogador.selecao || []).find(
         (item) =>
           item.selecao === selecaoId &&
@@ -7758,11 +8114,19 @@
       ...(estado.partidas || []),
     ];
     const grupos = new Map();
+    const referenciasPorChave = new Map();
     partidas.forEach((partida) => {
       if (!partida || (partida.status !== "concluida" && partida.status !== "concluido")) return;
       const chave = obterChavePartidaDistribuicao(partida);
-      if (!grupos.has(chave)) grupos.set(chave, []);
-      if (!grupos.get(chave).includes(partida)) grupos.get(chave).push(partida);
+      if (!grupos.has(chave)) {
+        grupos.set(chave, []);
+        referenciasPorChave.set(chave, new Set());
+      }
+      const vistas = referenciasPorChave.get(chave);
+      if (!vistas.has(partida)) {
+        vistas.add(partida);
+        grupos.get(chave).push(partida);
+      }
     });
     const totalGruposPendentes = [...grupos.values()].filter((referencias) =>
       referencias.some((partida) => partida.estatisticasColetivasPendentes),
@@ -7859,9 +8223,10 @@
             });
           });
       });
+      const participantes = [...participantesPorId.values()];
       referencias.forEach((partida) => {
-        partida.eventosIndividuais = eventos.map((evento) => ({ ...evento }));
-        partida.jogadoresParticipantes = [...participantesPorId.values()].map((jogador) => ({ ...jogador }));
+        partida.eventosIndividuais = eventos;
+        partida.jogadoresParticipantes = participantes;
         partida.estatisticasColetivasPendentes = false;
         partida.estatisticasColetivasProcessadas = true;
         partida.estatisticasJogadorTemporarias = null;
@@ -7917,7 +8282,14 @@
     });
   }
 
+  let cacheContagemTemporada = null;
+
   function contarJogosConcluidosTemporada() {
+    if (
+      cacheContagemTemporada?.versao === versaoResultados &&
+      cacheContagemTemporada.jogos !== undefined
+    )
+      return cacheContagemTemporada.jogos;
     const jogosLiga = (estado?.rodadas || [])
       .flat()
       .filter(
@@ -7933,7 +8305,34 @@
         partida.competicao !== estado?.liga &&
         !ehPartidaDeIA(partida),
     ).length;
-    return jogosLiga + jogosOutrasCompeticoes;
+    const jogos = jogosLiga + jogosOutrasCompeticoes;
+    cacheContagemTemporada = { versao: versaoResultados, jogos };
+    return jogos;
+  }
+
+  function contarRodadasConcluidasTemporada() {
+    if (
+      cacheContagemTemporada?.versao === versaoResultados &&
+      cacheContagemTemporada.rodadas !== undefined
+    )
+      return cacheContagemTemporada.rodadas;
+    let rodadas = 0;
+    (estado?.rodadas || []).forEach((rodada) => {
+      if (
+        rodada.length &&
+        rodada.every(
+          (partida) =>
+            partida.status === "concluida" || partida.status === "concluido",
+        )
+      )
+        rodadas++;
+    });
+    cacheContagemTemporada = {
+      ...(cacheContagemTemporada || {}),
+      versao: versaoResultados,
+      rodadas,
+    };
+    return rodadas;
   }
 
   function repartirTotalRankingRapido(clubeId, tipo, total) {
@@ -8267,6 +8666,7 @@
     const base =
       typeof ehClubeBase === "function" && ehClubeBase(estado?.clubeId);
     const jogosUsuario = contarJogosConcluidosTemporada();
+    const rodadasUsuario = contarRodadasConcluidasTemporada();
     const cache = estado.rankingGlobalOutrasLigas;
     const modoRapido = modoRapidoAtivo();
     const cacheValido =
@@ -8274,7 +8674,7 @@
       cache?.ano === estado.ano &&
       !!cache?.modoRapido === modoRapido &&
       Array.isArray(cache.jogadores);
-    if (cacheValido && cache.jogosUsuario === jogosUsuario) {
+    if (cacheValido && cache.rodadasUsuario === rodadasUsuario) {
       finalizarMedicao?.();
       return cache.jogadores;
     }
@@ -8284,6 +8684,7 @@
         versao: 21,
         ano: estado.ano,
         jogosUsuario,
+        rodadasUsuario,
         modoRapido: true,
         jogadores: [],
       };
@@ -8298,6 +8699,7 @@
         versao: 21,
         ano: estado.ano,
         jogosUsuario: 0,
+        rodadasUsuario,
         jogadores: [],
       };
       finalizarMedicao?.();
@@ -8388,6 +8790,7 @@
       versao: 21,
       ano: estado.ano,
       jogosUsuario,
+      rodadasUsuario,
       jogadores,
     };
     finalizarMedicao?.();
@@ -8398,15 +8801,18 @@
   // ranking mundial não monopolize a thread logo após o último jogo.
   async function prepararRankingOutrasLigasCooperativo({
     atualizarProgresso = true,
+    forcar = false,
   } = {}) {
     if (!estado) return;
     const jogosUsuario = contarJogosConcluidosTemporada();
+    const rodadasUsuario = contarRodadasConcluidasTemporada();
     const cache = estado.rankingGlobalOutrasLigas;
     const modoRapido = modoRapidoAtivo();
     if (
+      !forcar &&
       cache?.versao === 21 &&
       cache?.ano === estado.ano &&
-      cache?.jogosUsuario === jogosUsuario &&
+      cache?.rodadasUsuario === rodadasUsuario &&
       !!cache?.modoRapido === modoRapido &&
       Array.isArray(cache.jogadores)
     ) return;
@@ -8416,6 +8822,7 @@
         versao: 21,
         ano: estado.ano,
         jogosUsuario,
+        rodadasUsuario,
         modoRapido: true,
         jogadores: [],
       };
@@ -8428,7 +8835,7 @@
     const base = typeof ehClubeBase === "function" && ehClubeBase(estado.clubeId);
     if (jogosUsuario === 0) {
       estado.rankingGlobalOutrasLigas = {
-        versao: 21, ano: estado.ano, jogosUsuario: 0, jogadores: [],
+        versao: 21, ano: estado.ano, jogosUsuario: 0, rodadasUsuario, jogadores: [],
       };
       finalizarMedicao?.();
       return;
@@ -8519,7 +8926,7 @@
         `Fechando ${estado.ano}... rankings globais concluídos`,
       );
     estado.rankingGlobalOutrasLigas = {
-      versao: 21, ano: estado.ano, jogosUsuario, jogadores,
+      versao: 21, ano: estado.ano, jogosUsuario, rodadasUsuario, jogadores,
     };
     finalizarMedicao?.();
   }
@@ -8821,6 +9228,15 @@
         partida.competicao !== estado?.liga,
     );
     const estatisticasNpc = obterEstatisticasCalendarioNpc(competicao);
+    // No modo normal o clube do usuário tem eventos reais partida a partida;
+    // as estimativas do calendário NPC não devem substituí-las (era o que
+    // fazia o ranking de assistências divergir do elenco).
+    if (!modoRapidoAtivo() && estado?.clubeId) {
+      [...estatisticasNpc.entries()].forEach(([id, estatisticas]) => {
+        if (String(estatisticas.clubeId) === String(estado.clubeId))
+          estatisticasNpc.delete(id);
+      });
+    }
     let eventos = [];
     if (competicao === "global") {
       eventos = eventosDaPartidaRanking([...partidasLiga, ...partidasOutras]);
@@ -9252,6 +9668,12 @@
         partida.status === "concluida" || partida.status === "concluido",
     );
       const estatisticasNpc = obterEstatisticasCalendarioNpc();
+    if (!modoRapido && estado?.clubeId) {
+      [...estatisticasNpc.entries()].forEach(([id, estatisticas]) => {
+        if (String(estatisticas.clubeId) === String(estado.clubeId))
+          estatisticasNpc.delete(id);
+      });
+    }
 
     for (const [indicePartida, partida] of partidas.entries()) {
       const competicao = partida.competicao || estado?.liga || "";
@@ -9858,8 +10280,13 @@
       "Ligue 1",
       "Brasileirão",
     ]);
+    const {
+      idControlado: idJogadorControlado,
+      jogadores: jogadoresReais,
+    } = obterDadosJogadoresReaisDaCarreira();
     const poolPorId = new Map();
-    JOGADORES_REAIS.forEach((cadastro) => {
+    jogadoresReais.forEach((cadastro) => {
+      if (cadastro.id === idJogadorControlado) return;
       const posicao = obterPosicaoJogadorRealNaTemporada(
         cadastro,
         estado.ano,
@@ -10893,6 +11320,11 @@
     );
     const participou =
       !motivoAusencia && Math.random() < chanceParticipar;
+    const janelaMinutosRapida = calcularJanelaMinutosJogador(
+      Number(estado.relacaoTreinador ?? 60),
+      Math.random() < 0.5,
+    );
+    const fatorMinutosRapido = janelaMinutosRapida.minutos / 90;
     const baseGols =
       posicao === "CA"
         ? 1.08
@@ -10913,10 +11345,10 @@
             ? 0.001
             : 0.2;
     const golsSorteados = participou
-      ? sortearPoisson(baseGols * relacaoForca)
+      ? sortearPoisson(baseGols * relacaoForca * fatorMinutosRapido)
       : 0;
     const assistenciasSorteadas = participou
-      ? sortearPoisson(baseAssistencias * relacaoForca)
+      ? sortearPoisson(baseAssistencias * relacaoForca * fatorMinutosRapido)
       : 0;
     const golsDoMeuTime = partida.casa ? golsCasa : golsFora;
     const golsJogador = participou
@@ -10960,6 +11392,9 @@
       estatisticas.jogadasCriadas += jogadasCriadas;
       if (motm) estatisticas.motm = (estatisticas.motm || 0) + 1;
       estatisticas.jogos++;
+      estatisticas.minutosJogados =
+        (Number(estatisticas.minutosJogados) || 0) +
+        janelaMinutosRapida.minutos;
       estatisticas.gols += golsJogador;
       estatisticas.assistencias += assistJogador;
       if (pelaSelecao) {
@@ -11012,6 +11447,7 @@
     partida.desarmes = desarmes;
     partida.defesas = defesas;
     partida.jogadasCriadas = jogadasCriadas;
+    partida.minutosJogador = participou ? janelaMinutosRapida.minutos : 0;
     partida.simulacaoRapida = true;
     partida.eventosIndividuais = [];
     if (hatTrick) {
@@ -11148,6 +11584,7 @@
       competicao: partida.competicao,
       rodada: partida.numero,
       participou,
+      minutos: participou ? janelaMinutosRapida.minutos : 0,
       golsJogador,
       assistJogador,
       driblesCompletos,
@@ -11266,6 +11703,7 @@
     const statsJogador = motivoAusencia
       ? {
           participou: false,
+          minutos: 0,
           gols: 0,
           assistencias: 0,
           amarelo: 0,
@@ -11278,6 +11716,7 @@
           golsCasa,
           golsFora,
           interacao?.participou ?? null,
+          interacao?.minutos ?? null,
         );
     // No modo interativo, gols e assistências do atleta vêm das decisões exibidas
     // no modal, mantendo o placar ao vivo idêntico ao resultado persistido.
@@ -11502,6 +11941,9 @@
           (golsPorCompeticao[competicao] || 0) + golsJogador;
       }
       estado.estatisticas.jogos++;
+      estado.estatisticas.minutosJogados =
+        (Number(estado.estatisticas.minutosJogados) || 0) +
+        (Number(statsJogador.minutos) || 0);
       estado.estatisticas.gols += golsJogador;
       estado.estatisticas.assistencias += assistJogador;
       estado.estatisticas.driblesCompletos +=
@@ -11722,6 +12164,15 @@
         jogosLesao = 1 + Math.floor(Math.random() * 6);
       }
       if (tipoLesao) {
+        if (
+          tipoLesao !== "lesao-carreira" &&
+          servicoPatrimonioAtivo(
+            typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : {},
+            "fisioterapia",
+          )
+        ) {
+          jogosLesao = Math.max(1, Math.ceil(jogosLesao / 2));
+        }
         disponibilidade.jogosLesao = Math.max(
           disponibilidade.jogosLesao,
           jogosLesao,
@@ -11740,12 +12191,15 @@
     const penaltisTexto = partida.penaltis
       ? ` Decisão por pênaltis: ${partida.penaltis.golsCasa} × ${partida.penaltis.golsFora}.`
       : "";
+    const minutosJogadosPartida = Number(statsJogador.minutos) || 0;
     const detalhes = participou
-      ? `${estado.nome}: ${golsJogador} gol(s)${hatTrick ? " — HAT-TRICK!" : ""}, ${assistJogador} assistência(s)${motm ? ", MOTM (melhor em campo)" : ""}${amarelo ? ", cartão amarelo" : ""}${vermelho ? ", cartão vermelho" : ""}.${jogosSuspensaoCartao ? ` Suspenso por ${jogosSuspensaoCartao} próxima(s) partida(s)${suspensaoPorAmarelos ? " por acúmulo de amarelos" : ""}.` : ""}${detalheLesao}${penaltisTexto}${resumoTorneio ? ` ${resumoTorneio}` : ""}`
+      ? `${estado.nome}: ${minutosJogadosPartida} min em campo · ${golsJogador} gol(s)${hatTrick ? " — HAT-TRICK!" : ""}, ${assistJogador} assistência(s)${motm ? ", MOTM (melhor em campo)" : ""}${amarelo ? ", cartão amarelo" : ""}${vermelho ? ", cartão vermelho" : ""}.${jogosSuspensaoCartao ? ` Suspenso por ${jogosSuspensaoCartao} próxima(s) partida(s)${suspensaoPorAmarelos ? " por acúmulo de amarelos" : ""}.` : ""}${detalheLesao}${penaltisTexto}${resumoTorneio ? ` ${resumoTorneio}` : ""}`
       : `${estado.nome} não entrou em campo${motivoAusencia ? ` (${motivoAusencia})` : ""}.${penaltisTexto}${resumoTorneio ? ` ${resumoTorneio}` : ""}`;
+    partida.minutosJogador = minutosJogadosPartida;
     estado.ultima = {
       resumo,
       detalhes,
+      minutos: minutosJogadosPartida,
       competicao: partida.competicao,
       rodada: partida.numero,
       participou,
@@ -12597,20 +13051,29 @@
     elemento.setAttribute("aria-label", `Placar: ${base.casaNome} ${placar.golsCasa}, ${base.foraNome} ${placar.golsFora}`);
   }
 
-  function criarAgendaPartida(placarInicial, lances) {
+  function criarAgendaPartida(placarInicial, lances, janela = null) {
     const minutosOcupados = new Set();
     const agenda = [];
-    const sortearMinuto = () => {
+    const sortearMinuto = (minimo = 2, maximo = 88) => {
+      const faixa = Math.max(1, maximo - minimo + 1);
       let minuto;
+      let tentativas = 0;
       do {
-        minuto = 2 + Math.floor(Math.random() * 87);
-      } while (minutosOcupados.has(minuto));
+        minuto = minimo + Math.floor(Math.random() * faixa);
+        tentativas++;
+      } while (minutosOcupados.has(minuto) && tentativas < 30);
       minutosOcupados.add(minuto);
       return minuto;
     };
+    const inicioLance = janela
+      ? Math.max(2, Math.min(88, Math.floor(janela.inicio) + 1))
+      : 2;
+    const fimLance = janela
+      ? Math.max(inicioLance, Math.min(88, Math.floor(janela.fim)))
+      : 88;
 
     lances.forEach(() => {
-      agenda.push({ tipo: "lance", minuto: sortearMinuto() });
+      agenda.push({ tipo: "lance", minuto: sortearMinuto(inicioLance, fimLance) });
     });
     ["casa", "fora"].forEach((lado) => {
       const gols = Math.max(0, Number(placarInicial[`gols${lado === "casa" ? "Casa" : "Fora"}`]) || 0);
@@ -12636,7 +13099,7 @@
   function atualizarRelogioPartida() {
     const fluxo = fluxoDecisao;
     if (!fluxo) return;
-    $("jja-decisao-minuto").textContent = `${fluxo.minuto}'`;
+    $("jja-decisao-minuto").textContent = formatarMinutoPartida(fluxo.minuto);
   }
 
   function atualizarBotaoVelocidade() {
@@ -12653,7 +13116,9 @@
     $("jja-decisao-status").textContent = "Partida em andamento";
     $("jja-decisao-titulo").textContent = "Partida em andamento";
     $("jja-decisao-contexto").textContent =
-      "Acompanhe o jogo. Uma chance aparecerá para você decidir.";
+      fluxo.janela && fluxo.janela.inicio > 0
+        ? `Você entrou em campo aos ${formatarMinutoPartida(fluxo.janela.inicio)}. Acompanhe o jogo. Uma chance aparecerá para você decidir.`
+        : "Acompanhe o jogo. Uma chance aparecerá para você decidir.";
     $("jja-decisao-opcoes").hidden = true;
     $("jja-decisao-confirmar-lance").hidden = true;
     $("jja-decisao-feedback").textContent = "";
@@ -12690,7 +13155,7 @@
         const lance = fluxo.lances[evento.indiceLance];
         $("jja-decisao-status").textContent = "Chance de gol";
         $("jja-decisao-progresso").textContent =
-          `Lance ${evento.indiceLance + 1} de ${fluxo.lances.length} · ${fluxo.minuto}'`;
+          `Lance ${evento.indiceLance + 1} de ${fluxo.lances.length} · ${formatarMinutoPartida(fluxo.minuto)}`;
         $("jja-decisao-titulo").textContent = lance.titulo;
         $("jja-decisao-contexto").textContent =
           "Uma oportunidade surgiu. Confirme para escolher sua ação.";
@@ -12699,6 +13164,18 @@
         confirmarLance.disabled = false;
         confirmarLance.hidden = false;
         $("jja-decisao-confirmar-lance").focus();
+        return;
+      }
+
+      const fimParticipacao = Number(fluxo.janela?.fim ?? 90);
+      if (fluxo.minuto >= fimParticipacao && fimParticipacao < 90) {
+        $("jja-decisao-status").textContent = "Fim da sua participação";
+        $("jja-decisao-feedback").textContent =
+          `Você saiu de campo aos ${formatarMinutoPartida(fimParticipacao)}.`;
+        pararRelogioPartida();
+        setTimeout(() => {
+          if (fluxoDecisao === fluxo) encerrarDecisoesPartida(true);
+        }, 1600);
         return;
       }
 
@@ -12725,7 +13202,7 @@
     const modal = $("jja-modal-decisao");
     const opcoes = $("jja-decisao-opcoes");
     $("jja-decisao-progresso").textContent =
-      `Lance ${fluxoDecisao.indiceLance + 1} de ${fluxoDecisao.lances.length} · ${fluxoDecisao.minuto}'`;
+      `Lance ${fluxoDecisao.indiceLance + 1} de ${fluxoDecisao.lances.length} · ${formatarMinutoPartida(fluxoDecisao.minuto)}`;
     $("jja-decisao-status").textContent = "Escolha sua ação";
     atualizarPlacarDecisao();
     $("jja-decisao-titulo").textContent = lance.titulo;
@@ -12892,6 +13369,7 @@
             true,
             {
               participou: fluxo.participou,
+              minutos: fluxo.janela?.minutos ?? null,
               ...fluxo.resultado,
               placarInicial: fluxo.placarInicial,
               minutosGols: fluxo.golsPartida,
@@ -13333,9 +13811,20 @@
       });
       return;
     }
+    const chanceTitular = Number(partida.chanceTitularJogador);
+    const janelaMinutos = calcularJanelaMinutosJogador(
+      relacaoTreinador,
+      Math.random() < (Number.isFinite(chanceTitular) ? chanceTitular : 0.5),
+    );
     await mostrarCarregamento("Preparando a partida...");
     try {
-      const lances = criarLancesDaPartida();
+      const lancesCriados = criarLancesDaPartida();
+      const lances = Array.isArray(lancesCriados)
+        ? lancesCriados.slice(
+            0,
+            Math.max(1, Math.min(3, Math.round(janelaMinutos.minutos / 30))),
+          )
+        : lancesCriados;
       if (!Array.isArray(lances) || !lances.length) {
         await simularPartidaComCarregamento(indice, "Preparando a partida...", {
           participou: true,
@@ -13366,18 +13855,34 @@
           : meuClube.nome || "Seleção",
         meuLado: partida.casa ? "casa" : "fora",
       };
+      const agenda = criarAgendaPartida(placarInicial, lances, janelaMinutos);
+      const placarAoVivo = { golsCasa: 0, golsFora: 0 };
+      const golsPartida = [];
+      let indiceAgenda = 0;
+      while (
+        indiceAgenda < agenda.length &&
+        agenda[indiceAgenda].minuto <= janelaMinutos.inicio
+      ) {
+        const evento = agenda[indiceAgenda];
+        if (evento.tipo === "gol") {
+          placarAoVivo[evento.lado === "casa" ? "golsCasa" : "golsFora"]++;
+          golsPartida.push({ lado: evento.lado, minuto: evento.minuto });
+        }
+        indiceAgenda++;
+      }
       fluxoDecisao = {
         indice,
         participou: true,
         placarInicial,
-        placarAoVivo: { golsCasa: 0, golsFora: 0 },
-        golsPartida: [],
+        placarAoVivo,
+        golsPartida,
         lances,
         indiceLance: 0,
-        minuto: 0,
+        minuto: janelaMinutos.inicio,
+        janela: janelaMinutos,
         velocidade: 1,
-        agenda: criarAgendaPartida(placarInicial, lances),
-        indiceAgenda: 0,
+        agenda,
+        indiceAgenda,
         relogio: null,
         escolhaConfirmada: false,
         decisaoRespondida: false,
@@ -13594,7 +14099,7 @@
         if (estado.simulacaoRapida) {
           prepararRankingRapido();
         } else {
-          await prepararRankingOutrasLigasCooperativo();
+          await prepararRankingOutrasLigasCooperativo({ forcar: true });
         }
         atualizarProgressoCarregamento(
           90,
@@ -13666,7 +14171,9 @@
           : 0;
       temporada.penaltisDefendidos = 0;
       temporada.penaltisCometidos = 0;
-      temporada.minutosJogados = e.jogos * 90;
+      temporada.minutosJogados =
+        Math.max(0, Math.round(Number(e.minutosJogados) || 0)) ||
+        e.jogos * 90;
       temporada.clube = estado.clubeId;
       temporada.rankingLiga = estado.liga
         ? {
@@ -13781,7 +14288,9 @@
       );
       estado.trofeusColetivos = temporada.trofeusColetivos;
       estado.trofeusIndividuais = temporada.trofeusIndividuais;
-      temporada.pontosReputacaoTemporada = Number(estado.pontosReputacaoTemporada) || 0;
+      temporada.pontosReputacaoTemporada =
+        (Number(estado.pontosReputacaoTemporada) || 0) +
+        (servicoPatrimonioAtivo(carreira, "midia") ? 2 : 0);
       const reputacao =
         typeof consolidarReputacaoTemporada === "function"
           ? consolidarReputacaoTemporada(carreira, temporada)
@@ -13806,6 +14315,16 @@
           (typeof calcularSalario === "function"
             ? calcularSalario(temporada.valorMercado, reputacao, estado.clubeId)
             : 0);
+      if (
+        servicoPatrimonioAtivo(carreira, "empresario") &&
+        temporada.salario > 0
+      ) {
+        temporada.salario = Math.round(temporada.salario * 1.15);
+        carreira.ofertasExtras = Math.min(
+          5,
+          (Number(carreira.ofertasExtras) || 0) + 1,
+        );
+      }
 
       temporada.anosContrato = Math.max(
         0,
@@ -13917,6 +14436,7 @@
         !salvarHistorico(novoHistorico)
       )
         throw new Error("Falha ao salvar o Histórico oficial.");
+      carreira.patrimonio = normalizarPatrimonioCarreira(null);
       if (typeof salvarCarreiraAtual === "function")
         salvarCarreiraAtual(carreira);
       estado.salvaOficialmente = true;
@@ -14678,6 +15198,7 @@
         golsDoTime += Number(partida.golsFora) || 0;
     });
 
+    let somaGolsExibidos = 0;
     const renderTabelaElenco = (jogadores) => {
       const linhas = jogadores
         .slice()
@@ -14707,6 +15228,7 @@
             };
         const real = String(jogador.id).startsWith("real:");
         const usuario = jogador.id === estado.carreiraId;
+        somaGolsExibidos += Number(dados.gols) || 0;
         return `<tr class="${usuario ? "meu-elenco" : ""}"><td>${escapar(jogador.nome)}${real ? ' <span class="jja-elenco-real" title="Jogador real">★</span>' : ""}</td><td>${escapar(jogador.posicao || "-")}</td><td>${dados.gols}</td><td>${dados.assistencias}</td></tr>`;
       })
         .join("");
@@ -14778,27 +15300,26 @@
         gols: 0,
         assistencias: 0,
       };
-      atualUsuario.gols = Math.max(atualUsuario.gols, golsUsuario);
-      atualUsuario.assistencias = Math.max(
-        atualUsuario.assistencias,
-        assistenciasUsuario,
-      );
+      // O usuário exibe exatamente os gols da temporada: o rateio NPC já
+      // cobre golsDoTime - golsUsuario, então um "max" aqui inflava a soma.
+      atualUsuario.gols = golsUsuario;
+      atualUsuario.assistencias = assistenciasUsuario;
       estatisticas.set(estado.carreiraId, atualUsuario);
     }
-    const somaGolsElenco = [...estatisticas.values()].reduce(
-      (total, jogador) => total + jogador.gols,
-      0,
-    );
+    painel.innerHTML = `<section class="jja-elenco-grupo"><h3>Titulares</h3>${renderTabelaElenco(titulares)}</section><section class="jja-elenco-grupo"><h3>Reservas</h3>${renderTabelaElenco(reservas)}</section>`;
+    // A mensagem usa a soma dos números exibidos na tabela, não uma lista
+    // parcial do ranking (que podia acusar divergência falsa).
     const consistencia =
-      somaGolsElenco === golsDoTime
+      somaGolsExibidos === golsDoTime
         ? "Dados consistentes com os gols do clube."
-        : `Atenção: elenco soma ${somaGolsElenco} gols; o clube marcou ${golsDoTime}.`;
+        : somaGolsExibidos > golsDoTime
+          ? `Atenção: elenco soma ${somaGolsExibidos} gols; o clube marcou ${golsDoTime}.`
+          : `Estatísticas do elenco cobrem ${somaGolsExibidos} dos ${golsDoTime} gols do clube.`;
 
     const formacao = titularidadeProfissionalAtiva(estado.clubeId)
       ? obterEscalacaoTatica(elenco, estado.clubeId).formacao.nome
       : "4-3-3";
     resumo.textContent = `${clube.nome} · Temporada ${estado.ano} · Formação ${formacao} · ${titulares.length} titulares · ${reservas.length} reservas · ${consistencia}`;
-    painel.innerHTML = `<section class="jja-elenco-grupo"><h3>Titulares</h3>${renderTabelaElenco(titulares)}</section><section class="jja-elenco-grupo"><h3>Reservas</h3>${renderTabelaElenco(reservas)}</section>`;
   }
 
   function renderizarElencoSelecao() {
@@ -14946,8 +15467,8 @@
       estado.rankingGlobalOutrasLigas?.versao === 21 &&
       estado.rankingGlobalOutrasLigas?.ano === estado.ano &&
       !!estado.rankingGlobalOutrasLigas?.modoRapido === modoRapidoAtivo() &&
-      estado.rankingGlobalOutrasLigas?.jogosUsuario ===
-        contarJogosConcluidosTemporada() &&
+      estado.rankingGlobalOutrasLigas?.rodadasUsuario ===
+        contarRodadasConcluidasTemporada() &&
       Array.isArray(estado.rankingGlobalOutrasLigas?.jogadores);
     if (
       competicao === "global" &&
@@ -15139,6 +15660,101 @@
     </div>`;
   }
 
+  function formatarDinheiroPatrimonio(valor) {
+    return typeof formatarValorEuro === "function"
+      ? formatarValorEuro(Math.max(0, Number(valor) || 0))
+      : `€${Math.round(Number(valor) || 0).toLocaleString("pt-BR")}`;
+  }
+
+  function renderizarPatrimonio() {
+    const lista = $("jja-patrimonio-lista");
+    if (!lista) return;
+    const carreira =
+      typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : {};
+    const saldo = Math.max(0, Number(carreira.saldo) || 0);
+    const saldoEl = $("jja-patrimonio-saldo");
+    if (saldoEl) saldoEl.textContent = formatarDinheiroPatrimonio(saldo);
+    const temporadaAtiva = !!estado;
+    lista.innerHTML = SERVICOS_PATRIMONIO.map((servico) => {
+      const ativo = servicoPatrimonioAtivo(carreira, servico.id);
+      const custo = custoServicoPatrimonio(servico, carreira);
+      const podePagar = saldo >= custo;
+      const rotulo = ativo
+        ? "Contratado nesta temporada"
+        : !temporadaAtiva
+          ? "Inicie uma temporada"
+          : podePagar
+            ? "Contratar"
+            : "Saldo insuficiente";
+      return `<article class="jja-patrimonio-item${ativo ? " jja-patrimonio-item--ativo" : ""}">
+                <span class="jja-patrimonio-item__sigla" aria-hidden="true">${servico.sigla || ""}</span>
+                <div class="jja-patrimonio-item__texto">
+                    <strong>${servico.nome}</strong>
+                    <small>${servico.descricao}</small>
+                    ${
+                      servico.id === "treinoFocado"
+                        ? `<select class="jja-patrimonio-item__treino" data-treino-atributo aria-label="Atributo do treino focado"${ativo ? "" : " disabled"}>
+                            ${Object.entries(ATRIBUTOS_NOMES).map(([chave, nome]) => `<option value="${chave}"${carreira.treinoFocado === chave ? " selected" : ""}>${nome}</option>`).join("")}
+                        </select>`
+                        : ""
+                    }
+                </div>
+                <span class="jja-patrimonio-item__custo">${ativo ? "Ativo" : formatarDinheiroPatrimonio(custo)}</span>
+                <button type="button" data-patrimonio-servico="${servico.id}"${ativo || !temporadaAtiva || !podePagar ? " disabled" : ""}>${rotulo}</button>
+            </article>`;
+    }).join("");
+  }
+
+  function contratarServicoPatrimonio(servicoId) {
+    if (!estado) return;
+    const servico = SERVICOS_PATRIMONIO.find((item) => item.id === servicoId);
+    if (!servico) return;
+    const carreira =
+      typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : {};
+    if (servicoPatrimonioAtivo(carreira, servicoId)) {
+      informar("Este serviço já foi contratado nesta temporada.", true);
+      return;
+    }
+    const custo = custoServicoPatrimonio(servico, carreira);
+    const saldo = Math.max(0, Number(carreira.saldo) || 0);
+    if (saldo < custo) {
+      informar("Saldo insuficiente para contratar este serviço.", true);
+      return;
+    }
+    carreira.saldo = saldo - custo;
+    carreira.patrimonio = normalizarPatrimonioCarreira(carreira.patrimonio);
+    carreira.patrimonio[servicoId] = true;
+    if (
+      servicoId === "treinoFocado" &&
+      typeof ATRIBUTOS_NOMES === "object" &&
+      !ATRIBUTOS_NOMES[carreira.treinoFocado]
+    ) {
+      const categoria = categoriaPosicao(estado.posicao);
+      carreira.treinoFocado =
+        (ATRIBUTOS_PRINCIPAIS_POSICAO[categoria] || ["finalizacao"])[0];
+    }
+    if (
+      servicoId === "fisioterapia" &&
+      !estado.disponibilidade?.lesaoCarreira &&
+      Number(estado.disponibilidade?.jogosLesao) > 0
+    ) {
+      estado.disponibilidade.jogosLesao = Math.max(
+        1,
+        Math.ceil(Number(estado.disponibilidade.jogosLesao) / 2),
+      );
+    }
+    if (typeof salvarCarreiraAtual === "function")
+      salvarCarreiraAtual(carreira);
+    salvar();
+    const perfilSaldo = $("perfil-saldo");
+    if (perfilSaldo)
+      perfilSaldo.textContent = formatarDinheiroPatrimonio(carreira.saldo);
+    informar(
+      `${servico.nome}: contratado por ${formatarDinheiroPatrimonio(custo)}.`,
+    );
+    renderizarPatrimonio();
+  }
+
   function renderizar() {
     if (simulandoCarreira) return;
     const ativo = !!estado;
@@ -15174,6 +15790,7 @@
     const carreira =
       typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : {};
     const historicoCarreira = obterHistoricoCarreira(carreira);
+    renderizarPatrimonio();
     if (window.FootMainPosicoes)
       window.FootMainPosicoes.renderizar(carreira, historicoCarreira);
     const encerrada = carreiraEncerrada(carreira, historicoCarreira);
@@ -15321,10 +15938,13 @@
     const ultimaJogadas =
       Number(ultimaPartida?.jogadasCriadas ?? partidaSalva?.jogadasCriadas) ||
       0;
+    const ultimaMinutos =
+      Number(ultimaPartida?.minutos ?? partidaSalva?.minutosJogador) || 0;
     const estatisticaUltimaPartida = `
       <section class="jja-resumo-secao" aria-label="Estatísticas da partida">
         <h4>Desempenho na partida</h4>
         <div class="jja-resumo-estatisticas">
+          <div class="jja-resumo-stat"><strong>${ultimaMinutos}</strong><span>Minutos</span></div>
           <div class="jja-resumo-stat"><strong>${ultimaDefesas}</strong><span>Defesas</span></div>
           <div class="jja-resumo-stat"><strong>${ultimaDesarmes}</strong><span>Desarmes</span></div>
           <div class="jja-resumo-stat"><strong>${ultimaDribles}</strong><span>Dribles</span></div>
@@ -15386,7 +16006,7 @@
       fora: partidaSalva?.foraNome || "Fora",
     };
     const renderizarGol = (gol, lado) => {
-      const minuto = `<span class="jja-resumo-gol-minuto">${gol.minuto}'</span>`;
+      const minuto = `<span class="jja-resumo-gol-minuto">${formatarMinutoPartida(gol.minuto)}</span>`;
       const autor = gol.autorNome
         ? `<span class="jja-resumo-gol-autor" title="${escapar(gol.autorNome)}">${escapar(gol.autorNome)}</span>`
         : "";
@@ -15440,6 +16060,7 @@
       trofeusColetivos.size + (estado.trofeusIndividuais || []).length,
     );
     $("jja-motm").textContent = String(Number(e.motm) || 0);
+    $("jja-minutos").textContent = String(Number(e.minutosJogados) || 0);
     $("jja-amarelos").textContent = String(Number(e.amarelos) || 0);
     $("jja-vermelhos").textContent = String(Number(e.vermelhos) || 0);
     $("jja-hattricks").textContent = String(
@@ -16015,6 +16636,8 @@
     carreira.rompimentosContratoUsados = 0;
     carreira.salarioAtual = 500000;
     carreira.saldo = 0;
+    carreira.patrimonio = normalizarPatrimonioCarreira(null);
+    carreira.ofertasExtras = 0;
     carreira.aposentadoriaSelecao = false;
     carreira.aposentadoriaVoluntaria = false;
     carreira.clubeQualificado = "";
@@ -16198,6 +16821,66 @@
       $("nacionalidade").value =
         estado?.nacionalidade || carreira.nacionalidade || "";
     }
+    const jogadorRealInicial =
+      carreira.realPlayer && typeof carreira.realPlayer === "object"
+        ? carreira.realPlayer
+        : null;
+    if (jogadorRealInicial) {
+      const anoInicioReal = Math.floor(Number(jogadorRealInicial.anoInicio));
+      const idadeInicioReal = Math.max(
+        16,
+        anoInicioReal -
+          Math.floor(Number(jogadorRealInicial.anoNascimento)),
+      );
+      if ($("nome")) $("nome").value = jogadorRealInicial.nome || carreira.nome || "";
+      if ($("idade")) $("idade").value = idadeInicioReal;
+      if ($("idade-limite"))
+        $("idade-limite").value = Math.min(
+          50,
+          Math.max(
+            1,
+            Math.floor(Number(jogadorRealInicial.idadeLimite)) || 40,
+          ),
+        );
+      const campoAnoReal = $("ano-inicial-carreira");
+      if (campoAnoReal && Number.isFinite(anoInicioReal)) {
+        campoAnoReal.value = String(anoInicioReal);
+        campoAnoReal.min = String(Math.min(2000, anoInicioReal));
+      }
+      if ($("nacionalidade"))
+        $("nacionalidade").value = jogadorRealInicial.nacionalidade || "";
+      const codigoPosicaoReal =
+        typeof mapearPosicaoJogadorReal === "function"
+          ? mapearPosicaoJogadorReal(jogadorRealInicial.posicao)
+          : "";
+      if (codigoPosicaoReal) {
+        const radioReal = document.querySelector(
+          `input[name="posicao"]#${codigoPosicaoReal}`,
+        );
+        if (radioReal) {
+          radioReal.checked = true;
+          radioReal.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      }
+      [
+        "nome",
+        "idade",
+        "ano-inicial-carreira",
+        "idade-limite",
+        "nacionalidade",
+        "filtro-regiao-nacionalidade",
+      ].forEach((id) => {
+        const campo = $(id);
+        if (campo) campo.disabled = true;
+      });
+      const botaoClubeAlvo = $("clube-alvo");
+      if (botaoClubeAlvo) botaoClubeAlvo.disabled = true;
+      document
+        .querySelectorAll('input[name="posicao"]')
+        .forEach((radio) => {
+          radio.disabled = true;
+        });
+    }
     configurarDecisoesPartida();
     ["jja-tabela", "jja-calendario"].forEach((id) => {
       const painel = $(id)?.closest("details");
@@ -16213,6 +16896,29 @@
         Number(calendario.dataset.mes) + Number(botao.dataset.calendarioPasso),
       );
       renderizar();
+    });
+    $("jja-patrimonio")?.addEventListener("toggle", () => {
+      if ($("jja-patrimonio").open) renderizarPatrimonio();
+    });
+    $("jja-patrimonio-lista")?.addEventListener("click", (evento) => {
+      const botao = evento.target.closest("[data-patrimonio-servico]");
+      if (!botao || botao.disabled) return;
+      contratarServicoPatrimonio(botao.dataset.patrimonioServico);
+    });
+    $("jja-patrimonio-lista")?.addEventListener("change", (evento) => {
+      const seletor = evento.target.closest("[data-treino-atributo]");
+      if (!seletor) return;
+      const carreira =
+        typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : {};
+      carreira.treinoFocado =
+        typeof ATRIBUTOS_NOMES === "object" && ATRIBUTOS_NOMES[seletor.value]
+          ? seletor.value
+          : "";
+      if (typeof salvarCarreiraAtual === "function")
+        salvarCarreiraAtual(carreira);
+      informar(
+        `Treino focado: ${ATRIBUTOS_NOMES[carreira.treinoFocado] || "nenhum"}.`,
+      );
     });
     $("jja-ranking-liga")?.addEventListener("toggle", () => {
       if ($("jja-ranking-liga").open) renderizarRankingLiga();
@@ -16415,6 +17121,24 @@
         void simularFimCarreira({ retomadaAutomatica: true });
       }, 0);
     }
+    try {
+      if (
+        jogadorRealInicial &&
+        !estado &&
+        !historicoCarreira.length &&
+        sessionStorage.getItem("footmain_iniciar_real") === "1"
+      ) {
+        sessionStorage.removeItem("footmain_iniciar_real");
+        window.setTimeout(() => {
+          void iniciarOuAvancar();
+        }, 60);
+      }
+    } catch (erro) {
+      console.warn(
+        "Não foi possível iniciar a carreira de jogador real automaticamente:",
+        erro,
+      );
+    }
   }
   if (document.readyState === "loading")
     document.addEventListener("DOMContentLoaded", inicializar);
@@ -16441,6 +17165,7 @@
       gerarEventosIndividuaisLiga: (...args) =>
         gerarEventosIndividuaisLiga(...args),
       obterRankingsLiga: () => obterRankingsLiga(),
+      obterRankingsClube: () => obterRankingsCompeticao("clube"),
 
       // ---- Simulação ----
       simularPartida: (
