@@ -34,6 +34,7 @@ Todos os dados ficam salvos no localStorage do navegador, então suas carreiras,
 · Eventos sazonais — Lesões e suspensões reduzem jogos; hat-tricks e passes decisivos adicionam gols e assistências, com registro no histórico.
 · Simulação completa — Gere temporada por temporada ou simule a carreira inteira de uma vez.
 · Formação na base — Escolha uma das três bases disponíveis para sua nacionalidade e dispute apenas a Copinha antes de chegar ao profissional.
+· Formações profissionais — Clubes escolhem automaticamente entre 4-3-3, 4-4-2, 4-2-4, 5-4-1, 5-3-2, 4-2-3-1 e 3-5-2 conforme a qualidade e as posições do elenco; adaptações táticas preservam a posição original do jogador.
 · Promoção por desempenho — Destaques em gols, assistências ou na conquista da Copinha geram um convite para o time principal, que pode ser aceito ou recusado; quem recusar continua na base e pode receber novos convites em temporadas futuras.
 
 💼 Contratos e transferências

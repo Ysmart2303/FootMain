@@ -2052,11 +2052,23 @@
     const chanceComAdaptacao = obterChanceJogarComAdaptacao(chanceBase);
     prepararElencosLiga([clubeId]);
 
+    const elenco = estado.elencosLiga?.[clubeId] || [];
     const posicao = String(estado.posicao || "CA").toUpperCase();
-    const concorrentes = (estado.elencosLiga?.[clubeId] || []).filter(
-      (jogador) =>
-        jogador.id !== estado.carreiraId &&
-        String(jogador.posicao || "").toUpperCase() === posicao,
+    const { formacao, escalacao } = obterEscalacaoTatica(elenco, clubeId);
+    const vagaUsuario = escalacao.find(
+      (vaga) => String(vaga.jogador?.id) === String(estado.carreiraId),
+    );
+    const posicaoTatica =
+      vagaUsuario?.posicaoTatica ||
+      formacao.posicoes.reduce((melhor, candidata) =>
+        obterCompatibilidadeTatica(posicao, candidata) >
+        obterCompatibilidadeTatica(posicao, melhor)
+          ? candidata
+          : melhor,
+      posicao);
+    const compatibilidadeUsuario = obterCompatibilidadeTatica(
+      posicao,
+      posicaoTatica,
     );
     const overallUsuario = estimarOverallElenco({
       id: estado.carreiraId,
@@ -2065,16 +2077,37 @@
     const confiancaTreinador =
       (Number(estado.relacaoTreinador ?? 60) - 60) * 0.75;
     const pesoUsuario = Math.exp(
-      Math.max(-3, Math.min(3, (overallUsuario - 60 + confiancaTreinador) / 16)),
+      Math.max(
+        -3,
+        Math.min(
+          3,
+          (overallUsuario * compatibilidadeUsuario -
+            60 +
+            confiancaTreinador) /
+            16,
+        ),
+      ),
     );
-    const pesoConcorrentes = concorrentes.reduce(
-      (total, jogador) =>
+    const pesoConcorrentes = elenco.reduce((total, jogador) => {
+      if (String(jogador.id) === String(estado.carreiraId)) return total;
+      const compatibilidade = obterCompatibilidadeTatica(
+        String(jogador.posicao || "").toUpperCase(),
+        posicaoTatica,
+      );
+      if (!compatibilidade) return total;
+      return (
         total +
         Math.exp(
-          Math.max(-3, Math.min(3, (estimarOverallElenco(jogador) - 60) / 16)),
-        ),
-      0,
-    );
+          Math.max(
+            -3,
+            Math.min(
+              3,
+              (estimarOverallElenco(jogador) * compatibilidade - 60) / 16,
+            ),
+          ),
+        )
+      );
+    }, 0);
     const chanceSerTitular =
       pesoUsuario / (pesoUsuario + pesoConcorrentes);
     if (partida && typeof partida === "object")
@@ -6074,33 +6107,260 @@
     return `${combinacoes[0]} ${hashIdentificador(chave)}`;
   }
 
-  function organizarElencoTitulares(elenco) {
-    POSICOES_ELENCO_LIGA.forEach((posicao) => {
-      const candidatos = elenco.filter(
-        (jogador) =>
-          String(jogador.id) !== String(estado.carreiraId) &&
-          String(jogador.posicao || "").toUpperCase() === posicao,
+  const FORMACOES_PROFISSIONAIS = [
+    {
+      nome: "4-3-3",
+      posicoes: ["GOL", "LE", "ZCE", "ZCD", "LD", "ME", "MC", "MD", "PE", "CA", "PD"],
+    },
+    {
+      nome: "4-4-2",
+      posicoes: ["GOL", "LE", "ZCE", "ZCD", "LD", "ME", "MC", "MC", "MD", "CA", "CA"],
+    },
+    {
+      nome: "4-2-4",
+      posicoes: ["GOL", "LE", "ZCE", "ZCD", "LD", "MC", "MC", "PE", "CA", "CA", "PD"],
+    },
+    {
+      nome: "5-4-1",
+      posicoes: ["GOL", "LE", "ZCE", "ZCD", "ZCE", "LD", "ME", "MC", "MC", "MD", "CA"],
+    },
+    {
+      nome: "5-3-2",
+      posicoes: ["GOL", "LE", "ZCE", "ZCD", "ZCE", "LD", "ME", "MC", "MD", "CA", "CA"],
+    },
+    {
+      nome: "4-2-3-1",
+      posicoes: ["GOL", "LE", "ZCE", "ZCD", "LD", "MC", "MC", "ME", "MC", "MD", "CA"],
+    },
+    {
+      nome: "3-5-2",
+      posicoes: ["GOL", "ZCE", "ZCD", "ZCE", "LE", "LD", "ME", "MC", "MD", "CA", "CA"],
+    },
+  ];
+  const COMPATIBILIDADE_TATICA = {
+    PE: { PD: 0.9, CA: 0.76 },
+    PD: { PE: 0.9, CA: 0.76 },
+    CA: { PE: 0.7, PD: 0.7 },
+    ME: { MC: 0.9 },
+    MD: { MC: 0.9 },
+    MC: { ME: 0.84, MD: 0.84 },
+    LE: { LD: 0.9, ZCE: 0.78, ZCD: 0.75 },
+    LD: { LE: 0.9, ZCD: 0.78, ZCE: 0.75 },
+    ZCE: { ZCD: 0.96, LE: 0.73, LD: 0.7 },
+    ZCD: { ZCE: 0.96, LD: 0.73, LE: 0.7 },
+    GOL: {},
+  };
+  const cacheEscalacoesTaticas = new WeakMap();
+
+  function obterCompatibilidadeTatica(posicaoOriginal, posicaoTatica) {
+    if (posicaoOriginal === posicaoTatica) return 1;
+    return COMPATIBILIDADE_TATICA[posicaoOriginal]?.[posicaoTatica] || 0;
+  }
+
+  function obterAssinaturaElencoTatico(elenco) {
+    return elenco
+      .map((jogador) => [
+        String(jogador.id),
+        String(jogador.posicao || "").toUpperCase(),
+        estimarOverallElenco(jogador),
+        Number(jogador.pesoRanking) || 0,
+        Number(jogador.bonusTitularidade) || 0,
+      ].join(":"))
+      .sort()
+      .join("|");
+  }
+
+  function resolverAtribuicaoTatica(matrizPontuacoes, quantidadeJogadores) {
+    const quantidadePosicoes = matrizPontuacoes.length;
+    const quantidadeColunas = quantidadeJogadores + quantidadePosicoes;
+    const custos = matrizPontuacoes.map((linha) => [
+      ...linha.map((pontuacao) => -pontuacao),
+      ...Array(Math.max(0, quantidadeColunas - quantidadeJogadores)).fill(0),
+    ]);
+    const potenciaisPosicoes = Array(quantidadePosicoes + 1).fill(0);
+    const potenciaisJogadores = Array(quantidadeColunas + 1).fill(0);
+    const atribuicoes = Array(quantidadeColunas + 1).fill(0);
+    const anteriores = Array(quantidadeColunas + 1).fill(0);
+
+    for (let posicao = 1; posicao <= quantidadePosicoes; posicao++) {
+      atribuicoes[0] = posicao;
+      let colunaAtual = 0;
+      const menoresCustos = Array(quantidadeColunas + 1).fill(Infinity);
+      const visitadas = Array(quantidadeColunas + 1).fill(false);
+      do {
+        visitadas[colunaAtual] = true;
+        const posicaoAtual = atribuicoes[colunaAtual];
+        let delta = Infinity;
+        let proximaColuna = 0;
+        for (let coluna = 1; coluna <= quantidadeColunas; coluna++) {
+          if (visitadas[coluna]) continue;
+          const custo =
+            coluna <= quantidadeJogadores
+              ? custos[posicaoAtual - 1][coluna - 1]
+              : 0;
+          const custoReduzido =
+            custo -
+            potenciaisPosicoes[posicaoAtual] -
+            potenciaisJogadores[coluna];
+          if (custoReduzido < menoresCustos[coluna]) {
+            menoresCustos[coluna] = custoReduzido;
+            anteriores[coluna] = colunaAtual;
+          }
+          if (menoresCustos[coluna] < delta) {
+            delta = menoresCustos[coluna];
+            proximaColuna = coluna;
+          }
+        }
+        for (let coluna = 0; coluna <= quantidadeColunas; coluna++) {
+          if (visitadas[coluna]) {
+            potenciaisPosicoes[atribuicoes[coluna]] += delta;
+            potenciaisJogadores[coluna] -= delta;
+          } else {
+            menoresCustos[coluna] -= delta;
+          }
+        }
+        colunaAtual = proximaColuna;
+      } while (atribuicoes[colunaAtual] !== 0);
+
+      do {
+        const proximaColuna = anteriores[colunaAtual];
+        atribuicoes[colunaAtual] = atribuicoes[proximaColuna];
+        colunaAtual = proximaColuna;
+      } while (colunaAtual !== 0);
+    }
+
+    const indicesPorPosicao = Array(quantidadePosicoes).fill(-1);
+    for (let coluna = 1; coluna <= quantidadeColunas; coluna++) {
+      if (atribuicoes[coluna] > 0 && coluna <= quantidadeJogadores)
+        indicesPorPosicao[atribuicoes[coluna] - 1] = coluna - 1;
+    }
+    return indicesPorPosicao;
+  }
+
+  function calcularEscalacaoTatica(elenco) {
+    const jogadores = elenco.filter((jogador) =>
+      POSICOES_ELENCO_LIGA.includes(String(jogador.posicao || "").toUpperCase()),
+    );
+    if (!jogadores.length)
+      return { formacao: FORMACOES_PROFISSIONAIS[0], escalacao: [] };
+
+    let melhorResultado = null;
+    FORMACOES_PROFISSIONAIS.forEach((formacao) => {
+      const pontuacoes = formacao.posicoes.map((posicaoTatica) =>
+        jogadores.map((jogador) => {
+          const posicaoOriginal = String(jogador.posicao || "").toUpperCase();
+          const compatibilidade = obterCompatibilidadeTatica(
+            posicaoOriginal,
+            posicaoTatica,
+          );
+          if (!compatibilidade) return -1000000;
+          const overall = estimarOverallElenco(jogador);
+          const bonusReal = String(jogador.id).startsWith("real:") ? 0.05 : 0;
+          return overall * compatibilidade + bonusReal;
+        }),
       );
-      const titularUsuario = elenco.find(
-        (jogador) =>
-          String(jogador.id) === String(estado.carreiraId) &&
-          jogador.statusElenco === "titular" &&
-          String(jogador.posicao || "").toUpperCase() === posicao,
-      );
-      candidatos.forEach((jogador) => {
-        jogador.statusElenco = "reserva";
+      const indices = resolverAtribuicaoTatica(pontuacoes, jogadores.length);
+      const escalacao = indices.map((indice, indicePosicao) => ({
+        jogador:
+          indice < 0 || pontuacoes[indicePosicao][indice] <= 0
+            ? null
+            : jogadores[indice],
+        posicaoTatica: formacao.posicoes[indicePosicao],
+      }));
+      const pontuacao = escalacao.reduce((total, vaga, indice) => {
+        if (!vaga.jogador) return total;
+        const indiceJogador = indices[indice];
+        return total + pontuacoes[indice][indiceJogador];
+      }, 0);
+      if (!melhorResultado || pontuacao > melhorResultado.pontuacao) {
+        melhorResultado = { formacao, escalacao, pontuacao };
+      }
+    });
+    return (
+      melhorResultado || {
+        formacao: FORMACOES_PROFISSIONAIS[0],
+        escalacao: [],
+      }
+    );
+  }
+
+  function obterEscalacaoTatica(elenco, clubeId = estado?.clubeId) {
+    if (!estado) return calcularEscalacaoTatica(elenco);
+    let cachePorClube = cacheEscalacoesTaticas.get(estado);
+    if (!cachePorClube) {
+      cachePorClube = new Map();
+      cacheEscalacoesTaticas.set(estado, cachePorClube);
+    }
+    const chaveClube = String(clubeId || "");
+    let cacheDoClube = cachePorClube.get(chaveClube);
+    if (!cacheDoClube) {
+      cacheDoClube = new Map();
+      cachePorClube.set(chaveClube, cacheDoClube);
+    }
+    const assinatura = obterAssinaturaElencoTatico(elenco);
+    let resultado = cacheDoClube.get(assinatura);
+    if (!resultado) {
+      resultado = calcularEscalacaoTatica(elenco);
+      cacheDoClube.set(assinatura, {
+        formacao: resultado.formacao,
+        idsPorPosicao: resultado.escalacao.map((vaga) => ({
+          jogadorId: vaga.jogador ? String(vaga.jogador.id) : "",
+          posicaoTatica: vaga.posicaoTatica,
+        })),
       });
-      if (titularUsuario) {
+      while (cacheDoClube.size > 4)
+        cacheDoClube.delete(cacheDoClube.keys().next().value);
+      return resultado;
+    }
+    const jogadoresPorId = new Map(
+      elenco.map((jogador) => [String(jogador.id), jogador]),
+    );
+    return {
+      formacao: resultado.formacao,
+      escalacao: resultado.idsPorPosicao.map((vaga) => ({
+        jogador: jogadoresPorId.get(vaga.jogadorId) || null,
+        posicaoTatica: vaga.posicaoTatica,
+      })),
+    };
+  }
+
+  function organizarElencoTitulares(elenco) {
+    if (!titularidadeProfissionalAtiva(elenco[0]?.clubeId)) {
+      POSICOES_ELENCO_LIGA.forEach((posicao) => {
+        const candidatos = elenco.filter(
+          (jogador) =>
+            String(jogador.id) !== String(estado.carreiraId) &&
+            String(jogador.posicao || "").toUpperCase() === posicao,
+        );
+        const titularUsuario = elenco.find(
+          (jogador) =>
+            String(jogador.id) === String(estado.carreiraId) &&
+            jogador.statusElenco === "titular" &&
+            String(jogador.posicao || "").toUpperCase() === posicao,
+        );
         candidatos.forEach((jogador) => {
           jogador.statusElenco = "reserva";
         });
-        return;
-      }
-      candidatos.sort(
-        (a, b) =>
-          (Number(b.pesoRanking) || 1) - (Number(a.pesoRanking) || 1),
-      );
-      if (candidatos[0]) candidatos[0].statusElenco = "titular";
+        if (titularUsuario) return;
+        candidatos.sort(
+          (a, b) =>
+            (Number(b.pesoRanking) || 1) - (Number(a.pesoRanking) || 1),
+        );
+        if (candidatos[0]) candidatos[0].statusElenco = "titular";
+      });
+      return elenco;
+    }
+
+    const { escalacao } = obterEscalacaoTatica(elenco, elenco[0]?.clubeId);
+    const idsTitulares = new Set(
+      escalacao
+        .filter((vaga) => vaga.jogador)
+        .map((vaga) => String(vaga.jogador.id)),
+    );
+    elenco.forEach((jogador) => {
+      jogador.statusElenco = idsTitulares.has(String(jogador.id))
+        ? "titular"
+        : "reserva";
     });
     return elenco;
   }
@@ -6989,31 +7249,43 @@
         elenco.push(jogadorDoUsuario);
       }
       const podeJogar = jogadorDoUsuario && opcoes.jogadorParticipou;
-      const jogadores = ehSelecao
-        ? elenco.slice(0, POSICOES_ELENCO_LIGA.length)
-        : elenco.filter(
-            (jogador) =>
-              jogador.id !== jogadorId &&
-              jogador.statusElenco === "titular",
-          );
-      const elegiveis = jogadores.length ? jogadores : elenco;
-      const escalacao = ehSelecao
-        ? [...jogadores]
-        : POSICOES_ELENCO_LIGA.map((posicao) => {
-            const porPosicao = elegiveis.filter(
-              (jogador) =>
-                String(jogador.posicao || "").toUpperCase() === posicao,
-            );
-            return porPosicao.length
-              ? escolherJogadorLiga(porPosicao, pesosEscalacao)
-              : null;
-          }).filter(Boolean);
-      if (podeJogar) {
-        const indicePosicao = escalacao.findIndex(
-          (jogador) => jogador.posicao === jogadorDoUsuario.posicao,
+      let escalacao;
+      if (ehSelecao) {
+        escalacao = elenco.slice(0, POSICOES_ELENCO_LIGA.length);
+      } else if (titularidadeProfissionalAtiva(time.clubeId)) {
+        escalacao = obterEscalacaoTatica(
+          podeJogar
+            ? elenco
+            : elenco.filter(
+                (jogador) => String(jogador.id) !== String(jogadorId),
+              ),
+          time.clubeId,
+        ).escalacao
+          .map((vaga) => vaga.jogador)
+          .filter(Boolean);
+      } else {
+        const jogadores = elenco.filter(
+          (jogador) =>
+            String(jogador.id) !== String(jogadorId) &&
+            jogador.statusElenco === "titular",
         );
-        if (indicePosicao >= 0) escalacao[indicePosicao] = jogadorDoUsuario;
-        else escalacao.push(jogadorDoUsuario);
+        const elegiveis = jogadores.length ? jogadores : elenco;
+        escalacao = POSICOES_ELENCO_LIGA.map((posicao) => {
+          const porPosicao = elegiveis.filter(
+            (jogador) =>
+              String(jogador.posicao || "").toUpperCase() === posicao,
+          );
+          return porPosicao.length
+            ? escolherJogadorLiga(porPosicao, pesosEscalacao)
+            : null;
+        }).filter(Boolean);
+        if (podeJogar) {
+          const indicePosicao = escalacao.findIndex(
+            (jogador) => jogador.posicao === jogadorDoUsuario.posicao,
+          );
+          if (indicePosicao >= 0) escalacao[indicePosicao] = jogadorDoUsuario;
+          else escalacao.push(jogadorDoUsuario);
+        }
       }
       escalacao.forEach((jogador) => {
         const sorteadorAcoes = criarSorteadorRanking(
@@ -14522,7 +14794,10 @@
         ? "Dados consistentes com os gols do clube."
         : `Atenção: elenco soma ${somaGolsElenco} gols; o clube marcou ${golsDoTime}.`;
 
-    resumo.textContent = `${clube.nome} · Temporada ${estado.ano} · ${titulares.length} titulares · ${reservas.length} reservas · ${consistencia}`;
+    const formacao = titularidadeProfissionalAtiva(estado.clubeId)
+      ? obterEscalacaoTatica(elenco, estado.clubeId).formacao.nome
+      : "4-3-3";
+    resumo.textContent = `${clube.nome} · Temporada ${estado.ano} · Formação ${formacao} · ${titulares.length} titulares · ${reservas.length} reservas · ${consistencia}`;
     painel.innerHTML = `<section class="jja-elenco-grupo"><h3>Titulares</h3>${renderTabelaElenco(titulares)}</section><section class="jja-elenco-grupo"><h3>Reservas</h3>${renderTabelaElenco(reservas)}</section>`;
   }
 
