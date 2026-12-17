@@ -8956,6 +8956,15 @@
         partida.competicao !== estado?.liga,
     );
     const estatisticasNpc = obterEstatisticasCalendarioNpc(competicao);
+    // No modo normal o clube do usuário tem eventos reais partida a partida;
+    // as estimativas do calendário NPC não devem substituí-las (era o que
+    // fazia o ranking de assistências divergir do elenco).
+    if (!modoRapidoAtivo() && estado?.clubeId) {
+      [...estatisticasNpc.entries()].forEach(([id, estatisticas]) => {
+        if (String(estatisticas.clubeId) === String(estado.clubeId))
+          estatisticasNpc.delete(id);
+      });
+    }
     let eventos = [];
     if (competicao === "global") {
       eventos = eventosDaPartidaRanking([...partidasLiga, ...partidasOutras]);
@@ -9387,6 +9396,12 @@
         partida.status === "concluida" || partida.status === "concluido",
     );
       const estatisticasNpc = obterEstatisticasCalendarioNpc();
+    if (!modoRapido && estado?.clubeId) {
+      [...estatisticasNpc.entries()].forEach(([id, estatisticas]) => {
+        if (String(estatisticas.clubeId) === String(estado.clubeId))
+          estatisticasNpc.delete(id);
+      });
+    }
 
     for (const [indicePartida, partida] of partidas.entries()) {
       const competicao = partida.competicao || estado?.liga || "";
@@ -14911,6 +14926,7 @@
         golsDoTime += Number(partida.golsFora) || 0;
     });
 
+    let somaGolsExibidos = 0;
     const renderTabelaElenco = (jogadores) => {
       const linhas = jogadores
         .slice()
@@ -14940,6 +14956,7 @@
             };
         const real = String(jogador.id).startsWith("real:");
         const usuario = jogador.id === estado.carreiraId;
+        somaGolsExibidos += Number(dados.gols) || 0;
         return `<tr class="${usuario ? "meu-elenco" : ""}"><td>${escapar(jogador.nome)}${real ? ' <span class="jja-elenco-real" title="Jogador real">★</span>' : ""}</td><td>${escapar(jogador.posicao || "-")}</td><td>${dados.gols}</td><td>${dados.assistencias}</td></tr>`;
       })
         .join("");
@@ -15011,24 +15028,23 @@
         gols: 0,
         assistencias: 0,
       };
-      atualUsuario.gols = Math.max(atualUsuario.gols, golsUsuario);
-      atualUsuario.assistencias = Math.max(
-        atualUsuario.assistencias,
-        assistenciasUsuario,
-      );
+      // O usuário exibe exatamente os gols da temporada: o rateio NPC já
+      // cobre golsDoTime - golsUsuario, então um "max" aqui inflava a soma.
+      atualUsuario.gols = golsUsuario;
+      atualUsuario.assistencias = assistenciasUsuario;
       estatisticas.set(estado.carreiraId, atualUsuario);
     }
-    const somaGolsElenco = [...estatisticas.values()].reduce(
-      (total, jogador) => total + jogador.gols,
-      0,
-    );
+    painel.innerHTML = `<section class="jja-elenco-grupo"><h3>Titulares</h3>${renderTabelaElenco(titulares)}</section><section class="jja-elenco-grupo"><h3>Reservas</h3>${renderTabelaElenco(reservas)}</section>`;
+    // A mensagem usa a soma dos números exibidos na tabela, não uma lista
+    // parcial do ranking (que podia acusar divergência falsa).
     const consistencia =
-      somaGolsElenco === golsDoTime
+      somaGolsExibidos === golsDoTime
         ? "Dados consistentes com os gols do clube."
-        : `Atenção: elenco soma ${somaGolsElenco} gols; o clube marcou ${golsDoTime}.`;
+        : somaGolsExibidos > golsDoTime
+          ? `Atenção: elenco soma ${somaGolsExibidos} gols; o clube marcou ${golsDoTime}.`
+          : `Estatísticas do elenco cobrem ${somaGolsExibidos} dos ${golsDoTime} gols do clube.`;
 
     resumo.textContent = `${clube.nome} · Temporada ${estado.ano} · ${titulares.length} titulares · ${reservas.length} reservas · ${consistencia}`;
-    painel.innerHTML = `<section class="jja-elenco-grupo"><h3>Titulares</h3>${renderTabelaElenco(titulares)}</section><section class="jja-elenco-grupo"><h3>Reservas</h3>${renderTabelaElenco(reservas)}</section>`;
   }
 
   function renderizarElencoSelecao() {
@@ -16874,6 +16890,7 @@
       gerarEventosIndividuaisLiga: (...args) =>
         gerarEventosIndividuaisLiga(...args),
       obterRankingsLiga: () => obterRankingsLiga(),
+      obterRankingsClube: () => obterRankingsCompeticao("clube"),
 
       // ---- Simulação ----
       simularPartida: (
