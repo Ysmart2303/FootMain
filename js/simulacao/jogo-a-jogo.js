@@ -2776,6 +2776,19 @@
       ) {
         estado = valor;
         estado.versao = 4;
+        const posicaoLegada = String(
+          estado.posicaoClube ||
+          estado.posicao ||
+          "CA",
+        ).toUpperCase();
+        estado.posicaoClube = POSICOES_ELENCO_LIGA.includes(posicaoLegada)
+          ? posicaoLegada
+          : "CA";
+        estado.posicaoSelecao = POSICOES_ELENCO_LIGA.includes(
+          String(estado.posicaoSelecao || "").toUpperCase(),
+        )
+          ? String(estado.posicaoSelecao).toUpperCase()
+          : estado.posicaoClube;
         estado.pontosReputacaoTemporada = Number(estado.pontosReputacaoTemporada) || 0;
         estado.coletivasTemporada = Number(estado.coletivasTemporada) || 0;
         estado.relacaoTreinador = Number.isFinite(Number(estado.relacaoTreinador)) ? Math.max(0, Math.min(100, Number(estado.relacaoTreinador))) : 60;
@@ -5641,6 +5654,8 @@
         carreiraId: carreira.id,
         nome,
         posicao,
+        posicaoClube: posicao,
+        posicaoSelecao: String(carreira.posicaoSelecao || posicao).toUpperCase(),
         nacionalidade,
         overall,
         atributos: modeloTemporada?.atributos || null,
@@ -7277,10 +7292,28 @@
     // mesma posição permanecem no elenco para serem listados como reservas.
     const restantes = [...jogadores];
     const titulares = POSICOES_ELENCO_LIGA.map((posicao) => {
-      const indice = restantes.findIndex(
-        (jogador) => String(jogador.posicao || "").toUpperCase() === posicao,
-      );
-      return indice < 0 ? null : restantes.splice(indice, 1)[0];
+      const candidatos = restantes
+        .map((jogador, indice) => ({ jogador, indice }))
+        .filter(({ jogador }) =>
+          String(jogador.posicao || "").toUpperCase() === posicao,
+        )
+        .sort((a, b) => {
+          const scoreA =
+            (Number(a.jogador.pesoRanking) || 0) * 10 +
+            (Number(a.jogador.gols) || 0) * 2 +
+            (Number(a.jogador.assistencias) || 0) * 1.5 +
+            (Number(a.jogador.jogos) || 0) * 0.25;
+          const scoreB =
+            (Number(b.jogador.pesoRanking) || 0) * 10 +
+            (Number(b.jogador.gols) || 0) * 2 +
+            (Number(b.jogador.assistencias) || 0) * 1.5 +
+            (Number(b.jogador.jogos) || 0) * 0.25;
+          return scoreB - scoreA;
+        });
+      if (!candidatos.length) return null;
+      const escolhido = candidatos[0];
+      restantes.splice(escolhido.indice, 1);
+      return escolhido.jogador;
     }).filter(Boolean);
     restantes.sort(
       (a, b) =>
@@ -7578,7 +7611,11 @@
           ? {
               id: jogadorId,
               nome: nomeJogador || "Jogador",
-              posicao: String(estado.posicao || "CA").toUpperCase(),
+              posicao: String(
+                estado.posicaoSelecao ||
+                estado.posicao ||
+                "CA",
+              ).toUpperCase(),
               clubeId: time.clubeId,
               pesoRanking: Math.max(1, (Number(estado.overall) || 50) / 10),
               usuario: true,
@@ -7623,7 +7660,31 @@
       const podeJogar = jogadorDoUsuario && opcoes.jogadorParticipou;
       let escalacao;
       if (ehSelecao) {
-        escalacao = elenco.slice(0, POSICOES_ELENCO_LIGA.length);
+        const restantes = [...elenco];
+        escalacao = POSICOES_ELENCO_LIGA.map((posicao) => {
+          const candidatos = restantes
+            .map((jogador, indice) => ({ jogador, indice }))
+            .filter(({ jogador }) =>
+              String(jogador.posicao || "").toUpperCase() === posicao,
+            )
+            .sort((a, b) => {
+              const scoreA =
+                (Number(a.jogador.pesoRanking) || 0) * 10 +
+                (Number(a.jogador.gols) || 0) * 2 +
+                (Number(a.jogador.assistencias) || 0) * 1.5 +
+                (Number(a.jogador.jogos) || 0) * 0.25;
+              const scoreB =
+                (Number(b.jogador.pesoRanking) || 0) * 10 +
+                (Number(b.jogador.gols) || 0) * 2 +
+                (Number(b.jogador.assistencias) || 0) * 1.5 +
+                (Number(b.jogador.jogos) || 0) * 0.25;
+              return scoreB - scoreA;
+            });
+          if (!candidatos.length) return null;
+          const escolhido = candidatos[0];
+          restantes.splice(escolhido.indice, 1);
+          return escolhido.jogador;
+        }).filter(Boolean);
       } else if (titularidadeProfissionalAtiva(time.clubeId)) {
         escalacao = obterEscalacaoTatica(
           podeJogar
@@ -15386,7 +15447,11 @@
       ? {
           id: `usuario:${estado.carreiraId || "carreira"}`,
           nome: estado.nome,
-          posicao: String(estado.posicao || "CA").toUpperCase(),
+          posicao: String(
+            estado.posicaoSelecao ||
+            estado.posicao ||
+            "CA",
+          ).toUpperCase(),
           jogos: Number(estatisticasUsuario.jogosSelecao) || 0,
           gols: Number(estatisticasUsuario.golsSelecao) || 0,
           assistencias: Number(estatisticasUsuario.assistenciasSelecao) || 0,
@@ -15787,6 +15852,8 @@
 
   function renderizar() {
     if (simulandoCarreira) return;
+    if (typeof configurarInterfaceProfissionalPosicoes === "function")
+      configurarInterfaceProfissionalPosicoes();
     const ativo = !!estado;
     if (ativo) {
       const estatisticas = estado.estatisticas || {};
@@ -16805,8 +16872,278 @@
     };
   }
 
+  let modoPosicaoProfissional = "escolher";
+  let contextoPosicaoProfissional = "clube";
+  let modalTitularPosicao = null;
+
+  function obterPosicoesDaFormacao(formacao) {
+    return [...new Set((formacao?.posicoes || []).map((posicao) =>
+      String(posicao || "").toUpperCase(),
+    ).filter((posicao) => POSICOES_ELENCO_LIGA.includes(posicao)))];
+  }
+
+  function fecharModalTitularPosicao() {
+    modalTitularPosicao?.remove();
+    modalTitularPosicao = null;
+  }
+
+  function abrirModalTitularPosicao(elemento, jogador, posicaoTatica) {
+    fecharModalTitularPosicao();
+    if (!jogador) return;
+    const bandeira = String(jogador.nacionalidade || jogador.nacao || "").trim();
+    modalTitularPosicao = document.createElement("div");
+    modalTitularPosicao.className = "modal-titular-posicao";
+    modalTitularPosicao.setAttribute("role", "dialog");
+    modalTitularPosicao.innerHTML =
+      `<strong>${escapar(jogador.nome || "Jogador")}</strong>` +
+      `<span>${bandeira ? `${escapar(bandeira)} · ` : ""}${escapar(jogador.posicao || posicaoTatica || "-")}</span>` +
+      `<span>${posicaoTatica ? `Posição: ${escapar(posicaoTatica)} · ` : ""}Overall: ${Math.round(estimarOverallElenco(jogador) || 0)}</span>`;
+    document.body.appendChild(modalTitularPosicao);
+    const rect = elemento.getBoundingClientRect();
+    const largura = modalTitularPosicao.offsetWidth;
+    const altura = modalTitularPosicao.offsetHeight;
+    let esquerda = rect.left + rect.width / 2 - largura / 2;
+    let topo = rect.top - altura - 8;
+    if (topo < 8) topo = rect.bottom + 8;
+    esquerda = Math.max(8, Math.min(window.innerWidth - largura - 8, esquerda));
+    topo = Math.max(8, Math.min(window.innerHeight - altura - 8, topo));
+    modalTitularPosicao.style.left = `${Math.round(esquerda)}px`;
+    modalTitularPosicao.style.top = `${Math.round(topo)}px`;
+  }
+
+  function distribuirPosicoesEmLinhas(formacao) {
+    const posicoes = formacao?.posicoes?.slice() || ["GOL", "LE", "ZCE", "ZCD", "LD", "ME", "MC", "MD", "PE", "CA", "PD"];
+    const goleiros = posicoes.filter((posicao) => posicao === "GOL");
+    const defesas = posicoes.filter((posicao) => ["LE", "LD", "ZCE", "ZCD"].includes(posicao));
+    const meio = posicoes.filter((posicao) => ["ME", "MC", "MD"].includes(posicao));
+    const ataque = posicoes.filter((posicao) => ["PE", "PD", "CA"].includes(posicao));
+    return [ataque, meio, defesas, goleiros].filter((linha) => linha.length);
+  }
+
+  function renderizarCampoPosicoes(formacao, contexto, modo) {
+    const campo = document.querySelector("#posi .campo-futebol");
+    if (!campo) return;
+    fecharModalTitularPosicao();
+    const disponiveis = obterPosicoesDaFormacao(formacao);
+    const carreira = typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : {};
+    const posicaoAtual = contexto === "selecao"
+      ? String(carreira.posicaoSelecao || estado?.posicaoSelecao || estado?.posicao || carreira.posicaoAtual || "CA").toUpperCase()
+      : String(carreira.posicaoClube || estado?.posicaoClube || estado?.posicao || carreira.posicaoAtual || "CA").toUpperCase();
+    const linhas = distribuirPosicoesEmLinhas(formacao);
+    const vagasVistasPorPosicao = new Map();
+    const linhasHtml = linhas.map((linha, indiceLinha) => {
+      const classe = ["linha-atacantes", "linha-meio", "linha-defesa", "linha-goleiro"][indiceLinha] || "";
+      const botoes = linha.map((posicao, indicePosicao) => {
+        const chave = `${contexto}-${posicao}-${indicePosicao}-${indiceLinha}`;
+        if (modo === "escalacoes") {
+          let vaga = null;
+          if (contexto === "clube") {
+            const elenco = estado?.elencosLiga?.[estado.clubeId] || [];
+            if (elenco.length) {
+              const vagas = obterEscalacaoTatica(elenco, estado.clubeId).escalacao
+                .filter((item) => item.posicaoTatica === posicao);
+              const indiceVaga = vagasVistasPorPosicao.get(posicao) || 0;
+              vagasVistasPorPosicao.set(posicao, indiceVaga + 1);
+              vaga = vagas[indiceVaga] || null;
+            }
+          } else {
+            const selecao = (typeof SELECOES !== "undefined" ? SELECOES : []).find((item) => item.id === estado?.nacionalidade);
+            if (selecao) {
+              const usuario = {
+                id: `usuario:${estado?.carreiraId || "carreira"}`,
+                nome: estado?.nome || carreira.nome || "Jogador",
+                posicao: posicaoAtual,
+                jogos: Number(estado?.estatisticas?.jogosSelecao) || 0,
+                gols: Number(estado?.estatisticas?.golsSelecao) || 0,
+                assistencias: Number(estado?.estatisticas?.assistenciasSelecao) || 0,
+                pesoRanking: Math.max(1, (Number(estado?.overall) || 50) / 10),
+                usuario: true,
+              };
+              const elenco = obterJogadoresReaisDaSelecao(selecao.id, estado?.ano, usuario);
+              const candidatos = elenco.filter((jogador) =>
+                String(jogador.posicao).toUpperCase() === posicao,
+              );
+              const indiceVaga = vagasVistasPorPosicao.get(posicao) || 0;
+              vagasVistasPorPosicao.set(posicao, indiceVaga + 1);
+              vaga = {
+                jogador: candidatos[indiceVaga] || null,
+                posicaoTatica: posicao,
+              };
+            }
+          }
+          const jogador = vaga?.jogador;
+          return `<button type="button" class="jogador-campo titular-completo" data-titular-posicao="${escapar(posicao)}" data-titular-id="${escapar(jogador?.id || "")}" title="${jogador ? escapar(jogador.nome) : posicao}"><span>${escapar(posicao)}</span>${jogador ? `<span class="nome-titular">${escapar(jogador.nome?.split(" ").at(-1) || jogador.nome)}</span>` : ""}</button>`;
+        }
+        const indisponivel = !disponiveis.includes(posicao);
+        const selecionada = posicaoAtual === posicao;
+        return `<label class="jogador-campo ${indisponivel ? "posicao-indisponivel" : ""}" title="${indisponivel ? "Posição indisponível nesta formação" : posicao}"><input type="radio" name="posicao-profissional-${contexto}" id="${chave}" value="${posicao}" ${indisponivel ? "disabled" : ""} ${selecionada ? "checked" : ""}><span>${escapar(posicao)}</span></label>`;
+      }).join("");
+      return `<div class="linha-campo ${classe}">${botoes}</div>`;
+    }).join("");
+    campo.innerHTML = linhasHtml;
+    campo.setAttribute("aria-label", `Campo de futebol, formação ${formacao?.nome || "4-3-3"}`);
+  }
+
+  function atualizarPosicaoProfissional(contexto, posicao) {
+    if (!estado || !POSICOES_ELENCO_LIGA.includes(posicao)) return;
+    const carreira = typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : {};
+    if (contexto === "clube") {
+      estado.posicaoClube = posicao;
+      estado.posicao = posicao;
+      carreira.posicaoClube = posicao;
+      carreira.posicaoAtual = posicao;
+      carreira.posicaoDetalhe = posicao;
+      carreira.posicao = POSICOES_CAMPO?.[posicao]?.nome || posicao;
+    } else {
+      estado.posicaoSelecao = posicao;
+      carreira.posicaoSelecao = posicao;
+    }
+    if (typeof salvarCarreiraAtual === "function") salvarCarreiraAtual(carreira);
+    salvar();
+    const texto = $("posicao-selecionada");
+    if (texto) texto.textContent = `${contexto === "clube" ? "Clube" : "Seleção"}: ${posicao} · ${POSICOES_CAMPO?.[posicao]?.nome || posicao}`;
+  }
+
+  function configurarInterfaceProfissionalPosicoes() {
+    if (!document.__footmainModalTitularConfigurado) {
+      document.__footmainModalTitularConfigurado = true;
+      document.addEventListener("click", (evento) => {
+        if (
+          modalTitularPosicao &&
+          !modalTitularPosicao.contains(evento.target) &&
+          !evento.target.closest("[data-titular-posicao]")
+        ) {
+          fecharModalTitularPosicao();
+        }
+      });
+    }
+    const controles = $("filtros-profissionais-posicao");
+    const secundarios = $("filtros-profissionais-secundarios");
+    const campo = document.querySelector("#posi .campo-futebol");
+    const posi = $("posi");
+    if (!controles || !secundarios || !campo || !posi) return;
+    if (!window.__footmainCampoBaseHtml) {
+      window.__footmainCampoBaseHtml = campo.innerHTML;
+    }
+    const profissional = !!estado && titularidadeProfissionalAtiva(estado.clubeId);
+    if (!profissional) {
+      controles.hidden = true;
+      campo.innerHTML = window.__footmainCampoBaseHtml;
+      campo.setAttribute("aria-label", "Campo de futebol, formação 4-3-3");
+      fecharModalTitularPosicao();
+      return;
+    }
+    controles.hidden = false;
+    const carreira = typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : {};
+    const posicaoClube = String(carreira.posicaoClube || estado.posicaoClube || estado.posicao || carreira.posicaoAtual || "CA").toUpperCase();
+    const posicaoSelecao = String(carreira.posicaoSelecao || estado.posicaoSelecao || posicaoClube).toUpperCase();
+    estado.posicaoClube = posicaoClube;
+    estado.posicaoSelecao = posicaoSelecao;
+    carreira.posicaoClube ||= posicaoClube;
+    carreira.posicaoSelecao ||= posicaoSelecao;
+    if (typeof salvarCarreiraAtual === "function") salvarCarreiraAtual(carreira);
+
+    const renderSecundarios = () => {
+      const nomes = modoPosicaoProfissional === "escolher"
+        ? [["clube", "Time"], ["selecao", "Seleção"]]
+        : [["clube", "Clube"], ["selecao", "Seleção"]];
+      secundarios.innerHTML = nomes.map(([valor, texto]) =>
+        `<button type="button" class="${contextoPosicaoProfissional === valor ? "is-active" : ""}" data-contexto-posicao="${valor}" aria-pressed="${contextoPosicaoProfissional === valor}">${texto}</button>`,
+      ).join("");
+    };
+    renderSecundarios();
+
+    const escolher = controles.querySelector('[data-modo-posicao="escolher"]');
+    const escalacoes = controles.querySelector('[data-modo-posicao="escalacoes"]');
+    if (escolher) escolher.onclick = () => {
+      modoPosicaoProfissional = "escolher";
+      controles.querySelectorAll("[data-modo-posicao]").forEach((botao) => {
+        const ativo = botao === escolher;
+        botao.classList.toggle("is-active", ativo);
+        botao.setAttribute("aria-pressed", String(ativo));
+      });
+      renderSecundarios();
+      configurarInterfaceProfissionalPosicoes();
+    };
+    if (escalacoes) escalacoes.onclick = () => {
+      modoPosicaoProfissional = "escalacoes";
+      controles.querySelectorAll("[data-modo-posicao]").forEach((botao) => {
+        const ativo = botao === escalacoes;
+        botao.classList.toggle("is-active", ativo);
+        botao.setAttribute("aria-pressed", String(ativo));
+      });
+      renderSecundarios();
+      configurarInterfaceProfissionalPosicoes();
+    };
+    secundarios.onclick = (evento) => {
+      const botao = evento.target.closest("[data-contexto-posicao]");
+      if (!botao) return;
+      contextoPosicaoProfissional = botao.dataset.contextoPosicao;
+      fecharModalTitularPosicao();
+      secundarios.querySelectorAll("[data-contexto-posicao]").forEach((item) => {
+        const ativo = item === botao;
+        item.classList.toggle("is-active", ativo);
+        item.setAttribute("aria-pressed", String(ativo));
+      });
+      configurarInterfaceProfissionalPosicoes();
+    };
+    campo.onclick = (evento) => {
+      const titulo = evento.target.closest("[data-titular-posicao]");
+      if (titulo) {
+        if (!estado) return;
+        let jogador = null;
+        if (contextoPosicaoProfissional === "clube") {
+          const elenco = estado.elencosLiga?.[estado.clubeId] || [];
+          const formacao = obterEscalacaoTatica(elenco, estado.clubeId).formacao;
+          jogador = obterEscalacaoTatica(elenco, estado.clubeId).escalacao.find((vaga) => vaga.posicaoTatica === titulo.dataset.titularPosicao)?.jogador;
+        } else {
+          const selecao = (typeof SELECOES !== "undefined" ? SELECOES : []).find((item) => item.id === estado.nacionalidade);
+          if (selecao) {
+            const elenco = obterJogadoresReaisDaSelecao(selecao.id, estado.ano, {
+              id: `usuario:${estado.carreiraId}`,
+              nome: estado.nome,
+              posicao: posicaoSelecao,
+              jogos: Number(estado.estatisticas?.jogosSelecao) || 0,
+              gols: Number(estado.estatisticas?.golsSelecao) || 0,
+              assistencias: Number(estado.estatisticas?.assistenciasSelecao) || 0,
+              pesoRanking: Math.max(1, Number(estado.overall) / 10),
+              usuario: true,
+            });
+            jogador = elenco.find((item) => String(item.posicao).toUpperCase() === titulo.dataset.titularPosicao) ||
+              elenco[POSICOES_ELENCO_LIGA.indexOf(titulo.dataset.titularPosicao)];
+          }
+        }
+        abrirModalTitularPosicao(titulo, jogador, titulo.dataset.titularPosicao);
+        return;
+      }
+      const radio = evento.target.closest('input[name^="posicao-profissional-"]');
+      if (!radio || radio.disabled) return;
+      atualizarPosicaoProfissional(contextoPosicaoProfissional, radio.value);
+      configurarInterfaceProfissionalPosicoes();
+    };
+
+    let formacao;
+    if (modoPosicaoProfissional === "escalacoes" && contextoPosicaoProfissional === "selecao") {
+      formacao = { nome: "4-3-3", posicoes: ["GOL", "LE", "ZCE", "ZCD", "LD", "ME", "MC", "MD", "PE", "CA", "PD"] };
+    } else if (contextoPosicaoProfissional === "selecao") {
+      formacao = !estado.nacionalidade
+        ? null
+        : { nome: "4-3-3", posicoes: ["GOL", "LE", "ZCE", "ZCD", "LD", "ME", "MC", "MD", "PE", "CA", "PD"] };
+    } else {
+      prepararElencosLiga([estado.clubeId]);
+      const elenco = estado.elencosLiga?.[estado.clubeId] || [];
+      formacao = obterEscalacaoTatica(elenco, estado.clubeId).formacao;
+    }
+    if (!formacao) {
+      campo.innerHTML = '<p class="campo-instrucao">Nenhuma seleção ou formação associada está disponível.</p>';
+      return;
+    }
+    renderizarCampoPosicoes(formacao, contextoPosicaoProfissional, modoPosicaoProfissional);
+  }
+
   function inicializar() {
     carregar();
+    configurarInterfaceProfissionalPosicoes();
     const campoAnoInicial = $("ano-inicial-carreira");
     if (campoAnoInicial) {
       const anoConfigurado =

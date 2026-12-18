@@ -153,6 +153,13 @@
                     <div id="posi">
                     <h3>Escolha sua posição</h3>
                     <p class="campo-instrucao">Toque em uma das 11 posições do esquema 4-3-3. Em uma carreira em andamento, a escolha vale para a próxima temporada e precisa ser compatível com sua função atual.</p>
+                    <div id="filtros-profissionais-posicao" class="profissional-posicao-controles" hidden>
+                        <div class="profissional-filtros-principais" role="group" aria-label="Modo da área de posição">
+                            <button type="button" class="is-active" data-modo-posicao="escolher" aria-pressed="true">Escolher posição</button>
+                            <button type="button" data-modo-posicao="escalacoes" aria-pressed="false">Ver escalações</button>
+                        </div>
+                        <div id="filtros-profissionais-secundarios" class="profissional-filtros-secundarios" role="group" aria-label="Contexto da área de posição"></div>
+                    </div>
                     <div class="campo-futebol" role="group" aria-label="Campo de futebol, formação 4-3-3">
                         <div class="linha-campo linha-atacantes">
                             <label class="jogador-campo jogador-pe" title="Ponta esquerda"><input type="radio" name="posicao" id="PE" value="PE"><span>PE</span></label>

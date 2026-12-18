@@ -2581,6 +2581,8 @@ function obterCarreiraAtual() {
     posicaoDetalhe: "CA",
     posicaoInicial: "CA",
     posicaoAtual: "CA",
+    posicaoClube: "CA",
+    posicaoSelecao: "CA",
     historicoPosicoes: [],
     familiaridadePosicoes: { CA: 100 },
     familiaridadePosicao: 100,
@@ -2657,6 +2659,12 @@ function obterCarreiraAtual() {
       posicaoDetalhe: normalizarPosicaoDetalhada(
         posicaoAtual,
       ),
+      posicaoClube: normalizarPosicaoDetalhada(
+        carreira.posicaoClube || posicaoAtual,
+      ) || posicaoAtual,
+      posicaoSelecao: normalizarPosicaoDetalhada(
+        carreira.posicaoSelecao || posicaoAtual,
+      ) || posicaoAtual,
       posicaoInicial:
         normalizarPosicaoDetalhada(carreira.posicaoInicial) ||
         historicoPosicoes[0]?.posicao ||

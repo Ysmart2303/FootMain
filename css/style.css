@@ -2925,6 +2925,53 @@ html[data-theme="light"] .update-history__list strong {
 #posi .jogador-campo:has(input:checked) { background: #facc15; border-color: #fef08a; color: #052e16; transform: scale(1.12); box-shadow: 0 0 0 4px rgba(250,204,21,.2), 0 4px 12px rgba(0,0,0,.3); }
 #posi .jogador-campo:has(input:focus-visible) { outline: 3px solid #bbf7d0; outline-offset: 4px; }
 #posi .posicao-selecionada { min-height: 20px; text-align: center; color: #fde68a; font-size: .88rem; font-weight: 700; }
+.profissional-posicao-controles { display: flex; flex-direction: column; gap: 8px; width: 100%; margin: 8px 0; }
+.profissional-filtros-principais,
+.profissional-filtros-secundarios { display: flex; gap: 8px; width: 100%; }
+.profissional-filtros-principais button,
+.profissional-filtros-secundarios button {
+    flex: 1 1 0;
+    min-height: 42px;
+    border: 1px solid rgba(148,163,184,.35);
+    border-radius: 10px;
+    background: #0f172a;
+    color: #f8fafc;
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+}
+.profissional-filtros-principais button.is-active,
+.profissional-filtros-secundarios button.is-active { background: #15803d; border-color: #4ade80; color: #fff; }
+#posi .jogador-campo.posicao-indisponivel { opacity: .48; cursor: not-allowed; filter: saturate(.35); background: #334155; border-color: #64748b; }
+#posi .jogador-campo.posicao-indisponivel:hover { transform: none; background: #334155; }
+#posi .jogador-campo.titular-completo { position: relative; }
+#posi .jogador-campo .nome-titular { display: block; max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .58rem; line-height: 1.05; }
+.modal-titular-posicao {
+    position: fixed;
+    z-index: 10000;
+    width: min(220px, calc(100vw - 24px));
+    padding: 10px;
+    border: 1px solid rgba(148,163,184,.38);
+    border-radius: 10px;
+    background: #0f172a;
+    color: #f8fafc;
+    box-shadow: 0 12px 32px rgba(0,0,0,.35);
+}
+.modal-titular-posicao strong { display: block; margin-bottom: 4px; }
+.modal-titular-posicao span { display: block; color: #cbd5e1; font-size: .82rem; }
+html[data-theme="light"] .profissional-filtros-principais button,
+html[data-theme="light"] .profissional-filtros-secundarios button { background: #fff; color: #172033; border-color: rgba(51,65,85,.28); }
+html[data-theme="light"] .profissional-filtros-principais button.is-active,
+html[data-theme="light"] .profissional-filtros-secundarios button.is-active { background: #15803d; color: #fff; border-color: #16a34a; }
+html[data-theme="light"] #posi .jogador-campo.posicao-indisponivel { background: #94a3b8; color: #334155; border-color: #64748b; }
+html[data-theme="light"] .modal-titular-posicao { background: #fff; color: #172033; border-color: rgba(51,65,85,.28); box-shadow: 0 12px 32px rgba(15,23,42,.18); }
+html[data-theme="light"] .modal-titular-posicao span { color: #475569; }
+@media (max-width: 600px) {
+    .profissional-filtros-principais,
+    .profissional-filtros-secundarios { flex-wrap: wrap; }
+    .profissional-filtros-principais button,
+    .profissional-filtros-secundarios button { min-width: 130px; }
+}
 
 /* Configurações recolhíveis e filtro de clubes */
 .config-grupo { padding: 0; gap: 0; overflow: hidden; }
