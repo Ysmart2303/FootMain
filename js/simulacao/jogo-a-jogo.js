@@ -2062,6 +2062,77 @@
     );
   }
 
+  function obterOverallExibidoElenco(jogador) {
+    const id = String(jogador?.id || "");
+    const idCarreira = String(estado?.carreiraId || "");
+    const jogadorUsuario =
+      jogador?.usuario === true ||
+      id === idCarreira ||
+      id === `usuario:${idCarreira}`;
+    const overallBase = jogadorUsuario
+      ? Number(estado?.overall)
+      : Number(jogador?.overall);
+    if (Number.isFinite(overallBase) && overallBase > 0) {
+      return Math.max(1, Math.min(99, Math.round(overallBase)));
+    }
+    return Math.round(estimarOverallElenco(jogador) || 0);
+  }
+
+  function obterAtributosParaModal(jogador, posicao, overall) {
+    const id = String(jogador?.id || "");
+    const idCarreira = String(estado?.carreiraId || "");
+    const usuario =
+      jogador?.usuario === true ||
+      id === idCarreira ||
+      id === `usuario:${idCarreira}`;
+    const atributosCadastrados =
+      (usuario ? estado?.atributos : null) ||
+      jogador?.atributos ||
+      null;
+    const chaves = typeof ATRIBUTOS_NOMES === "object"
+      ? Object.keys(ATRIBUTOS_NOMES)
+      : [];
+    if (
+      chaves.length &&
+      atributosCadastrados &&
+      chaves.every((chave) => Number.isFinite(Number(atributosCadastrados[chave])))
+    ) {
+      return {
+        atributos: Object.fromEntries(
+          chaves.map((chave) => [
+            chave,
+            Math.max(1, Math.min(99, Math.round(Number(atributosCadastrados[chave])))),
+          ]),
+        ),
+        estimado: false,
+      };
+    }
+
+    const categoria =
+      typeof normalizarPosicao === "function"
+        ? normalizarPosicao(posicao) || "ata"
+        : "ata";
+    const idade = Number(jogador?.idade) || Number(estado?.idade) || 25;
+    const base =
+      typeof normalizarAtributos === "function"
+        ? normalizarAtributos(null, categoria, idade)
+        : Object.fromEntries(chaves.map((chave) => [chave, overall]));
+    const overallBase =
+      typeof calcularOverall === "function"
+        ? calcularOverall(categoria, base)
+        : overall;
+    const diferenca = Math.round(overall - overallBase);
+    return {
+      atributos: Object.fromEntries(
+        chaves.map((chave) => [
+          chave,
+          Math.max(1, Math.min(99, Math.round(Number(base[chave]) + diferenca))),
+        ]),
+      ),
+      estimado: true,
+    };
+  }
+
   function ehPartidaImportanteParaEscalacao(partida) {
     return (
       partida?.tipo === "mata-mata" ||
@@ -7233,6 +7304,7 @@
         id: `real:${jogador.id}`,
         nome: jogador.nome,
         posicao,
+        idade,
         nacionalidade: selecaoId,
         jogos,
         gols,
@@ -16895,28 +16967,6 @@
     modalTitularPosicao = null;
   }
 
-  function obterBandeiraNacionalidade(nacionalidade) {
-    const mapa = {
-      brasil: "🇧🇷", argentina: "🇦🇷", portugal: "🇵🇹", espanha: "🇪🇸",
-      franca: "🇫🇷", alemanha: "🇩🇪", inglaterra: "🇬🇧", italia: "🇮🇹",
-      holanda: "🇳🇱", belgica: "🇧🇪", croacia: "🇭🇷", marrocos: "🇲🇦",
-      colombia: "🇨🇴", uruguai: "🇺🇾", suica: "🇨🇭", japao: "🇯🇵",
-      senegal: "🇸🇳", ira: "🇮🇷", mexico: "🇲🇽", estadosUnidos: "🇺🇸",
-      noruega: "🇳🇴", dinamarca: "🇩🇰", austria: "🇦🇹", equador: "🇪🇨",
-      chile: "🇨🇱", canada: "🇨🇦", coreiaDoSul: "🇰🇷", arabiaSaudita: "🇸🇦",
-      egito: "🇪🇬", africaDoSul: "🇿🇦", australia: "🇦🇺", novaZelandia: "🇳🇿",
-      nigeria: "🇳🇬", argelia: "🇩🇿", costaDoMarfim: "🇨🇮", tunisia: "🇹🇳",
-      camaroes: "🇨🇲", gana: "🇬🇭", mali: "🇲🇱", burkinaFaso: "🇧🇫",
-      rdCongo: "🇨🇩", caboVerde: "🇨🇻", guine: "🇬🇳", zambia: "🇿🇲",
-      catar: "🇶🇦", paraguai: "🇵🇾", venezuela: "🇻🇪", peru: "🇵🇪",
-      bolivia: "🇧🇴", russia: "🇷🇺", ucrania: "🇺🇦", polonia: "🇵🇱",
-      escocia: "🏴", paisDeGales: "🏴", irlanda: "🇮🇪",
-      coreiaDoNorte: "🇰🇵", china: "🇨🇳", india: "🇮🇳",
-      turquia: "🇹🇷",
-    };
-    return mapa[String(nacionalidade || "").trim()] || "";
-  }
-
   function obterCodigoBandeira(nacionalidade) {
     const mapa = {
       brasil: "br", argentina: "ar", portugal: "pt", espanha: "es",
@@ -16993,17 +17043,31 @@
     const nacionalidade =
       obterNacionalidadeJogador(jogador, contexto) ||
       (contexto === "clube" ? obterNacionalidadeDoClube(estado?.clubeId) : "");
-    const bandeira = obterBandeiraNacionalidade(nacionalidade);
     const nomeNacionalidade = obterNomeNacionalidade(nacionalidade);
     const posicaoOriginal = String(jogador.posicao || posicaoTatica || "-").toUpperCase();
+    const overall = obterOverallExibidoElenco(jogador);
+    const dadosAtributos = obterAtributosParaModal(
+      jogador,
+      posicaoOriginal,
+      overall,
+    );
+    const radar =
+      typeof gerarRadarAtributos === "function"
+        ? gerarRadarAtributos(dadosAtributos.atributos).replace(
+            "Temporada atual",
+            dadosAtributos.estimado ? "Perfil estimado" : "Atributos atuais",
+          )
+        : '<p class="atributos-vazio">Gráfico de atributos indisponível.</p>';
     modalTitularPosicao = document.createElement("div");
     modalTitularPosicao.className = "modal-titular-posicao";
     modalTitularPosicao.setAttribute("role", "dialog");
+    modalTitularPosicao.setAttribute("aria-label", `Informações de ${jogador.nome || "jogador"}`);
     modalTitularPosicao.innerHTML =
-      `<strong>${escapar(jogador.nome || "Jogador")}</strong>` +
-      `<span>${escapar(posicaoOriginal)}${renderizarBandeira(nacionalidade, "modal-bandeira")}</span>` +
-      `<span>${renderizarBandeira(nacionalidade, "modal-bandeira")}${escapar(nomeNacionalidade || "-")}</span>` +
-      `<span>${posicaoTatica ? `Posição: ${escapar(posicaoTatica)} · ` : ""}Overall: ${Math.round(estimarOverallElenco(jogador) || 0)}</span>`;
+      `<div class="modal-titular__identidade"><strong title="${escapar(jogador.nome || "Jogador")}">${escapar(jogador.nome || "Jogador")}</strong><span class="modal-titular__selecao">${renderizarBandeira(nacionalidade, "modal-bandeira")}${escapar(nomeNacionalidade || "-")}</span><span class="modal-titular__posicao">- ${escapar(posicaoOriginal)}</span></div>` +
+      `<div class="modal-titular__divisor" aria-hidden="true"></div>` +
+      `<div class="modal-titular__overall"><span>Overall</span><strong>${overall}</strong></div>` +
+      `<div class="modal-titular__divisor" aria-hidden="true"></div>` +
+      `<div class="modal-titular__atributos">${radar}${dadosAtributos.estimado ? '<small class="modal-titular__estimativa">Atributos estimados a partir do overall e da posição.</small>' : ""}</div>`;
     document.body.appendChild(modalTitularPosicao);
     const rect = elemento.getBoundingClientRect();
     const largura = modalTitularPosicao.offsetWidth;
@@ -17121,15 +17185,10 @@
   function configurarInterfaceProfissionalPosicoes() {
     if (!document.__footmainModalTitularConfigurado) {
       document.__footmainModalTitularConfigurado = true;
-      document.addEventListener("click", (evento) => {
-        if (
-          modalTitularPosicao &&
-          !modalTitularPosicao.contains(evento.target) &&
-          !evento.target.closest("[data-titular-posicao]")
-        ) {
-          fecharModalTitularPosicao();
-        }
-      });
+      document.addEventListener("pointerdown", fecharModalTitularPosicao, true);
+      document.addEventListener("click", fecharModalTitularPosicao, true);
+      document.addEventListener("wheel", fecharModalTitularPosicao, true);
+      document.addEventListener("keydown", fecharModalTitularPosicao, true);
     }
     const controles = $("filtros-profissionais-posicao");
     const secundarios = $("filtros-profissionais-secundarios");

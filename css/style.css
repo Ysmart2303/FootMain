@@ -2971,28 +2971,94 @@ html[data-theme="light"] .update-history__list strong {
 .modal-titular-posicao {
     position: fixed;
     z-index: 10000;
-    width: min(220px, calc(100vw - 24px));
-    padding: 10px;
+    width: min(300px, calc(100vw - 20px));
+    max-height: calc(100vh - 16px);
+    overflow-y: auto;
+    padding: 12px;
     border: 1px solid rgba(148,163,184,.38);
-    border-radius: 10px;
+    border-radius: 14px;
     background: #0f172a;
     color: #f8fafc;
     box-shadow: 0 12px 32px rgba(0,0,0,.35);
 }
-.modal-titular-posicao strong { display: block; margin-bottom: 4px; }
-.modal-titular-posicao span { display: block; color: #cbd5e1; font-size: .82rem; }
+.modal-titular__identidade {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    white-space: nowrap;
+}
+.modal-titular__identidade strong {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: inherit;
+    font-size: .96rem;
+}
+.modal-titular__selecao,
+.modal-titular__posicao {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 5px;
+    flex: 0 0 auto;
+    color: #cbd5e1;
+    font-size: .78rem;
+}
+.modal-titular__divisor {
+    height: 1px;
+    margin: 8px 0;
+    background: linear-gradient(90deg, transparent, rgba(148,163,184,.42), transparent);
+}
+.modal-titular__overall {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    color: #cbd5e1;
+    font-size: .86rem;
+}
+.modal-titular__overall strong { color: #f8fafc; font-size: 1.15rem; }
+.modal-titular__atributos .atributos-radar-wrap {
+    justify-content: center;
+    gap: 4px;
+    margin: 0;
+}
+.modal-titular__atributos .atributos-radar {
+    width: min(220px, 100%);
+    flex: 0 1 220px;
+}
+.modal-titular__atributos .atributos-radar-legenda {
+    display: none;
+}
+.modal-titular__estimativa {
+    display: block;
+    margin-top: 3px;
+    color: #94a3b8;
+    font-size: .67rem;
+    text-align: center;
+}
 html[data-theme="light"] .profissional-filtros-principais button,
 html[data-theme="light"] .profissional-filtros-secundarios button { background: #fff; color: #172033; border-color: rgba(51,65,85,.28); }
 html[data-theme="light"] .profissional-filtros-principais button.is-active,
 html[data-theme="light"] .profissional-filtros-secundarios button.is-active { background: #15803d; color: #fff; border-color: #16a34a; }
 html[data-theme="light"] #posi .jogador-campo.posicao-indisponivel { background: #94a3b8; color: #334155; border-color: #64748b; }
 html[data-theme="light"] .modal-titular-posicao { background: #fff; color: #172033; border-color: rgba(51,65,85,.28); box-shadow: 0 12px 32px rgba(15,23,42,.18); }
-html[data-theme="light"] .modal-titular-posicao span { color: #475569; }
+html[data-theme="light"] .modal-titular__selecao,
+html[data-theme="light"] .modal-titular__posicao,
+html[data-theme="light"] .modal-titular__overall { color: #475569; }
+html[data-theme="light"] .modal-titular__overall strong { color: #172033; }
+html[data-theme="light"] .modal-titular__divisor { background: linear-gradient(90deg, transparent, rgba(51,65,85,.28), transparent); }
+html[data-theme="light"] .modal-titular__estimativa { color: #64748b; }
 @media (max-width: 600px) {
     .profissional-filtros-principais,
     .profissional-filtros-secundarios { flex-wrap: wrap; }
     .profissional-filtros-principais button,
     .profissional-filtros-secundarios button { min-width: 130px; }
+    .modal-titular-posicao { width: min(284px, calc(100vw - 16px)); padding: 10px; }
+    .modal-titular__identidade { gap: 4px; }
+    .modal-titular__identidade strong { font-size: .84rem; }
+    .modal-titular__selecao,
+    .modal-titular__posicao { font-size: .7rem; }
 }
 
 /* Configurações recolhíveis e filtro de clubes */
