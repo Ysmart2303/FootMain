@@ -2945,6 +2945,28 @@ html[data-theme="light"] .update-history__list strong {
 #posi .jogador-campo.posicao-indisponivel { opacity: .48; cursor: not-allowed; filter: saturate(.35); background: #334155; border-color: #64748b; }
 #posi .jogador-campo.posicao-indisponivel:hover { transform: none; background: #334155; }
 #posi .jogador-campo.titular-completo { position: relative; }
+#posi .jogador-campo.titular-completo > span { width: 100%; font-size: .62rem; white-space: nowrap; }
+#posi .titular-posicao-bandeira { display: inline-flex !important; align-items: center; justify-content: center; gap: 3px; }
+#posi .titular-bandeira {
+    width: 20px;
+    height: 14px;
+    display: inline-block;
+    object-fit: cover;
+    border-radius: 2px;
+    border: 1px solid rgba(255,255,255,.55);
+    box-shadow: 0 1px 3px rgba(0,0,0,.25);
+    vertical-align: middle;
+}
+.modal-bandeira {
+    width: 22px;
+    height: 15px;
+    display: inline-block;
+    margin-right: 5px;
+    object-fit: cover;
+    border-radius: 2px;
+    border: 1px solid rgba(148,163,184,.45);
+    vertical-align: middle;
+}
 #posi .jogador-campo .nome-titular { display: block; max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .58rem; line-height: 1.05; }
 .modal-titular-posicao {
     position: fixed;

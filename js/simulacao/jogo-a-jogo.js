@@ -7147,6 +7147,10 @@
           id: `real:${jogador.id}`,
           nome: jogador.nome,
           posicao,
+          nacionalidade:
+            jogador.nacionalidade ||
+            jogador.selecao?.[0]?.selecao ||
+            "",
           clubeId: clubeTemporada,
           idade: anoNumerico - jogador.anoNascimento,
           pesoRanking:
@@ -7229,6 +7233,7 @@
         id: `real:${jogador.id}`,
         nome: jogador.nome,
         posicao,
+        nacionalidade: selecaoId,
         jogos,
         gols,
         assistencias,
@@ -7280,6 +7285,7 @@
         id: `selecao-ficticio:${selecaoId}:${anoAtual}:${indice}`,
         nome: obterNomeFicticio(selecaoId, indice, anoAtual),
         posicao,
+        nacionalidade: selecaoId,
         jogos,
         gols,
         assistencias,
@@ -7477,6 +7483,7 @@
     }
     jogador.nome = estado.nome || jogador.nome || "Jogador";
     jogador.posicao = String(estado.posicao || jogador.posicao || "CA").toUpperCase();
+    jogador.nacionalidade = estado.nacionalidade || jogador.nacionalidade || "";
     jogador.clubeId = estado.clubeId;
     jogador.statusElenco ||= "reserva";
     jogador.bonusTitularidade = Math.max(0, Number(jogador.bonusTitularidade) || 0);
@@ -7616,6 +7623,7 @@
                 estado.posicao ||
                 "CA",
               ).toUpperCase(),
+              nacionalidade: estado.nacionalidade || "",
               clubeId: time.clubeId,
               pesoRanking: Math.max(1, (Number(estado.overall) || 50) / 10),
               usuario: true,
@@ -16887,16 +16895,114 @@
     modalTitularPosicao = null;
   }
 
-  function abrirModalTitularPosicao(elemento, jogador, posicaoTatica) {
+  function obterBandeiraNacionalidade(nacionalidade) {
+    const mapa = {
+      brasil: "🇧🇷", argentina: "🇦🇷", portugal: "🇵🇹", espanha: "🇪🇸",
+      franca: "🇫🇷", alemanha: "🇩🇪", inglaterra: "🇬🇧", italia: "🇮🇹",
+      holanda: "🇳🇱", belgica: "🇧🇪", croacia: "🇭🇷", marrocos: "🇲🇦",
+      colombia: "🇨🇴", uruguai: "🇺🇾", suica: "🇨🇭", japao: "🇯🇵",
+      senegal: "🇸🇳", ira: "🇮🇷", mexico: "🇲🇽", estadosUnidos: "🇺🇸",
+      noruega: "🇳🇴", dinamarca: "🇩🇰", austria: "🇦🇹", equador: "🇪🇨",
+      chile: "🇨🇱", canada: "🇨🇦", coreiaDoSul: "🇰🇷", arabiaSaudita: "🇸🇦",
+      egito: "🇪🇬", africaDoSul: "🇿🇦", australia: "🇦🇺", novaZelandia: "🇳🇿",
+      nigeria: "🇳🇬", argelia: "🇩🇿", costaDoMarfim: "🇨🇮", tunisia: "🇹🇳",
+      camaroes: "🇨🇲", gana: "🇬🇭", mali: "🇲🇱", burkinaFaso: "🇧🇫",
+      rdCongo: "🇨🇩", caboVerde: "🇨🇻", guine: "🇬🇳", zambia: "🇿🇲",
+      catar: "🇶🇦", paraguai: "🇵🇾", venezuela: "🇻🇪", peru: "🇵🇪",
+      bolivia: "🇧🇴", russia: "🇷🇺", ucrania: "🇺🇦", polonia: "🇵🇱",
+      escocia: "🏴", paisDeGales: "🏴", irlanda: "🇮🇪",
+      coreiaDoNorte: "🇰🇵", china: "🇨🇳", india: "🇮🇳",
+      turquia: "🇹🇷",
+    };
+    return mapa[String(nacionalidade || "").trim()] || "";
+  }
+
+  function obterCodigoBandeira(nacionalidade) {
+    const mapa = {
+      brasil: "br", argentina: "ar", portugal: "pt", espanha: "es",
+      franca: "fr", alemanha: "de", inglaterra: "gb", italia: "it",
+      holanda: "nl", belgica: "be", croacia: "hr", marrocos: "ma",
+      colombia: "co", uruguai: "uy", suica: "ch", japao: "jp",
+      senegal: "sn", ira: "ir", mexico: "mx", estadosUnidos: "us",
+      noruega: "no", dinamarca: "dk", austria: "at", equador: "ec",
+      chile: "cl", canada: "ca", coreiaDoSul: "kr", arabiaSaudita: "sa",
+      egito: "eg", africaDoSul: "za", australia: "au", novaZelandia: "nz",
+      nigeria: "ng", argelia: "dz", costaDoMarfim: "ci", tunisia: "tn",
+      camaroes: "cm", gana: "gh", mali: "ml", burkinaFaso: "bf",
+      rdCongo: "cd", caboVerde: "cv", guine: "gn", zambia: "zm",
+      catar: "qa", paraguai: "py", venezuela: "ve", peru: "pe",
+      bolivia: "bo", russia: "ru", ucrania: "ua", polonia: "pl",
+      escocia: "gb-sct", paisDeGales: "gb-wls", irlanda: "ie",
+      coreiaDoNorte: "kp", china: "cn", india: "in", turquia: "tr",
+    };
+    return mapa[String(nacionalidade || "").trim()] || "";
+  }
+
+  function renderizarBandeira(nacionalidade, classe = "titular-bandeira") {
+    const codigo = obterCodigoBandeira(nacionalidade);
+    if (!codigo) return "";
+    const nome = escapar(obterNomeNacionalidade(nacionalidade));
+    return `<img class="${classe}" src="https://flagcdn.com/w40/${escapar(codigo)}.png" alt="${nome}" title="${nome}" onerror="this.hidden=true">`;
+  }
+
+  function obterNomeNacionalidade(nacionalidade) {
+    const selecao = (typeof SELECOES !== "undefined" ? SELECOES : []).find(
+      (item) => item.id === nacionalidade,
+    );
+    return selecao?.nome || nacionalidade || "";
+  }
+
+  function obterNacionalidadeJogador(jogador, contexto = "") {
+    const direto = String(jogador?.nacionalidade || jogador?.nacao || "").trim();
+    if (direto) return direto;
+    const selecoes = Array.isArray(jogador?.selecao) ? jogador.selecao : [];
+    const ativa = selecoes.find((item) =>
+      item?.selecao &&
+      (!estado?.ano ||
+        (Number(estado.ano) >= Number(item.inicio) &&
+          Number(estado.ano) <= Number(item.fim))),
+    ) || selecoes.find((item) => item?.selecao);
+    if (ativa?.selecao) return ativa.selecao;
+    if (jogador?.usuario || contexto === "selecao") {
+      return String(estado?.nacionalidade || "").trim();
+    }
+    return "";
+  }
+
+  function obterNacionalidadeDoClube(clubeId) {
+    const clube = typeof obterClube === "function" ? obterClube(clubeId) : null;
+    const liga = String(clube?.liga || "").toLowerCase();
+    if (liga.includes("premier")) return "inglaterra";
+    if (liga.includes("la liga")) return "espanha";
+    if (liga.includes("serie a")) return "italia";
+    if (liga.includes("bundesliga")) return "alemanha";
+    if (liga.includes("ligue")) return "franca";
+    if (liga.includes("brasil")) return "brasil";
+    if (liga.includes("argent") || liga.includes("superliga")) return "argentina";
+    if (liga.includes("portugal") || liga.includes("primeira")) return "portugal";
+    if (liga.includes("eredivisie")) return "holanda";
+    if (liga.includes("mls") || liga.includes("estados unidos")) return "estadosUnidos";
+    if (liga.includes("arabia") || liga.includes("saud")) return "arabiaSaudita";
+    if (liga.includes("turquia")) return "turquia";
+    return "";
+  }
+
+  function abrirModalTitularPosicao(elemento, jogador, posicaoTatica, contexto = "") {
     fecharModalTitularPosicao();
     if (!jogador) return;
-    const bandeira = String(jogador.nacionalidade || jogador.nacao || "").trim();
+    const nacionalidade =
+      obterNacionalidadeJogador(jogador, contexto) ||
+      (contexto === "clube" ? obterNacionalidadeDoClube(estado?.clubeId) : "");
+    const bandeira = obterBandeiraNacionalidade(nacionalidade);
+    const nomeNacionalidade = obterNomeNacionalidade(nacionalidade);
+    const posicaoOriginal = String(jogador.posicao || posicaoTatica || "-").toUpperCase();
     modalTitularPosicao = document.createElement("div");
     modalTitularPosicao.className = "modal-titular-posicao";
     modalTitularPosicao.setAttribute("role", "dialog");
     modalTitularPosicao.innerHTML =
       `<strong>${escapar(jogador.nome || "Jogador")}</strong>` +
-      `<span>${bandeira ? `${escapar(bandeira)} · ` : ""}${escapar(jogador.posicao || posicaoTatica || "-")}</span>` +
+      `<span>${escapar(posicaoOriginal)}${renderizarBandeira(nacionalidade, "modal-bandeira")}</span>` +
+      `<span>${renderizarBandeira(nacionalidade, "modal-bandeira")}${escapar(nomeNacionalidade || "-")}</span>` +
       `<span>${posicaoTatica ? `Posição: ${escapar(posicaoTatica)} · ` : ""}Overall: ${Math.round(estimarOverallElenco(jogador) || 0)}</span>`;
     document.body.appendChild(modalTitularPosicao);
     const rect = elemento.getBoundingClientRect();
@@ -16953,6 +17059,7 @@
                 id: `usuario:${estado?.carreiraId || "carreira"}`,
                 nome: estado?.nome || carreira.nome || "Jogador",
                 posicao: posicaoAtual,
+                nacionalidade: estado?.nacionalidade || "",
                 jogos: Number(estado?.estatisticas?.jogosSelecao) || 0,
                 gols: Number(estado?.estatisticas?.golsSelecao) || 0,
                 assistencias: Number(estado?.estatisticas?.assistenciasSelecao) || 0,
@@ -16972,7 +17079,14 @@
             }
           }
           const jogador = vaga?.jogador;
-          return `<button type="button" class="jogador-campo titular-completo" data-titular-posicao="${escapar(posicao)}" data-titular-id="${escapar(jogador?.id || "")}" title="${jogador ? escapar(jogador.nome) : posicao}"><span>${escapar(posicao)}</span>${jogador ? `<span class="nome-titular">${escapar(jogador.nome?.split(" ").at(-1) || jogador.nome)}</span>` : ""}</button>`;
+          const posicaoOriginal = String(
+            jogador?.posicao || posicao,
+          ).toUpperCase();
+          const nacionalidadeJogador =
+            obterNacionalidadeJogador(jogador, contexto) ||
+            (contexto === "clube" ? obterNacionalidadeDoClube(estado?.clubeId) : "");
+          const bandeira = renderizarBandeira(nacionalidadeJogador);
+          return `<button type="button" class="jogador-campo titular-completo" data-titular-posicao="${escapar(posicao)}" data-titular-id="${escapar(jogador?.id || "")}" title="${jogador ? escapar(jogador.nome) : posicao}"><span class="titular-posicao-bandeira">${escapar(posicaoOriginal)}${bandeira}</span></button>`;
         }
         const indisponivel = !disponiveis.includes(posicao);
         const selecionada = posicaoAtual === posicao;
@@ -17103,6 +17217,7 @@
               id: `usuario:${estado.carreiraId}`,
               nome: estado.nome,
               posicao: posicaoSelecao,
+              nacionalidade: estado.nacionalidade || "",
               jogos: Number(estado.estatisticas?.jogosSelecao) || 0,
               gols: Number(estado.estatisticas?.golsSelecao) || 0,
               assistencias: Number(estado.estatisticas?.assistenciasSelecao) || 0,
@@ -17113,7 +17228,12 @@
               elenco[POSICOES_ELENCO_LIGA.indexOf(titulo.dataset.titularPosicao)];
           }
         }
-        abrirModalTitularPosicao(titulo, jogador, titulo.dataset.titularPosicao);
+        abrirModalTitularPosicao(
+          titulo,
+          jogador,
+          titulo.dataset.titularPosicao,
+          contextoPosicaoProfissional,
+        );
         return;
       }
       const radio = evento.target.closest('input[name^="posicao-profissional-"]');
