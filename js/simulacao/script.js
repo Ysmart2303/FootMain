@@ -2665,6 +2665,9 @@ function obterCarreiraAtual() {
       posicaoSelecao: normalizarPosicaoDetalhada(
         carreira.posicaoSelecao || posicaoAtual,
       ) || posicaoAtual,
+      ultimaPosicaoEscolhida: carreira.ultimaPosicaoEscolhida
+        ? normalizarPosicaoDetalhada(carreira.ultimaPosicaoEscolhida)
+        : "",
       posicaoInicial:
         normalizarPosicaoDetalhada(carreira.posicaoInicial) ||
         historicoPosicoes[0]?.posicao ||
@@ -2796,6 +2799,9 @@ function salvarCarreiraAtual(carreira) {
       posicaoAtual: normalizarPosicaoDetalhada(
         carreiraAtual.posicaoAtual || carreiraAtual.posicaoDetalhe || carreiraAtual.posicao,
       ),
+      ultimaPosicaoEscolhida: carreiraAtual.ultimaPosicaoEscolhida
+        ? normalizarPosicaoDetalhada(carreiraAtual.ultimaPosicaoEscolhida)
+        : "",
       historicoPosicoes: normalizarHistoricoPosicoes(
         carreiraAtual.historicoPosicoes,
         obterTemporadasDaCarreira(carreiraAtual),

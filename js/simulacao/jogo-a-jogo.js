@@ -5183,7 +5183,15 @@
       return;
     }
     const posRadio = document.querySelector('input[name="posicao"]:checked');
-    if (!posRadio) {
+    let posicao = posRadio?.id?.toUpperCase() || "";
+    if (!posicao) {
+      posicao = posicaoPreferidaCarreira(carreira);
+      const radioSalvo = posicao
+        ? document.querySelector(`input[name="posicao"]#${posicao}`)
+        : null;
+      if (radioSalvo) radioSalvo.checked = true;
+    }
+    if (!posicao) {
       informar("Selecione a posição do jogador no perfil principal.", true);
       return;
     }
@@ -5193,7 +5201,6 @@
         : $("nome").value.trim()) ||
       carreira.nome ||
       "Jogador";
-    let posicao = posRadio.id.toUpperCase();
     let nacionalidade =
       $("nacionalidade")?.value || carreira.nacionalidade || "";
     const historicoCompleto =
@@ -5647,6 +5654,7 @@
       }
       await mostrarCarregamento("Montando calendário e temporada...");
       carregamentoTemporadaAtivo = true;
+      carreira.ultimaPosicaoEscolhida = posicao;
       if (typeof salvarCarreiraAtual === "function")
         salvarCarreiraAtual(carreira);
       const posicaoDetalhe = posicao;
@@ -14746,6 +14754,7 @@
     carreira.historicoPosicoes = [];
     carreira.familiaridadePosicoes = { CA: 100 };
     carreira.familiaridadePosicao = 100;
+    carreira.ultimaPosicaoEscolhida = "";
     carreira.nacionalidade = "";
     carreira.baseClube = "";
     carreira.clubeAlvo = "";
@@ -17159,7 +17168,51 @@
       return `<div class="linha-campo ${classe}">${botoes}</div>`;
     }).join("");
     campo.innerHTML = linhasHtml;
+    campo.dataset.modoPosicao = "profissional";
     campo.setAttribute("aria-label", `Campo de futebol, formação ${formacao?.nome || "4-3-3"}`);
+  }
+
+  function posicaoPreferidaCarreira(carreira) {
+    const dados =
+      carreira ||
+      (typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : {});
+    const temporadas =
+      typeof obterTemporadasDaCarreira === "function"
+        ? obterTemporadasDaCarreira(dados)
+        : [];
+    if (carreiraEncerrada(dados, temporadas)) return "";
+    const emAndamento = !!estado || temporadas.length > 0;
+    const escolhida = dados.ultimaPosicaoEscolhida
+      ? normalizarPosicaoDetalhada(dados.ultimaPosicaoEscolhida)
+      : "";
+    const bruta =
+      escolhida ||
+      (emAndamento
+        ? dados.posicaoAtual || dados.posicaoDetalhe || dados.posicaoClube
+        : "");
+    return bruta ? normalizarPosicaoDetalhada(bruta) : "";
+  }
+
+  function salvarUltimaPosicaoEscolhida(posicao) {
+    if (!posicao) return;
+    const chave = normalizarPosicaoDetalhada(posicao);
+    if (!chave) return;
+    const carreira =
+      typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : {};
+    if (String(carreira.ultimaPosicaoEscolhida || "") === chave) return;
+    carreira.ultimaPosicaoEscolhida = chave;
+    if (typeof salvarCarreiraAtual === "function")
+      salvarCarreiraAtual(carreira);
+  }
+
+  function aplicarPosicaoPreferidaNoCampo() {
+    const campo = document.querySelector("#posi .campo-futebol");
+    if (!campo || campo.querySelector('input[name="posicao"]:checked')) return;
+    const posicao = posicaoPreferidaCarreira();
+    const radio = posicao
+      ? campo.querySelector(`input[name="posicao"]#${posicao}`)
+      : null;
+    if (radio) radio.checked = true;
   }
 
   function atualizarPosicaoProfissional(contexto, posicao) {
@@ -17171,6 +17224,7 @@
       carreira.posicaoClube = posicao;
       carreira.posicaoAtual = posicao;
       carreira.posicaoDetalhe = posicao;
+      carreira.ultimaPosicaoEscolhida = posicao;
       carreira.posicao = POSICOES_CAMPO?.[posicao]?.nome || posicao;
     } else {
       estado.posicaoSelecao = posicao;
@@ -17201,8 +17255,13 @@
     const profissional = !!estado && titularidadeProfissionalAtiva(estado.clubeId);
     if (!profissional) {
       controles.hidden = true;
-      campo.innerHTML = window.__footmainCampoBaseHtml;
-      campo.setAttribute("aria-label", "Campo de futebol, formação 4-3-3");
+      if (campo.dataset.modoPosicao !== "base") {
+        campo.innerHTML = window.__footmainCampoBaseHtml;
+        campo.dataset.modoPosicao = "base";
+        campo.onclick = null;
+        campo.setAttribute("aria-label", "Campo de futebol, formação 4-3-3");
+        aplicarPosicaoPreferidaNoCampo();
+      }
       fecharModalTitularPosicao();
       return;
     }
@@ -17358,7 +17417,10 @@
             ? 18
             : idadeProximaTemporada || estado?.idade || 18;
       $("idade-limite").value = Math.min(50, Number(carreira.idadeLimite) || 40);
-      const posicao = estado?.posicao || carreira.posicaoDetalhe;
+      const posicao =
+        estado?.posicao ||
+        carreira.ultimaPosicaoEscolhida ||
+        carreira.posicaoDetalhe;
       const radio = document.querySelector(`input[name="posicao"]#${posicao}`);
       if (radio) {
         radio.checked = true;
@@ -17427,6 +17489,10 @@
           radio.disabled = true;
         });
     }
+    document.querySelector("#posi")?.addEventListener("change", (evento) => {
+      const radio = evento.target.closest('input[name="posicao"]');
+      if (radio?.checked) salvarUltimaPosicaoEscolhida(radio.id);
+    });
     configurarDecisoesPartida();
     ["jja-tabela", "jja-calendario"].forEach((id) => {
       const painel = $(id)?.closest("details");
@@ -17604,6 +17670,7 @@
       carreira.historicoPosicoes = [];
       carreira.familiaridadePosicoes = { CA: 100 };
       carreira.familiaridadePosicao = 100;
+      carreira.ultimaPosicaoEscolhida = "";
       carreira.nacionalidade = "";
       carreira.baseClube = "";
       carreira.clubeAlvo = "";
