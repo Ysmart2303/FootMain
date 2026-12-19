@@ -9987,7 +9987,7 @@ async function gerar() {
   }
 }
 
-function atualizarTitulosResultados(temporada) {
+function atualizarTitulosResultados(temporada, emAndamento = false) {
   const anoElemento = document.getElementById("ano-titulos-resultados");
   const coletivosElemento = document.getElementById(
     "titulos-coletivos-resultados",
@@ -10020,10 +10020,13 @@ function atualizarTitulosResultados(temporada) {
   individuaisElemento.textContent = individuais.length
     ? individuais.join(", ")
     : "Nenhum";
-  if (coletivosLinha) coletivosLinha.hidden = coletivos.length === 0;
-  if (individuaisLinha) individuaisLinha.hidden = individuais.length === 0;
+  if (coletivosLinha)
+    coletivosLinha.hidden = !emAndamento && coletivos.length === 0;
+  if (individuaisLinha)
+    individuaisLinha.hidden = !emAndamento && individuais.length === 0;
   if (titulosPainel)
-    titulosPainel.hidden = coletivos.length === 0 && individuais.length === 0;
+    titulosPainel.hidden =
+      !emAndamento && coletivos.length === 0 && individuais.length === 0;
   atualizarVisibilidadeDetalhesResultados();
 }
 
@@ -10033,7 +10036,7 @@ function atualizarVisibilidadeEstatisticasTemporada() {
     .forEach((cartao) => {
       const valorTexto = cartao.querySelector("strong")?.textContent.trim();
       const valor = Number(valorTexto);
-      cartao.hidden = !Number.isFinite(valor) || valor === 0;
+      cartao.hidden = !Number.isFinite(valor);
     });
 }
 
@@ -10706,7 +10709,7 @@ function obterClubeDespedida(historico) {
   return ultima.clube || "";
 }
 
-function atualizarMercadoResultados(temporada) {
+function atualizarMercadoResultados(temporada, emAndamento = false) {
   const repEl = document.getElementById("resultado-reputacao");
   const valorEl = document.getElementById("resultado-valor");
   const salarioEl = document.getElementById("resultado-salario");
@@ -10728,22 +10731,24 @@ function atualizarMercadoResultados(temporada) {
   }
   const reputacao = Number(temporada.reputacao) || 0;
   repEl.textContent = reputacao;
-  repEl.closest("div").hidden = reputacao === 0;
+  repEl.closest("div").hidden = !emAndamento && reputacao === 0;
   if (variacaoEl) {
     const variacao = Number(temporada.variacaoReputacao) || 0;
     variacaoEl.textContent = String(variacao);
-    variacaoEl.closest("div").hidden = variacao === 0;
+    variacaoEl.closest("div").hidden = !emAndamento && variacao === 0;
   }
   const valorMercado = Number(temporada.valorMercado) || 0;
   valorEl.textContent = formatarValorCompacto(valorMercado);
-  valorEl.closest("div").hidden = valorMercado === 0;
+  valorEl.closest("div").hidden = !emAndamento && valorMercado === 0;
   const salario = Number(temporada.salario) || 0;
   salarioEl.textContent = formatarValorCompacto(salario);
-  salarioEl.closest("div").hidden = salario === 0;
+  salarioEl.closest("div").hidden = !emAndamento && salario === 0;
   if (mercadoPainel)
-    mercadoPainel.hidden = [repEl, variacaoEl, valorEl, salarioEl].every(
-      (elemento) => !elemento || elemento.closest("div").hidden,
-    );
+    mercadoPainel.hidden =
+      !emAndamento &&
+      [repEl, variacaoEl, valorEl, salarioEl].every(
+        (elemento) => !elemento || elemento.closest("div").hidden,
+      );
   atualizarVisibilidadeDetalhesResultados();
 }
 

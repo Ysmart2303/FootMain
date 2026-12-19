@@ -2875,6 +2875,7 @@
         estado.estatisticas = {
           jogos: 0,
           minutosJogados: 0,
+          partidasCompletas: 0,
           gols: 0,
           assistencias: 0,
           jogosClube: 0,
@@ -5763,6 +5764,7 @@
         desempenhoPosicional: desempenhoPosicionalInicial(),
         estatisticas: {
           jogos: 0,
+          partidasCompletas: 0,
           minutosJogados: 0,
           gols: 0,
           assistencias: 0,
@@ -11560,6 +11562,9 @@
       estatisticas.minutosJogados =
         (Number(estatisticas.minutosJogados) || 0) +
         janelaMinutosRapida.minutos;
+      if (janelaMinutosRapida.minutos >= 90)
+        estatisticas.partidasCompletas =
+          (Number(estatisticas.partidasCompletas) || 0) + 1;
       estatisticas.gols += golsJogador;
       estatisticas.assistencias += assistJogador;
       if (pelaSelecao) {
@@ -11585,7 +11590,16 @@
       golsJogador,
       assistJogador,
       pelaSelecao,
+      motm,
     );
+    if (!pelaSelecao && partida.tipo !== "selecao") {
+      atualizarTitularidadePorDesempenho(
+        participou,
+        golsJogador,
+        assistJogador,
+        motm,
+      );
+    }
 
     partida.casaId = partida.casa
       ? pelaSelecao
@@ -12109,6 +12123,9 @@
       estado.estatisticas.minutosJogados =
         (Number(estado.estatisticas.minutosJogados) || 0) +
         (Number(statsJogador.minutos) || 0);
+      if (Number(statsJogador.minutos) >= 90)
+        estado.estatisticas.partidasCompletas =
+          (Number(estado.estatisticas.partidasCompletas) || 0) + 1;
       estado.estatisticas.gols += golsJogador;
       estado.estatisticas.assistencias += assistJogador;
       estado.estatisticas.driblesCompletos +=
@@ -14339,6 +14356,8 @@
       temporada.minutosJogados =
         Math.max(0, Math.round(Number(e.minutosJogados) || 0)) ||
         e.jogos * 90;
+      temporada.partidasCompletas =
+        Math.max(0, Math.floor(Number(e.partidasCompletas) || 0));
       temporada.clube = estado.clubeId;
       temporada.rankingLiga = estado.liga
         ? {
@@ -15939,6 +15958,75 @@
     renderizarPatrimonio();
   }
 
+  function obterResumoDesempenhoEmAndamento() {
+    const carreira =
+      typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : {};
+    const trofeusClube = [...new Set(estado.trofeusClube || [])];
+    const trofeusSelecao = [...new Set(estado.trofeusSelecao || [])];
+    const trofeusColetivos = [
+      ...new Set([
+        ...(estado.trofeusColetivos || []),
+        ...trofeusClube,
+        ...trofeusSelecao,
+      ]),
+    ];
+    const temporada = {
+      ano: estado.ano,
+      idade: estado.idade,
+      overall: estado.overall,
+      jogos: Number(estado.estatisticas?.jogos) || 0,
+      gols: Number(estado.estatisticas?.gols) || 0,
+      assistencias: Number(estado.estatisticas?.assistencias) || 0,
+      motm: Number(estado.estatisticas?.motm) || 0,
+      trofeusClube,
+      trofeusSelecao,
+      trofeusColetivos,
+      trofeusIndividuais: [...(estado.trofeusIndividuais || [])],
+      base: typeof ehClubeBase === "function" && ehClubeBase(estado.clubeId),
+      pontosReputacaoTemporada:
+        (Number(estado.pontosReputacaoTemporada) || 0) +
+        (servicoPatrimonioAtivo(carreira, "midia") ? 2 : 0),
+    };
+    const carreiraParaCalculo = { ...carreira };
+    if (typeof consolidarReputacaoTemporada === "function") {
+      temporada.reputacao = consolidarReputacaoTemporada(
+        carreiraParaCalculo,
+        temporada,
+      );
+    } else {
+      const reputacaoBase =
+        typeof calcularReputacao === "function"
+          ? calcularReputacao(carreiraParaCalculo)
+          : Number(carreiraParaCalculo.reputacaoGeral) || 0;
+      temporada.reputacao = Math.max(
+        0,
+        Math.min(100, reputacaoBase + temporada.pontosReputacaoTemporada),
+      );
+      temporada.variacaoReputacao = temporada.reputacao - reputacaoBase;
+    }
+    temporada.valorMercado = temporada.base
+      ? 0
+      : typeof calcularValorMercado === "function"
+        ? calcularValorMercado(
+            temporada.overall,
+            temporada.idade,
+            temporada.reputacao,
+            carreira.anosContratoRestantes || 1,
+          )
+        : 0;
+    temporada.salario = temporada.base
+      ? 0
+      : Number(carreira.salarioAtual) ||
+        (typeof calcularSalario === "function"
+          ? calcularSalario(
+              temporada.valorMercado,
+              temporada.reputacao,
+              estado.clubeId,
+            )
+          : 0);
+    return temporada;
+  }
+
   function renderizar() {
     if (simulandoCarreira) return;
     if (typeof configurarInterfaceProfissionalPosicoes === "function")
@@ -15956,16 +16044,17 @@
         if (!elemento) return;
         elemento.textContent = String(valor);
         const cartao = elemento.closest(".resultado-estatistica");
-        if (cartao) cartao.hidden = valor === 0;
+        if (cartao) cartao.hidden = false;
       });
       if (typeof atualizarDivisaoEstatisticasTemporada === "function")
         atualizarDivisaoEstatisticasTemporada(estatisticas);
     }
     if (ativo && !estado.salvaOficialmente) {
+      const temporadaAtual = obterResumoDesempenhoEmAndamento();
       if (typeof atualizarTitulosResultados === "function")
-        atualizarTitulosResultados(null);
+        atualizarTitulosResultados(temporadaAtual, true);
       if (typeof atualizarMercadoResultados === "function")
-        atualizarMercadoResultados(null);
+        atualizarMercadoResultados(temporadaAtual, true);
     }
 
     const proxima = ativo
@@ -16247,14 +16336,18 @@
     );
     $("jja-motm").textContent = String(Number(e.motm) || 0);
     $("jja-minutos").textContent = String(Number(e.minutosJogados) || 0);
+    $("jja-partidas-completas").textContent = String(
+      Number(e.partidasCompletas) || 0,
+    );
     $("jja-amarelos").textContent = String(Number(e.amarelos) || 0);
     $("jja-vermelhos").textContent = String(Number(e.vermelhos) || 0);
     $("jja-hattricks").textContent = String(
       estado.partidas.filter((p) => Number(p.golsJogador) >= 3).length,
     );
     $("jja-dribles").textContent = String(Number(e.driblesCompletos) || 0);
-    $("jja-desarmes").textContent = String(Number(e.desarmes) || 0);
-    $("jja-defesas").textContent = String(Number(e.defesas) || 0);
+    $("jja-desarmes").textContent = String(
+      (Number(e.desarmes) || 0) + (Number(e.defesas) || 0),
+    );
     $("jja-jogadas-criadas").textContent = String(
       Number(e.jogadasCriadas) || 0,
     );
@@ -16344,8 +16437,12 @@
       resultados
         ?.querySelectorAll(".resultado-estatistica")
         .forEach((cartao) => {
-          cartao.hidden = true;
+          const valor = cartao.querySelector("strong");
+          if (valor) valor.textContent = "0";
+          cartao.hidden = false;
         });
+      if (typeof atualizarDivisaoEstatisticasTemporada === "function")
+        atualizarDivisaoEstatisticasTemporada(null);
       if (typeof atualizarTitulosResultados === "function")
         atualizarTitulosResultados(null);
       if (typeof atualizarMercadoResultados === "function")
@@ -16371,13 +16468,16 @@
       atualizarDivisaoEstatisticasTemporada(temporada);
     put("prem", coletivos.size + (temporada.trofeusIndividuais || []).length);
     put("jja-motm", temporada.motm);
+    put("jja-partidas-completas", temporada.partidasCompletas);
     put("jja-amarelos", temporada.cartaoAmarelo);
     put("jja-vermelhos", temporada.cartaoVermelho);
     put("jja-hattricks", hatTricks);
     put("jja-dribles", temporada.driblesCompletos);
-    put("jja-desarmes", temporada.desarmes);
-    put("jja-defesas", temporada.defesas);
     put("jja-jogadas-criadas", temporada.jogadasCriadas);
+    put(
+      "jja-desarmes",
+      (Number(temporada.desarmes) || 0) + (Number(temporada.defesas) || 0),
+    );
     const variacaoReputacao = Number(temporada.variacaoReputacao) || 0;
     put("jja-variacao-reputacao", variacaoReputacao);
     if (typeof atualizarTitulosResultados === "function")
@@ -16905,6 +17005,7 @@
       desempenhoPosicional: desempenhoPosicionalInicial(),
       estatisticas: {
         jogos: 0,
+        partidasCompletas: 0,
         gols: 0,
         assistencias: 0,
         jogosClube: 0,

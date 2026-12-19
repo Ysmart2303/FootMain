@@ -372,11 +372,65 @@ html[data-theme="light"] .perfil-ficha__fechar {
 }
 
 #jja-conteudo-temporada .resultado-estatistica {
+  gap: 4px;
   min-height: 70px;
-  padding: 11px 12px;
-  border: 1px solid var(--clean-line);
+  padding: 8px 12px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  border-right: 1px solid rgba(52, 211, 153, .2);
+  border-bottom: 1px solid rgba(52, 211, 153, .2);
+}
+
+#jja-conteudo-temporada .resultado-estatisticas-grid {
+  display: none;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow: hidden;
+  border: 1px solid rgba(52, 211, 153, .2);
   border-radius: 10px;
   background: rgba(16, 185, 129, .08);
+}
+
+#jja-conteudo-temporada .resultado-estatisticas-grid > .resultados-cabecalho {
+  grid-column: 1 / -1;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(52, 211, 153, .2);
+}
+
+#jja-conteudo-temporada .resultado-estatisticas-grid > .resultados-cabecalho h2 {
+  margin: 0;
+  color: #fde68a;
+  font-size: .95rem;
+}
+
+#jja-conteudo-temporada .mercado-resultados > h3 {
+  margin: 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(52, 211, 153, .2);
+  color: #fde68a;
+  font-size: .95rem;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+#jja-conteudo-temporada .resultado-estatistica:nth-child(2n of .resultado-estatistica:not([hidden])) {
+  border-right: 0;
+}
+
+#jja-conteudo-temporada .resultado-estatisticas-grid:has(> .resultado-estatistica:not([hidden])) {
+  display: grid;
+}
+
+#jja-conteudo-temporada .stat-sub {
+  gap: 3px;
+  margin-top: 0;
+}
+
+#jja-conteudo-temporada .stat-sub-item {
+  padding: 1px 5px;
+  font-size: .6rem;
+  line-height: 1.1;
 }
 
 #jja-conteudo-temporada .resultado-estatistica > span {
@@ -386,7 +440,8 @@ html[data-theme="light"] .perfil-ficha__fechar {
 
 #jja-conteudo-temporada .resultado-estatistica > strong {
   color: var(--clean-text);
-  font-size: 1.35rem;
+  font-size: 1.25rem;
+  line-height: 1;
 }
 
 /* Próxima partida como destaque principal. */
@@ -626,8 +681,25 @@ html[data-theme="light"] #jja-conteudo-temporada .jja-recolhivel > summary {
 }
 
 html[data-theme="light"] #jja-conteudo-temporada .resultado-estatistica {
+  border-color: rgba(67, 126, 83, .22);
+}
+
+html[data-theme="light"] #jja-conteudo-temporada .resultado-estatisticas-grid {
+  border-color: #b7cfbb;
   background: #f2f7f1;
-  border-color: var(--clean-line);
+}
+
+html[data-theme="light"] #jja-conteudo-temporada .resultado-estatisticas-grid > .resultados-cabecalho {
+  border-bottom-color: #b7cfbb;
+}
+
+html[data-theme="light"] #jja-conteudo-temporada .resultado-estatisticas-grid > .resultados-cabecalho h2 {
+  color: #854d0e;
+}
+
+html[data-theme="light"] #jja-conteudo-temporada .mercado-resultados > h3 {
+  border-bottom-color: #b7cfbb;
+  color: #854d0e;
 }
 
 html[data-theme="light"] .jja-proximo {

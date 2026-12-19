@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="css/style.css?v=2.24.2">
+    <link rel="stylesheet" href="css/style.css?v=2.25.7">
     <link rel="stylesheet" href="css/loading.css?v=2.24.2">
     <link rel="stylesheet" href="css/animations.css?v=2.24.2">
     <link rel="stylesheet" href="css/dev.css?v=2.24.2">
     <link rel="stylesheet" href="css/clean-ui.css?v=2.25.7">
-    <link rel="stylesheet" href="css/reforma-inicio.css?v=2.25.7">
+    <link rel="stylesheet" href="css/reforma-inicio.css?v=2.25.12">
     <link rel="stylesheet" href="css/tela-inicial.css?v=2.24.2">
     <link rel="icon" type="image/png" href="images/favicon.png">
 
@@ -255,10 +255,10 @@
                 <details class="jja-recolhivel jja-desempenho-painel">
                     <summary>Desempenho</summary>
                     <div id="resultados">
-                        <div class="resultados-cabecalho">
-                            <!-- <span>Desempenho</span> -->
-                            <h2>Estatísticas da temporada</h2>
-                        </div>
+                        <div class="resultado-estatisticas-grid">
+                            <div class="resultados-cabecalho">
+                                <h2>Estatísticas da temporada</h2>
+                            </div>
                         <div class="resultado-estatistica" hidden>
                             <span>Jogos</span>
                             <strong id="jogos">0</strong>
@@ -286,6 +286,10 @@
                         <div class="resultado-estatistica" hidden>
                             <span>Minutos jogados</span>
                             <strong id="jja-minutos">0</strong>
+                        </div>
+                        <div class="resultado-estatistica" hidden>
+                            <span>Partidas completas</span>
+                            <strong id="jja-partidas-completas">0</strong>
                         </div>
                         <div class="resultado-estatistica" hidden>
                             <span>Prêmios</span>
@@ -316,16 +320,13 @@
                             <strong id="jja-dribles">0</strong>
                         </div>
                         <div class="resultado-estatistica" hidden>
-                            <span>Desarmes</span>
-                            <strong id="jja-desarmes">0</strong>
-                        </div>
-                        <div class="resultado-estatistica" hidden>
-                            <span>Defesas</span>
-                            <strong id="jja-defesas">0</strong>
-                        </div>
-                        <div class="resultado-estatistica" hidden>
                             <span>Jogadas criadas</span>
                             <strong id="jja-jogadas-criadas">0</strong>
+                        </div>
+                        <div class="resultado-estatistica" hidden>
+                            <span>Desarmes e defesas</span>
+                            <strong id="jja-desarmes">0</strong>
+                        </div>
                         </div>
                         <div class="resultado-detalhes" hidden>
                             <div id="titulos-resultados" class="titulos-resultados" hidden>
@@ -969,9 +970,9 @@
     <script src="js/otimizacao/career-analysis-core.js?v=2.24.2" defer></script>
     <script src="js/menus/select-modal.js?v=2.24.2" defer></script>
     <script src="js/menus/perfil-modal.js?v=2.24.2" defer></script>
-    <script src="js/simulacao/script.js?v=2.24.2" defer></script>
+    <script src="js/simulacao/script.js?v=2.25.9" defer></script>
     <script src="js/desenvolvimento/dev-tools.js?v=2.24.2" defer></script>
-    <script src="js/simulacao/jogo-a-jogo.js?v=2.25.7" defer></script>
+    <script src="js/simulacao/jogo-a-jogo.js?v=2.25.12" defer></script>
     <script src="js/menus/tela-inicial.js?v=2.24.2" defer></script>
     </body>
 </html>
