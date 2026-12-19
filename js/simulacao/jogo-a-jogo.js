@@ -17593,8 +17593,6 @@
       document.querySelectorAll(".mobile-accordion").forEach((el) => {
         if (el.id !== "configuracao-jogador") el.open = !mobile;
       });
-      const desempenho = document.querySelector(".jja-desempenho-painel");
-      if (desempenho) desempenho.open = !mobile;
     };
     ajustarAccordionsMobile();
     window

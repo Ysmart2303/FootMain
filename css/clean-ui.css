@@ -475,6 +475,16 @@ html[data-theme="light"] .historico-posicoes-carreira li { background: rgba(22, 
 .filtro-conquistas { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .filtro-conquistas label { color: var(--clean-muted); font-size: .8rem; }
 .filtro-conquistas select { min-height: 39px; }
+@media (min-width: 701px) {
+  #ranking .filtro-ranking,
+  #conquistas .filtro-conquistas {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  #ranking .filtro-ranking select,
+  #conquistas .filtro-conquistas select { width: 100%; }
+}
 .conquistas-bloco {
   margin-top: 20px;
   padding: 14px 0 0;

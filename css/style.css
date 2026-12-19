@@ -4781,10 +4781,9 @@ html[data-theme="light"] .trofeu-popup::after {
     display: grid;
     gap: 12px;
     min-width: 0;
-    padding: 14px;
-    border: 1px solid rgba(52, 211, 153, 0.28);
-    border-radius: 12px;
-    background: rgba(15, 23, 42, 0.3);
+    padding: 0;
+    border: 0;
+    background: transparent;
 }
 
 .resultados-cabecalho {
@@ -4967,11 +4966,6 @@ html[data-theme="light"] .titulos-resultados b {
 }
 
 html[data-theme="light"] .mercado-resultados {
-    border-color: #b7cfbb;
-    background: #eaf2e8;
-}
-
-html[data-theme="light"] .resultado-detalhes {
     border-color: #b7cfbb;
     background: #eaf2e8;
 }
@@ -5388,9 +5382,6 @@ html[data-theme="light"] .jja-cal-evento--oculto strong { color: #854d0e; }
 .jja-desempenho-painel .mercado-resultados {
     border-top-color: #273449;
 }
-.jja-desempenho-painel .resultado-detalhes {
-    border-color: rgba(74, 145, 105, .32);
-}
 .jja-patrimonio-conteudo { padding: 0 12px 13px; }
 .jja-patrimonio-saldo { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid #273449; border-radius: 9px; background: rgba(15, 23, 42, .75); }
 .jja-patrimonio-saldo span { color: #94a3b8; font-size: .7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
@@ -5603,11 +5594,6 @@ html[data-theme="light"] .jja-desempenho-painel .titulos-resultados,
 html[data-theme="light"] .jja-desempenho-painel .mercado-resultados {
     background: #f2f7f1;
     border-radius: 10px;
-}
-
-html[data-theme="light"] .jja-desempenho-painel .resultado-detalhes {
-    border-color: #b7cfbb;
-    background: #eaf2e8;
 }
 
 html[data-theme="light"] .jja-competicao__progresso {

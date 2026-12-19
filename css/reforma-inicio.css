@@ -376,7 +376,7 @@ html[data-theme="light"] .perfil-ficha__fechar {
   padding: 11px 12px;
   border: 1px solid var(--clean-line);
   border-radius: 10px;
-  background: rgba(15, 23, 42, .55);
+  background: rgba(16, 185, 129, .08);
 }
 
 #jja-conteudo-temporada .resultado-estatistica > span {
@@ -446,7 +446,7 @@ html[data-theme="light"] .perfil-ficha__fechar {
   border-color: rgba(250, 204, 21, .42);
 }
 
-/* ---------- Desktop: grade 2×2 + elencos em linha inteira ---------- */
+/* ---------- Desktop: painéis da temporada em coluna única ---------- */
 @media (min-width: 961px) {
   #jja-conteudo-temporada {
     gap: 14px;
@@ -454,7 +454,7 @@ html[data-theme="light"] .perfil-ficha__fechar {
 
   #jja-conteudo-temporada .jja-dashboard {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     align-items: start;
     gap: 14px;
     order: 0;
@@ -463,10 +463,6 @@ html[data-theme="light"] .perfil-ficha__fechar {
   #jja-conteudo-temporada .jja-dashboard__principal,
   #jja-conteudo-temporada .jja-dashboard__lateral {
     display: contents;
-  }
-
-  #jja-conteudo-temporada #jja-elencos {
-    grid-column: 1 / -1;
   }
 
   .jja-confronto strong {
@@ -630,7 +626,7 @@ html[data-theme="light"] #jja-conteudo-temporada .jja-recolhivel > summary {
 }
 
 html[data-theme="light"] #jja-conteudo-temporada .resultado-estatistica {
-  background: #ffffff;
+  background: #f2f7f1;
   border-color: var(--clean-line);
 }
 
