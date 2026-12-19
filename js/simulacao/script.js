@@ -1727,8 +1727,8 @@ function normalizarPosicaoDetalhada(valor) {
 }
 
 const TRANSICOES_POSICOES = {
-  PE: ["PD", "CA"],
-  PD: ["PE", "CA"],
+  PE: ["PD", "ME", "MD", "CA"],
+  PD: ["PE", "ME", "MD", "CA"],
   CA: ["PE", "PD"],
   MC: ["ME", "MD"],
   ME: ["MC", "PE"],

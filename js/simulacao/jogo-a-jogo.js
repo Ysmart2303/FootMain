@@ -6420,8 +6420,8 @@
     },
   ];
   const COMPATIBILIDADE_TATICA = {
-    PE: { PD: 0.9, CA: 0.76 },
-    PD: { PE: 0.9, CA: 0.76 },
+    PE: { PD: 0.9, ME: 0.82, MD: 0.82, CA: 0.76 },
+    PD: { PE: 0.9, ME: 0.82, MD: 0.82, CA: 0.76 },
     CA: { PE: 0.7, PD: 0.7 },
     ME: { MC: 0.9 },
     MD: { MC: 0.9 },
