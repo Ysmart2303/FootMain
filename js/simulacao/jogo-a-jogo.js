@@ -17169,6 +17169,7 @@
     }).join("");
     campo.innerHTML = linhasHtml;
     campo.dataset.modoPosicao = "profissional";
+    campo.dataset.formacao = String(formacao?.nome || "").trim();
     campo.setAttribute("aria-label", `Campo de futebol, formação ${formacao?.nome || "4-3-3"}`);
   }
 

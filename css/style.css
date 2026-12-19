@@ -2898,6 +2898,16 @@ html[data-theme="light"] .update-history__list strong {
 }
 #posi .linha-atacantes { justify-content: space-between; padding: 0 3%; }
 #posi .linha-meio { padding: 0 8%; }
+#posi .campo-futebol[data-formacao="4-4-2"] .linha-atacantes {
+    justify-content: center;
+    gap: 18px;
+    padding: 0;
+}
+#posi .campo-futebol[data-formacao="4-4-2"] .linha-meio {
+    justify-content: center;
+    gap: 10px;
+    padding: 0;
+}
 #posi .linha-defesa { gap: 4px; }
 #posi .linha-goleiro { justify-content: center; }
 #posi .jogador-campo {
