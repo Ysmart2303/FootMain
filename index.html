@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="css/style.css?v=2.25.7">
+    <link rel="stylesheet" href="css/style.css?v=2.25.12">
     <link rel="stylesheet" href="css/loading.css?v=2.24.2">
     <link rel="stylesheet" href="css/animations.css?v=2.24.2">
     <link rel="stylesheet" href="css/dev.css?v=2.24.2">
@@ -227,18 +227,20 @@
                 <details id="jja-elencos" class="jja-recolhivel jja-elenco-clube" aria-label="Elencos" hidden>
                     <summary>Elencos</summary>
                     <div class="jja-elenco-conteudo">
-                        <div class="jja-ranking-tabs" role="group" aria-label="Tipo de elenco">
-                            <button type="button" class="is-active" aria-pressed="true" data-elenco-tipo="clube">Elenco do clube</button>
-                            <button type="button" aria-pressed="false" data-elenco-tipo="selecao">Elenco da seleção</button>
+                        <div class="jja-elenco-filtros-card">
+                            <div class="jja-ranking-tabs" role="group" aria-label="Tipo de elenco">
+                                <button type="button" class="is-active" aria-pressed="true" data-elenco-tipo="clube">Elenco do clube</button>
+                                <button type="button" aria-pressed="false" data-elenco-tipo="selecao">Elenco da seleção</button>
+                            </div>
+                            <section id="jja-elenco-clube" class="jja-elenco-secao">
+                                <p id="jja-elenco-resumo" class="jja-elenco-resumo"></p>
+                            </section>
+                            <section id="jja-elenco-selecao" class="jja-elenco-secao" hidden>
+                                <p id="jja-elenco-selecao-resumo" class="jja-elenco-resumo"></p>
+                            </section>
                         </div>
-                        <section id="jja-elenco-clube" class="jja-elenco-secao">
-                            <p id="jja-elenco-resumo" class="jja-elenco-resumo"></p>
-                            <div id="jja-elenco-painel" class="jja-elenco-painel"></div>
-                        </section>
-                        <section id="jja-elenco-selecao" class="jja-elenco-secao" hidden>
-                            <p id="jja-elenco-selecao-resumo" class="jja-elenco-resumo"></p>
-                            <div id="jja-elenco-selecao-painel" class="jja-elenco-painel"></div>
-                        </section>
+                        <div id="jja-elenco-painel" class="jja-elenco-painel"></div>
+                        <div id="jja-elenco-selecao-painel" class="jja-elenco-painel" hidden></div>
                     </div>
                 </details>
                 <details id="jja-patrimonio" class="jja-recolhivel jja-patrimonio-painel" aria-label="Patrimônio">
@@ -972,7 +974,7 @@
     <script src="js/menus/perfil-modal.js?v=2.24.2" defer></script>
     <script src="js/simulacao/script.js?v=2.25.9" defer></script>
     <script src="js/desenvolvimento/dev-tools.js?v=2.24.2" defer></script>
-    <script src="js/simulacao/jogo-a-jogo.js?v=2.25.12" defer></script>
+    <script src="js/simulacao/jogo-a-jogo.js?v=2.25.13" defer></script>
     <script src="js/menus/tela-inicial.js?v=2.24.2" defer></script>
     </body>
 </html>

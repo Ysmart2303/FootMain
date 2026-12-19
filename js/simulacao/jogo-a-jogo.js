@@ -15625,6 +15625,10 @@
     });
     secaoClube.hidden = ativo !== "clube";
     secaoSelecao.hidden = ativo !== "selecao";
+    const painelClube = $("jja-elenco-painel");
+    const painelSelecao = $("jja-elenco-selecao-painel");
+    if (painelClube) painelClube.hidden = ativo !== "clube";
+    if (painelSelecao) painelSelecao.hidden = ativo !== "selecao";
 
     if (elencos.open && ativo !== ativoAnterior) {
       if (ativo === "clube") renderizarElencoClube();
