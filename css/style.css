@@ -3661,6 +3661,142 @@ html[data-theme="light"] #lista-temporadas .temporada-card .titulo-tag--individu
 }
 
 /* ============================================
+   Resumo da carreira por clube (Histórico)
+   ============================================ */
+
+.resumo-clubes {
+    margin-bottom: 18px;
+    padding: 16px 18px;
+    border-radius: 16px;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.96), rgba(20, 30, 50, 0.9));
+    box-shadow: 0 6px 20px rgba(2, 8, 23, 0.35);
+}
+
+.resumo-clubes[hidden] { display: none !important; }
+
+.resumo-clubes__topo {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.resumo-clubes__topo h4 {
+    margin: 0;
+    font-size: 1rem;
+    color: #f8fafc;
+}
+
+.resumo-clubes__nota { color: #94a3b8; font-size: .8rem; }
+
+.resumo-clubes__scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+.resumo-clubes__tabela {
+    width: 100%;
+    min-width: 540px;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+.resumo-clubes__tabela th,
+.resumo-clubes__tabela td {
+    padding: 9px 10px;
+    text-align: left;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+    white-space: nowrap;
+}
+
+.resumo-clubes__tabela thead th {
+    font-size: .72rem;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #94a3b8;
+    font-weight: 700;
+    border-bottom-color: rgba(148, 163, 184, 0.24);
+}
+
+.resumo-clubes__tabela .num { text-align: right; }
+
+.resumo-clubes__clube {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    color: #f8fafc;
+}
+
+.resumo-clubes__escudo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    flex: 0 0 20px;
+}
+
+.resumo-clubes__periodo { color: #cbd5e1; }
+.resumo-clubes__periodo small { display: block; color: #64748b; font-size: .68rem; }
+
+.resumo-clubes__gols,
+.resumo-clubes__assistencias { color: #4ade80; font-weight: 700; }
+
+.resumo-clubes__titulos { color: #facc15; font-weight: 700; }
+
+.resumo-clubes__tabela tbody tr:hover { background: rgba(74, 222, 128, 0.06); }
+
+.resumo-clubes__tabela tfoot th,
+.resumo-clubes__tabela tfoot td {
+    border-bottom: 0;
+    border-top: 1px solid rgba(148, 163, 184, 0.24);
+    color: #e2e8f0;
+    font-weight: 700;
+}
+
+.resumo-clubes__tabela tfoot td:not(.num):not(:empty) {
+    color: #94a3b8;
+    font-weight: 500;
+    font-size: .78rem;
+}
+
+html[data-theme="light"] .resumo-clubes {
+    background: linear-gradient(180deg, #f0fdf4, #dcfce7);
+    border-color: #86efac;
+    box-shadow: 0 6px 20px rgba(22, 101, 52, 0.12);
+}
+
+html[data-theme="light"] .resumo-clubes__topo h4,
+html[data-theme="light"] .resumo-clubes__clube { color: #14532d; }
+
+html[data-theme="light"] .resumo-clubes__nota,
+html[data-theme="light"] .resumo-clubes__tabela thead th,
+html[data-theme="light"] .resumo-clubes__periodo small { color: #4d7c5a; }
+
+html[data-theme="light"] .resumo-clubes__periodo { color: #166534; }
+
+html[data-theme="light"] .resumo-clubes__tabela th,
+html[data-theme="light"] .resumo-clubes__tabela td { border-bottom-color: rgba(22, 101, 52, 0.14); }
+
+html[data-theme="light"] .resumo-clubes__gols,
+html[data-theme="light"] .resumo-clubes__assistencias { color: #15803d; }
+
+html[data-theme="light"] .resumo-clubes__titulos { color: #a16207; }
+
+html[data-theme="light"] .resumo-clubes__tabela tfoot th,
+html[data-theme="light"] .resumo-clubes__tabela tfoot td {
+    color: #14532d;
+    border-top-color: rgba(22, 101, 52, 0.25);
+}
+
+@media (max-width: 600px) {
+    .resumo-clubes { padding: 14px 12px; }
+    .resumo-clubes__tabela { min-width: 500px; }
+    .resumo-clubes__tabela th,
+    .resumo-clubes__tabela td { padding: 8px; }
+}
+
+/* ============================================
    FIX DEFINITIVO: Histórico e Ranking
    ============================================ */
 

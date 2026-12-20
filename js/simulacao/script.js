@@ -5451,6 +5451,204 @@ function lerHistoricoAtiva() {
   });
 }
 
+function contarPassagensPorAnos(anos) {
+  const ordenados = [...new Set(anos)].sort((a, b) => a - b);
+  let passagens = 0;
+  let anterior = null;
+  ordenados.forEach((ano) => {
+    if (anterior === null || ano - anterior > 1) passagens += 1;
+    anterior = ano;
+  });
+  return passagens;
+}
+
+function agregarEstatisticasPorClube(historico) {
+  const clubes = new Map();
+
+  (Array.isArray(historico) ? historico : []).forEach((temporada) => {
+    if (!temporada) return;
+    const clubeId = temporada.clube || "";
+    const chave = clubeId || "__sem_clube__";
+    let registro = clubes.get(chave);
+
+    if (!registro) {
+      const clube = clubeId ? obterClubeParaExibicao(clubeId) : null;
+      registro = {
+        clubeId,
+        clube,
+        nome: clube?.nome || (clubeId ? "Clube" : "Sem clube"),
+        anos: [],
+        temporadas: 0,
+        jogos: 0,
+        gols: 0,
+        assistencias: 0,
+        motm: 0,
+        titulos: 0,
+        titulosIndividuais: 0,
+        hatTricks: 0,
+      };
+      clubes.set(chave, registro);
+    }
+
+    registro.temporadas += 1;
+    registro.anos.push(Number(temporada.ano) || 0);
+    registro.jogos += Number(temporada.jogosClube ?? temporada.jogos) || 0;
+    registro.gols += Number(temporada.golsClube ?? temporada.gols) || 0;
+    registro.assistencias +=
+      Number(temporada.assistenciasClube ?? temporada.assistencias) || 0;
+    registro.motm += Number(temporada.motm) || 0;
+    registro.titulos += Array.isArray(temporada.trofeusClube)
+      ? temporada.trofeusClube.length
+      : mapearTrofeusTemporada(temporada, "trofeusColetivos").filter(
+          (trofeu) => !ehCompeticaoDeSelecao(trofeu),
+        ).length;
+    registro.titulosIndividuais += Array.isArray(temporada.trofeusIndividuais)
+      ? temporada.trofeusIndividuais.length
+      : 0;
+    registro.hatTricks += (temporada.eventos || []).filter(
+      (evento) => evento.tipo === "hat-trick",
+    ).length;
+  });
+
+  return [...clubes.values()]
+    .map((registro) => {
+      const anos = registro.anos.filter((ano) => ano > 0);
+      return {
+        ...registro,
+        primeiroAno: anos.length ? Math.min(...anos) : 0,
+        ultimoAno: anos.length ? Math.max(...anos) : 0,
+        passagens: contarPassagensPorAnos(anos),
+      };
+    })
+    .sort((a, b) => {
+      if (a.primeiroAno !== b.primeiroAno) return a.primeiroAno - b.primeiroAno;
+      return b.jogos - a.jogos;
+    });
+}
+
+function renderizarResumoPorClube(historico) {
+  const painel = document.getElementById("resumo-clubes");
+  if (!painel) return;
+
+  const temporadas = Array.isArray(historico) ? historico : [];
+  const clubes = agregarEstatisticasPorClube(temporadas);
+
+  if (clubes.length === 0) {
+    painel.hidden = true;
+    painel.innerHTML = "";
+    return;
+  }
+
+  const totais = clubes.reduce(
+    (acumulador, clube) => {
+      acumulador.jogos += clube.jogos;
+      acumulador.gols += clube.gols;
+      acumulador.assistencias += clube.assistencias;
+      acumulador.titulos += clube.titulos;
+      acumulador.titulosIndividuais += clube.titulosIndividuais;
+      return acumulador;
+    },
+    { jogos: 0, gols: 0, assistencias: 0, titulos: 0, titulosIndividuais: 0 },
+  );
+
+  const selecao = temporadas.reduce(
+    (acumulador, temporada) => {
+      const jogos = Number(temporada.jogosSelecao) || 0;
+      const gols = Number(temporada.golsSelecao) || 0;
+      const assistencias = Number(temporada.assistenciasSelecao) || 0;
+      const titulos = Array.isArray(temporada.trofeusSelecao)
+        ? temporada.trofeusSelecao.length
+        : 0;
+      if (!jogos && !gols && !assistencias && !titulos) return acumulador;
+      acumulador.anos.push(Number(temporada.ano) || 0);
+      acumulador.temporadas += 1;
+      acumulador.jogos += jogos;
+      acumulador.gols += gols;
+      acumulador.assistencias += assistencias;
+      acumulador.titulos += titulos;
+      return acumulador;
+    },
+    { anos: [], temporadas: 0, jogos: 0, gols: 0, assistencias: 0, titulos: 0 },
+  );
+  const anosSelecao = selecao.anos.filter((ano) => ano > 0);
+  selecao.primeiroAno = anosSelecao.length ? Math.min(...anosSelecao) : 0;
+  selecao.ultimoAno = anosSelecao.length ? Math.max(...anosSelecao) : 0;
+  selecao.passagens = 1;
+
+  totais.jogos += selecao.jogos;
+  totais.gols += selecao.gols;
+  totais.assistencias += selecao.assistencias;
+  totais.titulos += selecao.titulos;
+
+  const formatarPeriodo = (registro) => {
+    if (!registro.primeiroAno) return "—";
+    const periodo =
+      registro.primeiroAno === registro.ultimoAno
+        ? `${registro.primeiroAno}`
+        : `${registro.primeiroAno}–${registro.ultimoAno}`;
+    return registro.passagens > 1
+      ? `${periodo} <small>${registro.passagens} passagens</small>`
+      : periodo;
+  };
+
+  const montarLinha = (registro) => `
+        <tr>
+          <th scope="row">
+            <span class="resumo-clubes__clube">
+              <span class="resumo-clubes__escudo">${registro.clube ? htmlEscudoClube(registro.clube, "mini") : "🌍"}</span>
+              <span class="resumo-clubes__nome">${escaparHTML(registro.nome)}</span>
+            </span>
+          </th>
+          <td class="resumo-clubes__periodo">${formatarPeriodo(registro)}</td>
+          <td class="num">${registro.temporadas}</td>
+          <td class="num">${registro.jogos}</td>
+          <td class="num resumo-clubes__gols">${registro.gols}</td>
+          <td class="num resumo-clubes__assistencias">${registro.assistencias}</td>
+          <td class="num resumo-clubes__titulos">${registro.titulos}</td>
+        </tr>`;
+
+  const linhas =
+    clubes.map(montarLinha).join("") +
+    (selecao.temporadas > 0
+      ? montarLinha({ ...selecao, clube: null, nome: "Seleção" })
+      : "");
+
+  painel.hidden = false;
+  painel.innerHTML = `
+    <div class="resumo-clubes__topo">
+      <h4>Resumo da carreira</h4>
+      <span class="resumo-clubes__nota">${clubes.length} ${clubes.length === 1 ? "clube" : "clubes"} · ${temporadas.length} ${temporadas.length === 1 ? "temporada" : "temporadas"}</span>
+    </div>
+    <div class="resumo-clubes__scroll">
+      <table class="resumo-clubes__tabela">
+        <thead>
+          <tr>
+            <th scope="col">Clube</th>
+            <th scope="col">Período</th>
+            <th scope="col" class="num">Temp.</th>
+            <th scope="col" class="num">Jogos</th>
+            <th scope="col" class="num">Gols</th>
+            <th scope="col" class="num">Assist.</th>
+            <th scope="col" class="num">Títulos</th>
+          </tr>
+        </thead>
+        <tbody>${linhas}</tbody>
+        <tfoot>
+          <tr>
+            <th scope="row">Total</th>
+            <td>${totais.titulosIndividuais ? `${totais.titulosIndividuais} prêmios individuais` : ""}</td>
+            <td class="num">${temporadas.length}</td>
+            <td class="num">${totais.jogos}</td>
+            <td class="num resumo-clubes__gols">${totais.gols}</td>
+            <td class="num resumo-clubes__assistencias">${totais.assistencias}</td>
+            <td class="num resumo-clubes__titulos">${totais.titulos}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  `;
+}
+
 let paginaHistoricoAtual = 0;
 const TEMPORADAS_POR_PAGINA = 25;
 
@@ -5468,6 +5666,7 @@ function renderHistorico() {
   const filtroHistorico = document.getElementById("filtro-historico");
   const criterio = filtroHistorico?.value || "ordem";
   const historico = lerHistoricoAtiva();
+  renderizarResumoPorClube(historico);
 
   let paginacao = document.getElementById("paginacao-temporadas");
   if (!paginacao) {
