@@ -2611,3 +2611,126 @@ JOGADORES_REAIS.forEach((jogador) => {
   jogador.selecao = [{ inicio, fim: fimSimulado, selecao: nacionalidade }];
 });
 
+/* ============================================================
+     PICO DOS JOGADORES REAIS
+     - anosPico ([anoInicio, anoFim]) é opcional: quando falta, a janela é
+       derivada da posição e da carreira do jogador.
+     - Dentro da janela o fator fica entre 0,9 e 1, com uma transição suave
+       de até 2 anos fora dela, em vez de um degrau binário.
+     - temporadasLendarias destaca temporadas históricas específicas, como
+       { 2012: 1.35 } ou [2012, 2011] (multiplicador padrão 1.25).
+     ============================================================ */
+
+const IDADES_PICO_POR_POSICAO = {
+  GOL: [26, 35],
+  ZCE: [25, 32],
+  ZCD: [25, 32],
+  LE: [24, 31],
+  LD: [24, 31],
+  ME: [24, 31],
+  MC: [25, 32],
+  MD: [24, 31],
+  PE: [22, 30],
+  PD: [22, 30],
+  CA: [22, 30],
+};
+const IDADES_PICO_PADRAO = [23, 31];
+
+function obterAnosPicoJogador(jogador) {
+  if (!jogador) return null;
+  const declarado = Array.isArray(jogador.anosPico) ? jogador.anosPico : [];
+  if (declarado.length >= 2) {
+    const inicio = Math.floor(Number(declarado[0]));
+    const fim = Math.floor(Number(declarado[1]));
+    if (Number.isFinite(inicio) && Number.isFinite(fim) && fim >= inicio) {
+      return [inicio, fim];
+    }
+  }
+  const nascimento = Math.floor(Number(jogador.anoNascimento));
+  if (!Number.isFinite(nascimento)) return null;
+  const posicao = String(jogador.posicao || "").toUpperCase();
+  const [idadeInicio, idadeFim] =
+    IDADES_PICO_POR_POSICAO[posicao] || IDADES_PICO_PADRAO;
+  const inicioProfissional =
+    Math.floor(Number(jogador.anoInicioProfissional)) || nascimento + 18;
+  const aposentadoria = Math.floor(Number(jogador.idadeAposentadoria)) || 40;
+  const inicio = Math.max(inicioProfissional, nascimento + idadeInicio);
+  const fim = Math.max(
+    inicio,
+    Math.min(nascimento + aposentadoria - 1, nascimento + idadeFim),
+  );
+  return [inicio, fim];
+}
+
+function calcularFatorPicoJogador(jogador, ano) {
+  const anosPico = obterAnosPicoJogador(jogador);
+  const anoNumerico = Number(ano);
+  if (!anosPico || !Number.isFinite(anoNumerico)) return 0;
+  const [inicio, fim] = anosPico;
+  const nascimento = Number(jogador.anoNascimento);
+  const inicioCarreira =
+    Math.floor(Number(jogador.anoInicioProfissional)) ||
+    (Number.isFinite(nascimento) ? nascimento + 17 : -Infinity);
+  const fimCarreira = Number.isFinite(nascimento)
+    ? nascimento + (Math.floor(Number(jogador.idadeAposentadoria)) || 40)
+    : Infinity;
+  if (anoNumerico < inicioCarreira || anoNumerico > fimCarreira) return 0;
+  // Platô dentro da janela declarada (0,9 nas bordas, 1 no centro) e uma
+  // transição suave de até 2 anos fora dela, sem degrau. A transição é
+  // limitada aos anos de carreira para não sobrar efeito após a aposentadoria.
+  const centro = (inicio + fim) / 2;
+  const meiaJanela = Math.max(0.5, (fim - inicio) / 2);
+  const halo = 2;
+  const haloInicio = Math.max(0, Math.min(halo, inicio - inicioCarreira));
+  const haloFim = Math.max(0, Math.min(halo, fimCarreira - fim));
+  const distancia = Math.abs(anoNumerico - centro);
+  if (distancia <= meiaJanela) {
+    const posicao = distancia / meiaJanela;
+    return 1 - 0.1 * posicao * posicao;
+  }
+  const lado = anoNumerico < centro ? haloInicio : haloFim;
+  if (lado <= 0 || distancia >= meiaJanela + lado) return 0;
+  const transicao = (distancia - meiaJanela) / lado;
+  const suavizada = transicao * transicao * (3 - 2 * transicao);
+  return 0.9 * (1 - suavizada);
+}
+
+function obterPesoRankingPicoJogador(jogador) {
+  const declarado = Number(jogador?.pesoRankingPico);
+  if (Number.isFinite(declarado) && declarado > 0) return declarado;
+  return Math.sqrt(Number(jogador?.pesoRanking) || 1) * 1.8;
+}
+
+function obterMultiplicadorTemporadaLendaria(jogador, ano) {
+  const mapa = jogador?.temporadasLendarias;
+  const anoNumerico = Number(ano);
+  if (!mapa || !Number.isFinite(anoNumerico)) return 1;
+  if (Array.isArray(mapa)) {
+    return mapa.map(Number).includes(anoNumerico) ? 1.25 : 1;
+  }
+  const valor = Number(mapa[String(anoNumerico)]);
+  return Number.isFinite(valor) && valor > 0 ? valor : 1;
+}
+
+/* Temporadas históricas que merecem mais destaque que o pico comum. */
+const TEMPORADAS_LENDARIAS_REAIS = {
+  messi: { 2011: 1.2, 2012: 1.35 },
+  "cristiano-ronaldo": { 2014: 1.3, 2017: 1.2 },
+  kaka: { 2007: 1.3 },
+  neymar: { 2015: 1.2 },
+  "kylian-mbappe": { 2025: 1.25 },
+  "erling-haaland": { 2023: 1.25 },
+  "robert-lewandowski-historico": { 2020: 1.2, 2021: 1.2 },
+  "mohamed-salah-historico": { 2018: 1.25 },
+  "luka-modric-historico": { 2018: 1.2 },
+  "luis-suarez": { 2014: 1.2 },
+  "karim-benzema": { 2022: 1.3 },
+  "ronaldinho-gaucho": { 2005: 1.3 },
+  "zinedine-zidane": { 2000: 1.2 },
+};
+
+JOGADORES_REAIS.forEach((jogador) => {
+  const temporadas = TEMPORADAS_LENDARIAS_REAIS[jogador.id];
+  if (temporadas) jogador.temporadasLendarias = temporadas;
+});
+

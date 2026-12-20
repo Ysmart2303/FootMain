@@ -182,7 +182,9 @@
       selecaoValidaReal(selecaoDoHistorico) ||
       "";
     const pesoPico =
-      Number(jogador.pesoRankingPico) || Number(jogador.pesoRanking) || 6;
+      typeof obterPesoRankingPicoJogador === "function"
+        ? obterPesoRankingPicoJogador(jogador)
+        : Number(jogador.pesoRankingPico) || Number(jogador.pesoRanking) || 6;
     const potencial = Math.max(
       68,
       Math.min(99, Math.round(62 + pesoPico * 3.2)),
@@ -203,6 +205,10 @@
       posicao: mapearPosicaoReal(posicaoNoAno || jogador.posicao),
       nacionalidade,
       potencial,
+      anosPico:
+        typeof obterAnosPicoJogador === "function"
+          ? obterAnosPicoJogador(jogador)
+          : null,
     };
   }
 
@@ -510,6 +516,10 @@
     }
     const jogador = jogadorRealSelecionado;
     const dados = dadosRealSelecionado;
+    const nascimento = Math.floor(Number(jogador.anoNascimento)) || 0;
+    const anosPico = Array.isArray(dados.anosPico) ? dados.anosPico : null;
+    const idadeNoPico = (ano) =>
+      nascimento ? `${Math.max(0, Number(ano) - nascimento)} anos` : "";
     detalheReal.innerHTML = `
       <h3>${escapar(jogador.nome)}</h3>
       <dl>
@@ -517,6 +527,7 @@
         <dt>Posição</dt><dd>${escapar(dados.posicao)}</dd>
         <dt>Seleção</dt><dd>${escapar(nomeSelecaoReal(dados.nacionalidade) || "Não informada")}</dd>
         <dt>Estreia</dt><dd>${dados.anoInicio} (${dados.idadeInicio} anos)</dd>
+        ${anosPico ? `<dt>Auge</dt><dd>${anosPico[0]}–${anosPico[1]} (${idadeNoPico(anosPico[0])} a ${idadeNoPico(anosPico[1])})</dd>` : ""}
         <dt>Aposentadoria</dt><dd>${dados.idadeLimite} anos · ${dados.anoFim}</dd>
       </dl>`;
     if (botaoConfirmarReal) botaoConfirmarReal.disabled = false;

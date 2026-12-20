@@ -2969,7 +2969,7 @@
           }
         });
         if (
-          estado.calendarioEstatisticoNpc?.versao !== 2 &&
+          estado.calendarioEstatisticoNpc?.versao !== 3 &&
           estado.integrado &&
           !estado.salvaOficialmente
         ) {
@@ -6777,14 +6777,15 @@
           (Number(b.pesoRanking) || 1) - (Number(a.pesoRanking) || 1) ||
           String(a.id).localeCompare(String(b.id)),
       )
-      .slice(0, 15)
-      .map(({ id, nome, posicao, clubeId, pesoRanking, overall }) => ({
+      .slice(0, 30)
+      .map(({ id, nome, posicao, clubeId, pesoRanking, overall, fatorPico }) => ({
         id,
         nome,
         posicao,
         clubeId,
         pesoRanking: Number(pesoRanking) || 1,
         overall: Number(overall) || 0,
+        fatorPico: Number(fatorPico) || 0,
       }));
 
     const etapas = (partidas || []).map((partida, indice) => ({
@@ -6796,14 +6797,15 @@
           0.7,
           Math.min(1.4, Math.sqrt(jogador.pesoRanking) / 2.2),
         );
+        const fatorPico = Math.max(0, Number(jogador.fatorPico) || 0);
         const lambdaGols =
           ({ CA: 0.2, PE: 0.14, PD: 0.14, ME: 0.07, MC: 0.06, MD: 0.07 }[
             posicao
-          ] || 0.015) * peso;
+          ] || 0.015) * peso * (1 + fatorPico * 0.6);
         const lambdaAssistencias =
           ({ CA: 0.09, PE: 0.14, PD: 0.14, ME: 0.15, MC: 0.13, MD: 0.15 }[
             posicao
-          ] || 0.035) * peso;
+          ] || 0.035) * peso * (1 + fatorPico * 0.4);
         const sorteadorGols = criarSorteadorRanking(
           `${estado.ano}:${estado.liga}:${indice}:${jogador.id}:gols`,
         );
@@ -6822,7 +6824,7 @@
     }));
 
     return {
-      versao: 2,
+      versao: 3,
       ano: Number(estado.ano),
       liga: estado.liga,
       jogadores,
@@ -6833,7 +6835,7 @@
   function obterEstatisticasCalendarioNpc(competicao = "global") {
     const calendario = estado?.calendarioEstatisticoNpc;
     if (
-      calendario?.versao !== 2 ||
+      calendario?.versao !== 3 ||
       Number(calendario.ano) !== Number(estado.ano) ||
       !Array.isArray(calendario.jogadores) ||
       !Array.isArray(calendario.etapas)
@@ -6888,7 +6890,10 @@
   }
 
   function calcularMultiplicadorAuge(idade) {
-    const distanciaAuge = Math.abs((Number(idade) || 27) - 27);
+    const idadeNumerica = Number(idade);
+    const distanciaAuge = Math.abs(
+      (Number.isFinite(idadeNumerica) ? idadeNumerica : 27) - 27,
+    );
     return Math.max(0.55, 1.48 - Math.max(0, distanciaAuge - 2) * 0.08);
   }
 
@@ -6903,14 +6908,22 @@
 
   function calcularPesoRankingReal(jogador, ano) {
     const pesoBase = Math.sqrt(Number(jogador.pesoRanking) || 1);
-    const estaNoAuge =
-      jogador.anosPico &&
-      Number(ano) >= jogador.anosPico[0] &&
-      Number(ano) <= jogador.anosPico[1];
-    if (estaNoAuge) return Number(jogador.pesoRankingPico) || pesoBase * 1.6;
-    return (
-      pesoBase * calcularMultiplicadorAuge(Number(ano) - jogador.anoNascimento)
-    );
+    const pesoIdade =
+      pesoBase *
+      calcularMultiplicadorAuge(Number(ano) - Number(jogador.anoNascimento));
+    const fatorPico =
+      typeof calcularFatorPicoJogador === "function"
+        ? calcularFatorPicoJogador(jogador, ano)
+        : 0;
+    if (fatorPico <= 0) return pesoIdade;
+    const pesoPico =
+      (typeof obterPesoRankingPicoJogador === "function"
+        ? obterPesoRankingPicoJogador(jogador)
+        : Number(jogador.pesoRankingPico) || pesoBase * 1.8) *
+      (typeof obterMultiplicadorTemporadaLendaria === "function"
+        ? obterMultiplicadorTemporadaLendaria(jogador, ano)
+        : 1);
+    return Math.max(pesoIdade, pesoPico * fatorPico);
   }
 
   const CLUBES_GRANDES_PARA_TRANSFERENCIA = [
@@ -7241,6 +7254,15 @@
               anoNumerico,
               posicao,
             ),
+          fatorPico: Math.min(
+            1.5,
+            (typeof calcularFatorPicoJogador === "function"
+              ? calcularFatorPicoJogador(jogador, anoNumerico)
+              : 0) *
+              (typeof obterMultiplicadorTemporadaLendaria === "function"
+                ? obterMultiplicadorTemporadaLendaria(jogador, anoNumerico)
+                : 1),
+          ),
         });
       });
 
@@ -7287,8 +7309,8 @@
       const anterior = porNome.get(nomeNormalizado);
       if (
         !anterior ||
-        (Number(jogador.pesoRanking) || 0) >
-          (Number(anterior.pesoRanking) || 0)
+        calcularPesoRankingReal(jogador, anoAtual) >
+          calcularPesoRankingReal(anterior, anoAtual)
       )
         porNome.set(nomeNormalizado, jogador);
     });
@@ -7297,7 +7319,7 @@
         `selecao:${selecaoId}:${jogador.id}:${anoAtual}`,
       );
       const posicao = obterPosicaoJogadorRealNaTemporada(jogador, anoAtual);
-      const peso = Number(jogador.pesoRanking) || 1;
+      const peso = calcularPesoRankingReal(jogador, anoAtual);
       const jogos = 2 + Math.floor(sorteador() * Math.min(11, 5 + peso));
       const fatorGols = ["CA", "PE", "PD"].includes(posicao)
         ? 0.27
@@ -8105,7 +8127,10 @@
   function obterQualidadeDistribuicao(jogador) {
     // pesoRanking já contém forma e auge. Use o ajuste logarítmico limitado,
     // sem multiplicar o valor bruto novamente no sorteio dos gols.
-    return obterPesoQualidadeNpc(jogador);
+    const base = obterPesoQualidadeNpc(jogador);
+    const fatorPico = Math.max(0, Number(jogador.fatorPico) || 0);
+    if (!fatorPico) return base;
+    return limitarNumeroRanking(base * (1 + fatorPico * 0.35), 0.78, 1.9);
   }
 
   const POSICOES_PESO_DISTRIBUICAO = {
@@ -8837,7 +8862,7 @@
     const cache = estado.rankingGlobalOutrasLigas;
     const modoRapido = modoRapidoAtivo();
     const cacheValido =
-      cache?.versao === 21 &&
+      cache?.versao === 22 &&
       cache?.ano === estado.ano &&
       !!cache?.modoRapido === modoRapido &&
       Array.isArray(cache.jogadores);
@@ -8848,7 +8873,7 @@
 
     if (modoRapido) {
       estado.rankingGlobalOutrasLigas = {
-        versao: 21,
+        versao: 22,
         ano: estado.ano,
         jogosUsuario,
         rodadasUsuario,
@@ -8863,7 +8888,7 @@
     // para comparar. Evita simulações e criação de atletas desnecessárias.
     if (jogosUsuario === 0) {
       estado.rankingGlobalOutrasLigas = {
-        versao: 21,
+        versao: 22,
         ano: estado.ano,
         jogosUsuario: 0,
         rodadasUsuario,
@@ -8954,7 +8979,7 @@
     });
 
     estado.rankingGlobalOutrasLigas = {
-      versao: 21,
+      versao: 22,
       ano: estado.ano,
       jogosUsuario,
       rodadasUsuario,
@@ -8977,7 +9002,7 @@
     const modoRapido = modoRapidoAtivo();
     if (
       !forcar &&
-      cache?.versao === 21 &&
+      cache?.versao === 22 &&
       cache?.ano === estado.ano &&
       cache?.rodadasUsuario === rodadasUsuario &&
       !!cache?.modoRapido === modoRapido &&
@@ -8986,7 +9011,7 @@
 
     if (modoRapido) {
       estado.rankingGlobalOutrasLigas = {
-        versao: 21,
+        versao: 22,
         ano: estado.ano,
         jogosUsuario,
         rodadasUsuario,
@@ -9002,7 +9027,7 @@
     const base = typeof ehClubeBase === "function" && ehClubeBase(estado.clubeId);
     if (jogosUsuario === 0) {
       estado.rankingGlobalOutrasLigas = {
-        versao: 21, ano: estado.ano, jogosUsuario: 0, rodadasUsuario, jogadores: [],
+        versao: 22, ano: estado.ano, jogosUsuario: 0, rodadasUsuario, jogadores: [],
       };
       finalizarMedicao?.();
       return;
@@ -9093,7 +9118,7 @@
         `Fechando ${estado.ano}... rankings globais concluídos`,
       );
     estado.rankingGlobalOutrasLigas = {
-      versao: 21, ano: estado.ano, jogosUsuario, rodadasUsuario, jogadores,
+      versao: 22, ano: estado.ano, jogosUsuario, rodadasUsuario, jogadores,
     };
     finalizarMedicao?.();
   }
@@ -9228,7 +9253,7 @@
         }
       });
       estado.rankingGlobalOutrasLigas = {
-        versao: 21,
+        versao: 22,
         ano: estado.ano,
         jogosUsuario,
         modoRapido: modoRapidoAtivo(),
@@ -9328,7 +9353,7 @@
       jogadores.push(...distribuirRankingNpcRapido(clube, resumo));
     });
     estado.rankingGlobalOutrasLigas = {
-      versao: 21,
+      versao: 22,
       ano: estado.ano,
       jogosUsuario,
       modoRapido: modoRapidoAtivo(),
@@ -9500,7 +9525,7 @@
     if (
       competicao === "global" &&
       modoRapidoAtivo() &&
-      estado.premiosSimulacaoRapida?.versao === 7
+      estado.premiosSimulacaoRapida?.versao === 8
     ) {
       (estado.premiosSimulacaoRapida.candidatos || []).forEach(
         ({ jogador, estatisticas }) => {
@@ -9574,7 +9599,7 @@
       const idsCandidatosRapidos =
         competicao === "global" &&
         modoRapidoAtivo() &&
-        estado.premiosSimulacaoRapida?.versao === 7
+        estado.premiosSimulacaoRapida?.versao === 8
           ? (estado.premiosSimulacaoRapida.candidatos || [])
               .map(({ jogador }) => String(jogador?.id || ""))
               .filter(Boolean)
@@ -10431,7 +10456,7 @@
   function gerarCandidatosBolaDeOuroRapida() {
     const cache = estado.premiosSimulacaoRapida;
     if (
-      cache?.versao === 7 &&
+      cache?.versao === 8 &&
       cache.ano === estado.ano &&
       Array.isArray(cache.candidatos)
     ) {
@@ -10472,6 +10497,15 @@
           idade: Number(estado.ano) - Number(cadastro.anoNascimento),
           pesoRanking:
             calcularPesoRankingReal(cadastro, estado.ano) || 1,
+          fatorPico: Math.min(
+            1.5,
+            (typeof calcularFatorPicoJogador === "function"
+              ? calcularFatorPicoJogador(cadastro, estado.ano)
+              : 0) *
+              (typeof obterMultiplicadorTemporadaLendaria === "function"
+                ? obterMultiplicadorTemporadaLendaria(cadastro, estado.ano)
+                : 1),
+          ),
         },
         realEmLigaPrincipal: ligasPrincipais.has(clube.liga),
       });
@@ -10510,15 +10544,18 @@
       const reaisPrincipais = pool.filter((item) => item.realEmLigaPrincipal);
       const selecionarReal = reaisPrincipais.length && Math.random() < 0.7;
       const disponiveis = selecionarReal ? reaisPrincipais : pool;
-      const escolhido = disponiveis[
-        Math.floor(Math.random() * disponiveis.length)
-      ];
+      const escolhido = escolherComPesoRanking(
+        disponiveis,
+        (item) => Number(item.jogador.pesoRanking) || 1,
+        Math.random,
+      );
+      if (!escolhido) break;
       pool.splice(pool.indexOf(escolhido), 1);
       candidatos.push({ jogador: escolhido.jogador, estatisticas: null });
     }
 
     estado.premiosSimulacaoRapida = {
-      versao: 7,
+      versao: 8,
       ano: estado.ano,
       candidatos,
     };
@@ -10839,6 +10876,10 @@
         }
         const notaTitulosIndividuais =
           calcularNotaTitulosIndividuaisBolaDeOuro(titulosIndividuais);
+        const bonusPico = Math.min(
+          5,
+          Math.max(0, Number(jogador.fatorPico) || 0) * 4,
+        );
         const pontuacao =
           Math.min(
             100,
@@ -10846,6 +10887,7 @@
               notaColetiva * 0.15 +
               notaParticipacao * 0.1 +
               notaTitulosIndividuais * 0.1 +
+              bonusPico +
               (jogador.ehUsuario ? 2 : 0),
           );
         const campanhasComResultado = campanhas
@@ -15671,7 +15713,7 @@
     }
     const competicao = seletor?.value || "global";
     const cacheRankingGlobalValido =
-      estado.rankingGlobalOutrasLigas?.versao === 21 &&
+      estado.rankingGlobalOutrasLigas?.versao === 22 &&
       estado.rankingGlobalOutrasLigas?.ano === estado.ano &&
       !!estado.rankingGlobalOutrasLigas?.modoRapido === modoRapidoAtivo() &&
       estado.rankingGlobalOutrasLigas?.rodadasUsuario ===
