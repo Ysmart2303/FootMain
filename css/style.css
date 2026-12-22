@@ -3155,16 +3155,27 @@ html[data-theme="light"] .versao-app {
     position: absolute;
     right: 0;
     top: 50%;
+    display: grid;
+    width: 28px;
+    height: 28px;
+    place-items: center;
     transform: translateY(-50%);
-    font-size: 1rem;
+    border: 1px solid rgba(134, 239, 172, .38);
+    border-radius: 50%;
+    font-size: 0;
     color: #86efac;
     line-height: 1;
-    transition: transform .2s ease;
     pointer-events: none;
 }
 
-.secao-colapsavel[open] .seta {
-    transform: translateY(-50%) rotate(180deg);
+.secao-colapsavel .seta::before {
+    content: "+";
+    font-size: 1.15rem;
+    font-weight: 800;
+}
+
+.secao-colapsavel[open] .seta::before {
+    content: "−";
 }
 
 /* Espaço entre o summary e o conteúdo */
@@ -3181,7 +3192,10 @@ html[data-theme="light"] .versao-app {
 }
 
 /* Tema claro */
-html[data-theme="light"] .secao-colapsavel .seta { color: #15803d; }
+html[data-theme="light"] .secao-colapsavel .seta {
+    border-color: rgba(21, 128, 61, .38);
+    color: #15803d;
+}
 html[data-theme="light"] .secao-colapsavel > summary:focus-visible {
     outline-color: #15803d;
 }

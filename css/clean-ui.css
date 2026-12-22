@@ -44,7 +44,8 @@ main { gap: 30px; margin-top: 22px; }
   box-shadow: none;
 }
 #inicio { padding: 18px 22px 28px; gap: 22px; }
-#historico, #ranking { padding: 18px 22px 26px; border-top: 1px solid var(--clean-line); }
+#historico, #ranking { padding: 0 clamp(8px, 2vw, 22px); border: 0; }
+#historico { margin-top: -40px; }
 #historico h2, #ranking h2, #conquistas h2, #configuracoes h2 {
   margin-bottom: 20px;
   color: var(--clean-text);
@@ -170,7 +171,7 @@ html[data-theme="light"] .temporada-card:hover, html[data-theme="light"] .rankin
 @media (max-width: 700px) {
   main { margin-top: 10px; gap: 20px; padding: 0 10px 28px; }
   #inicio { padding: 10px 8px 20px; gap: 17px; }
-  #historico, #ranking { padding: 16px 8px 22px; }
+  #historico { margin-top: -30px; }
   #historico h2, #ranking h2, #conquistas h2, #configuracoes h2 { margin-bottom: 14px; }
   .temporada-card, .ranking-card { padding: 14px 2px; gap: 11px; }
   .temporada-header, .ranking-header { grid-template-columns: auto minmax(0, 1fr); gap: 10px; }
@@ -436,12 +437,35 @@ html[data-theme="light"] .historico-posicoes-carreira li { background: rgba(22, 
 
 /* Conquistas: resumo em faixa e conquistas em lista, mantendo o card só no conteúdo especial. */
 #conquistas {
-  padding: 18px 22px 22px;
+  padding: 0 clamp(8px, 2vw, 22px);
   border: 0;
-  border-top: 1px solid var(--clean-line);
   border-radius: 0;
   background: transparent;
   box-shadow: none;
+}
+.secao-colapsavel {
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid rgba(148, 163, 184, .22);
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(15, 23, 42, .95), rgba(20, 35, 54, .85));
+}
+.secao-colapsavel > summary {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  padding-right: 40px;
+}
+#historico > .secao-colapsavel > summary h2,
+#ranking > .secao-colapsavel > summary h2,
+#conquistas > .secao-colapsavel > summary h2 { margin: 0; }
+.secao-colapsavel[open] > summary {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--clean-line);
+}
+html[data-theme="light"] .secao-colapsavel {
+  border-color: rgba(67, 126, 83, .3);
+  background: #ecfdf5;
 }
 #conquistas > .secao-colapsavel > summary {
   display: flex;
@@ -452,7 +476,6 @@ html[data-theme="light"] .historico-posicoes-carreira li { background: rgba(22, 
   cursor: pointer;
 }
 #conquistas > .secao-colapsavel > summary::-webkit-details-marker { display: none; }
-#conquistas > .secao-colapsavel > summary h2 { margin: 0; }
 #conquistas .conteudo-colapsavel { padding-top: 13px; }
 .conquistas-intro { color: var(--clean-muted); font-size: .86rem; }
 .conquistas-resumo {
@@ -563,7 +586,7 @@ html[data-theme="light"] .conquista-card.desbloqueada { background: linear-gradi
   .jja-botoes { gap: 7px; }
   .jja-botoes button { flex-basis: 145px; padding: 10px 9px; font-size: .82rem; }
   .jja-proximo { padding: 15px 11px; }
-  #conquistas { padding: 16px 8px 20px; }
+  .secao-colapsavel { padding: 15px; }
   .conquistas-resumo > div { padding: 10px 5px; }
   .conquistas-resumo span { font-size: .65rem; }
   .conquistas-resumo strong { font-size: 1.18rem; }
@@ -571,6 +594,11 @@ html[data-theme="light"] .conquista-card.desbloqueada { background: linear-gradi
   .conquistas-bloco { padding-top: 12px; }
   .filtro-conquistas { display: grid; grid-template-columns: auto minmax(0, 1fr); }
   .filtro-conquistas select { width: 100%; min-width: 0; }
+}
+
+@media (max-width: 600px) {
+  #historico, #ranking, #conquistas { padding-inline: 2px; }
+  #historico { margin-top: -26px; }
 }
 
 @media (max-width: 380px) {
