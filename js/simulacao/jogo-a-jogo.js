@@ -11676,6 +11676,7 @@
       estado.eventos.push({
         tipo: "hat-trick",
         jogo: estado.estatisticas.jogos,
+        selecao: pelaSelecao,
       });
     }
 
@@ -12467,6 +12468,7 @@
       estado.eventos.push({
         tipo: "hat-trick",
         jogo: estado.estatisticas.jogos,
+        selecao: pelaSelecao,
       });
     if (amarelo)
       estado.eventos.push({
@@ -17318,6 +17320,12 @@
     campo.dataset.modoPosicao = "profissional";
     campo.dataset.formacao = String(formacao?.nome || "").trim();
     campo.setAttribute("aria-label", `Campo de futebol, formação ${formacao?.nome || "4-3-3"}`);
+    if (modo === "escolher") {
+      const texto = $("posicao-selecionada");
+      if (texto) {
+        texto.textContent = `${contexto === "clube" ? "Clube" : "Seleção"}: ${posicaoAtual} · ${POSICOES_CAMPO?.[posicaoAtual]?.nome || posicaoAtual}`;
+      }
+    }
   }
 
   function posicaoPreferidaCarreira(carreira) {
@@ -17425,7 +17433,7 @@
 
     const renderSecundarios = () => {
       const nomes = modoPosicaoProfissional === "escolher"
-        ? [["clube", "Time"], ["selecao", "Seleção"]]
+        ? [["clube", "Clube"], ["selecao", "Seleção"]]
         : [["clube", "Clube"], ["selecao", "Seleção"]];
       secundarios.innerHTML = nomes.map(([valor, texto]) =>
         `<button type="button" class="${contextoPosicaoProfissional === valor ? "is-active" : ""}" data-contexto-posicao="${valor}" aria-pressed="${contextoPosicaoProfissional === valor}">${texto}</button>`,
@@ -17474,8 +17482,12 @@
         let jogador = null;
         if (contextoPosicaoProfissional === "clube") {
           const elenco = estado.elencosLiga?.[estado.clubeId] || [];
-          const formacao = obterEscalacaoTatica(elenco, estado.clubeId).formacao;
-          jogador = obterEscalacaoTatica(elenco, estado.clubeId).escalacao.find((vaga) => vaga.posicaoTatica === titulo.dataset.titularPosicao)?.jogador;
+          const jogadorId = String(titulo.dataset.titularId || "");
+          jogador = jogadorId
+            ? obterEscalacaoTatica(elenco, estado.clubeId).escalacao.find(
+                (vaga) => String(vaga.jogador?.id || "") === jogadorId,
+              )?.jogador || null
+            : null;
         } else {
           const selecao = (typeof SELECOES !== "undefined" ? SELECOES : []).find((item) => item.id === estado.nacionalidade);
           if (selecao) {
@@ -17490,8 +17502,10 @@
               pesoRanking: Math.max(1, Number(estado.overall) / 10),
               usuario: true,
             });
-            jogador = elenco.find((item) => String(item.posicao).toUpperCase() === titulo.dataset.titularPosicao) ||
-              elenco[POSICOES_ELENCO_LIGA.indexOf(titulo.dataset.titularPosicao)];
+            const jogadorId = String(titulo.dataset.titularId || "");
+            jogador = jogadorId
+              ? elenco.find((item) => String(item.id) === jogadorId) || null
+              : null;
           }
         }
         abrirModalTitularPosicao(
@@ -17565,17 +17579,21 @@
             ? 18
             : idadeProximaTemporada || estado?.idade || 18;
       $("idade-limite").value = Math.min(50, Number(carreira.idadeLimite) || 40);
-      const posicao =
-        estado?.posicao ||
-        carreira.ultimaPosicaoEscolhida ||
-        carreira.posicaoDetalhe;
-      const radio = document.querySelector(`input[name="posicao"]#${posicao}`);
-      if (radio) {
-        radio.checked = true;
-        radio.dispatchEvent(new Event("change", { bubbles: true }));
-      }
       $("nacionalidade").value =
         estado?.nacionalidade || carreira.nacionalidade || "";
+    }
+    const posicao =
+      estado?.posicao ||
+      carreira.ultimaPosicaoEscolhida ||
+      carreira.posicaoDetalhe ||
+      carreira.posicaoAtual ||
+      carreira.posicaoClube;
+    const radio = POSICOES_CAMPO[posicao]
+      ? document.querySelector(`input[name="posicao"]#${posicao}`)
+      : null;
+    if (radio) {
+      radio.checked = true;
+      radio.dispatchEvent(new Event("change", { bubbles: true }));
     }
     const jogadorRealInicial =
       carreira.realPlayer && typeof carreira.realPlayer === "object"

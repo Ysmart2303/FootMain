@@ -2442,6 +2442,19 @@ html[data-theme="light"] .config-toggle-trilho { background: rgba(100, 116, 139,
     color: #bbf7d0;
 }
 
+html[data-theme="light"] .notificacao-config[data-tipo="ok"],
+html[data-theme="light"] .notificacao-config[data-tipo="info"] {
+    background: #dcfce7;
+    border-color: #86efac;
+    color: #14532d;
+}
+
+html[data-theme="light"] .notificacao-config[data-tipo="erro"] {
+    background: #fee2e2;
+    border-color: #fca5a5;
+    color: #991b1b;
+}
+
 @media (max-width: 600px) {
     .config-campos { grid-template-columns: 1fr; }
     .config-acoes { flex-direction: column; }
@@ -5241,6 +5254,14 @@ html[data-theme="light"] .mercado-resultados > div {
 .jja-botoes button:disabled { opacity: .42; cursor: not-allowed; }
 .jja-status { padding: 11px 13px; border-radius: 9px; background: rgba(34, 197, 94, .1); color: #bbf7d0; line-height: 1.45; }
 .jja-status.erro { background: rgba(239, 68, 68, .12); color: #fecaca; }
+html[data-theme="light"] .jja-status {
+    background: #dcfce7;
+    color: #14532d;
+}
+html[data-theme="light"] .jja-status.erro {
+    background: #fee2e2;
+    color: #991b1b;
+}
 .jja-proximo { margin: 16px 0; padding: 18px; border: 1px solid #334155; border-radius: 14px; background: radial-gradient(ellipse at top, rgba(34, 197, 94, .13), transparent 65%), #0b1220; }
 .jja-proximo-topo { display: flex; justify-content: space-between; gap: 10px; color: #86efac; font-size: .76rem; font-weight: 800; text-transform: uppercase; }
 .jja-proximo-topo > * { min-width: 0; overflow-wrap: anywhere; }

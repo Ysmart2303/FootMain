@@ -352,6 +352,9 @@ header {
   border-top: 1px solid var(--clean-line);
   background: transparent;
 }
+@media (max-width: 760px) {
+  .mobile-setup #posi { margin-top: 16px; }
+}
 .mobile-setup #posi h3 { margin-bottom: 4px; color: var(--clean-text); font-size: .98rem; }
 .mobile-setup .campo-instrucao,
 .mobile-setup .posicao-selecionada { color: var(--clean-muted); font-size: .82rem; }
@@ -673,9 +676,27 @@ html[data-theme="light"] .conquista-card.desbloqueada { background: linear-gradi
 @media (max-width: 600px) {
   #historico, #ranking, #conquistas { padding-inline: 2px; }
   #historico { margin-top: -26px; }
-  #lista-temporadas .temporada-header { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  #lista-temporadas .temporada-badges { grid-column: 1; align-items: flex-start; }
-  #lista-temporadas .temporada-badges-linha { justify-content: flex-start; }
+  #lista-temporadas .temporada-header {
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.3fr);
+    gap: clamp(6px, 2vw, 10px);
+  }
+  #lista-temporadas .temporada-identificacao { gap: clamp(6px, 2vw, 10px); }
+  #lista-temporadas .temporada-ano {
+    min-width: clamp(52px, 16vw, 68px);
+    padding: clamp(5px, 1.5vw, 7px) clamp(6px, 2vw, 10px);
+  }
+  #lista-temporadas .temporada-ano strong { font-size: clamp(1rem, 5vw, 1.3rem); }
+  #lista-temporadas .temporada-nome { font-size: clamp(.85rem, 3.5vw, 1rem); }
+  #lista-temporadas .temporada-idade { font-size: clamp(.7rem, 2.8vw, .85rem); }
+  #lista-temporadas .temporada-badges { grid-column: 2; align-items: flex-end; }
+  #lista-temporadas .temporada-badges-linha {
+    justify-content: flex-end;
+    gap: clamp(3px, 1vw, 6px);
+  }
+  #lista-temporadas .temporada-badges-linha .badge {
+    padding: clamp(3px, 1vw, 4px) clamp(5px, 1.6vw, 8px);
+    font-size: clamp(.58rem, 2.4vw, .68rem);
+  }
   #lista-temporadas .titulos-grupo + .titulos-grupo {
     padding: 12px 0 0;
     border-top: 1px solid var(--clean-line);

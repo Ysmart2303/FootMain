@@ -2305,6 +2305,7 @@ function normalizarEventosTemporada(eventos) {
     .filter((evento) => evento && tiposValidos.has(evento.tipo))
     .map((evento) => ({
       tipo: evento.tipo,
+      selecao: evento.selecao === true,
       jogo:
         Number(evento.jogo) === 0
           ? 0
@@ -5742,6 +5743,7 @@ function renderHistorico() {
       );
       const premios = contarPremios(temporada);
       const hatTricks = contarHatTricks([temporada]);
+      const hatTricksPorOrigem = contarHatTricksPorOrigem([temporada]);
       const clube = obterClubeParaExibicao(temporada.clube);
 
       return `
@@ -5798,7 +5800,14 @@ function renderHistorico() {
                       </div>
                   </div>
                   <div class="temporada-stats temporada-stats--secundaria">
-                      <div class="stat-card"><span class="stat-label">Hat-tricks</span><strong class="stat-value">${hatTricks}</strong></div>
+                      <div class="stat-card stat-card--split">
+                          <span class="stat-label">Hat-tricks</span>
+                          <strong class="stat-value">${hatTricks}</strong>
+                          <div class="stat-sub">
+                              <span class="stat-sub-item stat-sub-item--clube">🏟️ ${hatTricksPorOrigem.clube}</span>
+                              <span class="stat-sub-item stat-sub-item--selecao${hatTricksPorOrigem.selecao === 0 ? " stat-sub-item--vazio" : ""}">🌍 ${hatTricksPorOrigem.selecao}</span>
+                          </div>
+                      </div>
                       <div class="stat-card"><span class="stat-label">MOTM</span><strong class="stat-value">${Number(temporada.motm) || 0}</strong></div>
                       <div class="stat-card"><span class="stat-label">Dribles completos</span><strong class="stat-value">${Number(temporada.driblesCompletos) || 0}</strong></div>
                       <div class="stat-card"><span class="stat-label">Desarmes</span><strong class="stat-value">${Number(temporada.desarmes) || 0}</strong></div>
@@ -6011,6 +6020,20 @@ function contarHatTricks(temporadas) {
       (temporada.eventos || []).filter((evento) => evento.tipo === "hat-trick")
         .length,
     0,
+  );
+}
+
+function contarHatTricksPorOrigem(temporadas) {
+  return temporadas.reduce(
+    (totais, temporada) => {
+      (temporada.eventos || [])
+        .filter((evento) => evento.tipo === "hat-trick")
+        .forEach((evento) => {
+          totais[evento.selecao === true ? "selecao" : "clube"]++;
+        });
+      return totais;
+    },
+    { clube: 0, selecao: 0 },
   );
 }
 
@@ -11000,7 +11023,9 @@ document.addEventListener("DOMContentLoaded", () => {
     "posicao-selecionada",
   );
   const atualizarPosicaoSelecionada = () => {
-    const selecionada = document.querySelector('input[name="posicao"]:checked');
+    const selecionada = document.querySelector(
+      'input[name="posicao"]:checked, input[name^="posicao-profissional-"]:checked',
+    );
     const carreira = obterCarreiraAtual();
     const temporadas = obterHistoricoDaCarreira(carreira.nome, {
       nome: POSICOES_CAMPO[carreira.posicaoAtual || carreira.posicaoDetalhe]?.nome ||
@@ -11009,12 +11034,25 @@ document.addEventListener("DOMContentLoaded", () => {
     const posicaoAtual = normalizarPosicaoDetalhada(
       carreira.posicaoAtual || carreira.posicaoDetalhe || carreira.posicao,
     );
-    const posicaoEscolhida = selecionada?.id?.toUpperCase();
+    const posicaoEscolhida = String(
+      selecionada?.value || selecionada?.id || "",
+    ).toUpperCase();
+    const posicaoExibida =
+      posicaoEscolhida ||
+      posicaoAtual ||
+      normalizarPosicaoDetalhada(
+        carreira.posicaoClube || carreira.ultimaPosicaoEscolhida,
+      );
     if (posicaoSelecionadaTexto) {
-      if (!selecionada || !POSICOES_CAMPO[selecionada.id]) {
+      if (selecionada?.name.startsWith("posicao-profissional-")) {
+        const contexto = selecionada.name.endsWith("-selecao")
+          ? "Seleção"
+          : "Clube";
+        posicaoSelecionadaTexto.textContent = `${contexto}: ${posicaoEscolhida} · ${POSICOES_CAMPO[posicaoEscolhida]?.nome || posicaoEscolhida}`;
+      } else if (!posicaoExibida || !POSICOES_CAMPO[posicaoExibida]) {
         posicaoSelecionadaTexto.textContent = "Nenhuma posição selecionada";
-      } else if (!temporadas.length || posicaoAtual === posicaoEscolhida) {
-        posicaoSelecionadaTexto.textContent = `${selecionada.id} · ${POSICOES_CAMPO[selecionada.id].nome}`;
+      } else if (!selecionada || !temporadas.length || posicaoAtual === posicaoEscolhida) {
+        posicaoSelecionadaTexto.textContent = `${posicaoExibida} · ${POSICOES_CAMPO[posicaoExibida].nome}`;
       } else if (
         posicaoCompativel(carreira, posicaoAtual, posicaoEscolhida, temporadas)
       ) {
