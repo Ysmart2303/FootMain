@@ -1629,12 +1629,14 @@ function sortearClubes(
   clubeExcluir = "",
   clubeAlvo = "",
   historico = [],
+  clubesFavoritos = [],
 ) {
   return sortearClubesParaCarreira(
     quantidade,
     clubeExcluir,
     clubeAlvo,
     historico,
+    clubesFavoritos,
   );
 }
 
@@ -2217,6 +2219,22 @@ function validarTemporada(temporada) {
     base,
     campeaoCopinha: !!temporada.campeaoCopinha,
     rankingLiga: validarRankingLiga(temporada.rankingLiga),
+    posicaoBolaDeOuro: Math.max(
+      0,
+      Math.floor(Number(temporada.posicaoBolaDeOuro) || 0),
+    ),
+    posicaoChuteiraDeOuro: Math.max(
+      0,
+      Math.floor(Number(temporada.posicaoChuteiraDeOuro) || 0),
+    ),
+    posicaoArtilharia: Math.max(
+      0,
+      Math.floor(Number(temporada.posicaoArtilharia) || 0),
+    ),
+    posicaoAssistencias: Math.max(
+      0,
+      Math.floor(Number(temporada.posicaoAssistencias) || 0),
+    ),
     competicoesQualificadas,
     eventos,
     lesaoGrave: !!temporada.lesaoGrave,
@@ -2605,6 +2623,7 @@ function obterCarreiraAtual() {
     rescisaoPeloClube: false,
     saldo: 0,
     patrimonio: normalizarPatrimonioCarreira(null),
+    empresario: normalizarEmpresarioCarreira(null),
     ofertasExtras: 0,
     reputacaoGeral: 0,
     clubeQualificado: "",
@@ -2754,6 +2773,7 @@ function obterCarreiraAtual() {
         ? Math.max(0, Math.floor(Number(carreira.saldo)))
         : 0,
       patrimonio: normalizarPatrimonioCarreira(carreira.patrimonio),
+      empresario: normalizarEmpresarioCarreira(carreira.empresario),
       treinoFocado:
         typeof carreira.treinoFocado === "string" ? carreira.treinoFocado : "",
       ofertasExtras: Math.max(
@@ -2882,6 +2902,7 @@ function salvarCarreiraAtual(carreira) {
         ? Math.max(0, Math.floor(Number(carreiraAtual.saldo)))
         : 0,
       patrimonio: normalizarPatrimonioCarreira(carreiraAtual.patrimonio),
+      empresario: normalizarEmpresarioCarreira(carreiraAtual.empresario),
       ofertasExtras: Math.max(
         0,
         Math.min(5, Math.floor(Number(carreiraAtual.ofertasExtras) || 0)),
@@ -3057,7 +3078,11 @@ async function confirmarAcao(mensagem, titulo = "Confirmar ação") {
   });
 }
 
-async function escolherAcaoContrato(clube, temporadasRestantes) {
+async function escolherAcaoContrato(
+  clube,
+  temporadasRestantes,
+  mensagemExtra = "",
+) {
   await aguardarCarregamentosFootMain();
   return new Promise((resolve) => {
     const overlay = document.getElementById("modal-confirmacao");
@@ -3087,7 +3112,7 @@ async function escolherAcaoContrato(clube, temporadasRestantes) {
       titulo: tituloEl.textContent,
       mensagem: mensagemEl.textContent,
       manter: btnManter.textContent,
-      transferencias: btnTransferencias.textContent,
+      transferencias: btnTransferencias.innerHTML,
       classeManter: btnManter.className,
       classeTransferencias: btnTransferencias.className,
       icone: icone?.textContent,
@@ -3104,7 +3129,7 @@ async function escolherAcaoContrato(clube, temporadasRestantes) {
       tituloEl.textContent = estadoAnterior.titulo;
       mensagemEl.textContent = estadoAnterior.mensagem;
       btnManter.textContent = estadoAnterior.manter;
-      btnTransferencias.textContent = estadoAnterior.transferencias;
+      btnTransferencias.innerHTML = estadoAnterior.transferencias;
       btnManter.className = estadoAnterior.classeManter;
       btnTransferencias.className = estadoAnterior.classeTransferencias;
       caixa.className = estadoAnterior.classeCaixa;
@@ -3125,9 +3150,10 @@ async function escolherAcaoContrato(clube, temporadasRestantes) {
     };
 
     tituloEl.textContent = "Contrato ativo";
-    mensagemEl.textContent = `Você ainda tem contrato com ${obterClube(clube)?.nome || "seu clube atual"} por ${temporadasRestantes} ${temporadasRestantes === 1 ? "temporada" : "temporadas"}.`;
+    mensagemEl.textContent = `Você ainda tem contrato com ${obterClube(clube)?.nome || "seu clube atual"} por ${temporadasRestantes} ${temporadasRestantes === 1 ? "temporada" : "temporadas"}.${mensagemExtra ? ` ${mensagemExtra}` : ""}`;
     btnManter.textContent = "Gerar nova temporada";
-    btnTransferencias.textContent = "Janela de transferências";
+    const propostasPrevistas = preverPropostasJanela(obterCarreiraAtual());
+    btnTransferencias.innerHTML = `Janela de transferências <span class="modal-btn__propostas">${propostasPrevistas} ${propostasPrevistas === 1 ? "proposta" : "propostas"}</span>`;
     btnManter.className = "modal-btn modal-btn--decisao modal-btn--continuar";
     btnTransferencias.className =
       "modal-btn modal-btn--decisao modal-btn--transferencias";
@@ -6652,14 +6678,6 @@ const SERVICOS_PATRIMONIO = [
     percentualCusto: 0.3,
   },
   {
-    id: "empresario",
-    nome: "Empresário",
-    sigla: "EM",
-    descricao:
-      "+15% no salário e uma oferta extra de clube na próxima janela.",
-    percentualCusto: 0.35,
-  },
-  {
     id: "midia",
     nome: "Assessoria de mídia",
     sigla: "MD",
@@ -6691,6 +6709,285 @@ function normalizarPatrimonioCarreira(patrimonio) {
 
 function servicoPatrimonioAtivo(carreira, servicoId) {
   return !!carreira?.patrimonio?.[servicoId];
+}
+
+const EMPRESARIOS = [
+  {
+    id: "tiago-rocha",
+    nome: "Tiago Rocha",
+    nivel: 1,
+    estilo: "ambicioso",
+    clubeAlvo: "real-betis",
+    clubesPreferenciais: [
+      "real-betis",
+      "sevilla",
+      "valencia",
+      "villarreal",
+      "athletic-bilbao",
+    ],
+    bonusSalarial: 0.06,
+    percentualCusto: 0.18,
+    descricao:
+      "Abre portas em clubes de prestígio intermediário e procura um novo destino a cada temporada, com contratos curtos.",
+  },
+  {
+    id: "helena-costa",
+    nome: "Helena Costa",
+    nivel: 1,
+    estilo: "estavel",
+    clubeAlvo: "real-betis",
+    clubesPreferenciais: [
+      "real-betis",
+      "sevilla",
+      "valencia",
+      "real-sociedad",
+      "osasuna",
+    ],
+    bonusSalarial: 0.08,
+    percentualCusto: 0.2,
+    descricao:
+      "Prioriza estabilidade e contratos longos, com negociações cautelosas para construir carreira no mesmo clube.",
+  },
+  {
+    id: "diego-ferraz",
+    nome: "Diego Ferraz",
+    nivel: 2,
+    estilo: "ambicioso",
+    clubeAlvo: "atletico-madrid",
+    clubesPreferenciais: [
+      "atletico-madrid",
+      "juventus",
+      "borussia-dortmund",
+      "inter",
+      "napoli",
+    ],
+    bonusSalarial: 0.1,
+    percentualCusto: 0.26,
+    descricao:
+      "Tem contato com grandes clubes europeus e busca movimentos frequentes para acelerar o salto de carreira.",
+  },
+  {
+    id: "marta-albuquerque",
+    nome: "Marta Albuquerque",
+    nivel: 2,
+    estilo: "estavel",
+    clubeAlvo: "atletico-madrid",
+    clubesPreferenciais: [
+      "atletico-madrid",
+      "inter",
+      "juventus",
+      "benfica",
+      "liverpool",
+    ],
+    bonusSalarial: 0.12,
+    percentualCusto: 0.28,
+    descricao:
+      "Negocia contratos longos em clubes de elite, trocando de time só quando o projeto realmente compensa.",
+  },
+  {
+    id: "vitor-nogueira",
+    nome: "Vitor Nogueira",
+    nivel: 3,
+    estilo: "ambicioso",
+    clubeAlvo: "real-madrid",
+    clubesPreferenciais: [
+      "real-madrid",
+      "manchester-city",
+      "barcelona",
+      "bayern-munich",
+      "paris-saint-germain",
+    ],
+    bonusSalarial: 0.15,
+    percentualCusto: 0.35,
+    descricao:
+      "Agente de elite: consegue propostas dos maiores clubes do mundo e renova o vento de transferência todo ano.",
+  },
+  {
+    id: "claudia-valente",
+    nome: "Cláudia Valente",
+    nivel: 3,
+    estilo: "estavel",
+    clubeAlvo: "real-madrid",
+    clubesPreferenciais: [
+      "real-madrid",
+      "manchester-city",
+      "bayern-munich",
+      "barcelona",
+      "liverpool",
+    ],
+    bonusSalarial: 0.17,
+    percentualCusto: 0.38,
+    descricao:
+      "Representa gigantes com contratos prolongados, priorizando valorização salarial e continuidade esportiva.",
+  },
+];
+
+const COMPETICOES_DESTAQUE = new Set([
+  "Champions League",
+  "Libertadores",
+  "Copa do Mundo",
+  "Copa do Mundo de Clubes",
+  "Intercontinental",
+  "Eurocopa",
+  "Copa América",
+  "Olimpíadas",
+  "Europa League",
+  "Copa Sul-Americana",
+  "Premier League",
+  "La Liga",
+  "Serie A",
+  "Bundesliga",
+  "Ligue 1",
+  "Brasileirão",
+  "Série A Br",
+  "Série A Argentina",
+  "Primeira Liga",
+  "Eredivisie",
+  "Liga MX",
+  "MLS Cup",
+  "Saudi Pro League",
+]);
+
+function obterEmpresario(id) {
+  return EMPRESARIOS.find((agente) => agente.id === id) || null;
+}
+
+function normalizarEmpresarioCarreira(dados) {
+  const registro = dados && typeof dados === "object" ? dados : {};
+  const agente = obterEmpresario(registro.id);
+  if (!agente) {
+    return { id: "", temporadasRestantes: 0, vencido: false, clubeSugerido: "" };
+  }
+  const restantes = Math.max(
+    0,
+    Math.min(5, Math.floor(Number(registro.temporadasRestantes) || 0)),
+  );
+  return {
+    id: agente.id,
+    temporadasRestantes: restantes,
+    vencido: !!registro.vencido || restantes === 0,
+    clubeSugerido: obterClube(registro.clubeSugerido)?.id || agente.clubeAlvo,
+  };
+}
+
+function obterEmpresarioContratado(carreira) {
+  const contrato = normalizarEmpresarioCarreira(carreira?.empresario);
+  if (!contrato.id) return null;
+  return { ...obterEmpresario(contrato.id), contrato };
+}
+
+function custoAnualEmpresario(agente, carreira) {
+  const percentual = Math.max(0, Number(agente?.percentualCusto) || 0.2);
+  const base = Math.max(300000, Number(carreira?.salarioAtual) || 0);
+  return Math.max(50000, Math.round((base * percentual) / 10000) * 10000);
+}
+
+function rotuloEstiloEmpresario(estilo) {
+  return estilo === "ambicioso" ? "Ambicioso" : "Estável";
+}
+
+function sortearClubeSugeridoEmpresario(agente, clubeAtual = "") {
+  if (!agente) return "";
+  if (agente.estilo !== "ambicioso") return agente.clubeAlvo;
+  const candidatos = (agente.clubesPreferenciais || []).filter(
+    (id) => id !== clubeAtual,
+  );
+  const lista = candidatos.length
+    ? candidatos
+    : agente.clubesPreferenciais || [agente.clubeAlvo];
+  return lista[Math.floor(Math.random() * lista.length)] || agente.clubeAlvo;
+}
+
+function avaliarDestaqueTemporada(temporada) {
+  if (!temporada || temporada.base) {
+    return { temDestaque: false, motivos: [] };
+  }
+  const motivos = [];
+  const posicoes = [
+    ["posicaoBolaDeOuro", "na Bola de Ouro"],
+    ["posicaoChuteiraDeOuro", "na Chuteira de Ouro"],
+    ["posicaoArtilharia", "na artilharia"],
+    ["posicaoAssistencias", "nas assistências"],
+  ];
+  posicoes.forEach(([chave, nome]) => {
+    const posicao = Number(temporada[chave]) || 0;
+    if (posicao > 0 && posicao <= 3) {
+      motivos.push(`${posicao}º lugar ${nome}`);
+    }
+  });
+
+  const individuais = Array.isArray(temporada.trofeusIndividuais)
+    ? temporada.trofeusIndividuais
+    : [];
+  const destaqueIndividual = individuais.find(
+    (titulo) =>
+      /^(Melhor da |Artilheiro da |Melhor Jovem da )/.test(titulo) ||
+      [
+        "Bola de Ouro",
+        "Chuteira de Ouro",
+        "Golden Boy",
+        "MVP do Clube",
+        "Rei da América",
+        "Puskás",
+        "Defender of the Year",
+        "GoalKeeper of the year",
+        "Luva de Ouro",
+      ].includes(titulo),
+  );
+  if (destaqueIndividual) {
+    motivos.push(`Destaque individual: ${destaqueIndividual}`);
+  }
+
+  const coletivos = Array.isArray(temporada.trofeusColetivos)
+    ? temporada.trofeusColetivos
+    : [];
+  const tituloImportante = coletivos.find(
+    (titulo) =>
+      COMPETICOES_DESTAQUE.has(titulo) || ehTituloCompeticaoContinental(titulo),
+  );
+  if (tituloImportante) {
+    motivos.push(`Título em competição importante: ${tituloImportante}`);
+  }
+
+  const overall = Number(temporada.overall) || 0;
+  const jogos = Number(temporada.jogosClube ?? temporada.jogos) || 0;
+  const participacoes =
+    (Number(temporada.golsClube ?? temporada.gols) || 0) +
+    (Number(temporada.assistenciasClube ?? temporada.assistencias) || 0);
+  const producao = jogos > 0 ? participacoes / jogos : 0;
+  if (
+    (overall >= 85 && jogos >= 15 && producao >= 0.5) ||
+    (overall >= 88 && jogos >= 20)
+  ) {
+    motivos.push("Temporada de alto nível");
+  }
+
+  return { temDestaque: motivos.length > 0, motivos: motivos.slice(0, 3) };
+}
+
+function calcularQuantidadeOfertasPropostas(destaque, agente) {
+  if (!destaque?.temDestaque) return 0;
+  let quantidade = Math.min(3, destaque.motivos.length);
+  if (agente) {
+    quantidade =
+      agente.estilo === "ambicioso"
+        ? Math.min(3, quantidade + 1)
+        : Math.max(1, quantidade - 1);
+  }
+  return Math.min(3, Math.max(0, quantidade));
+}
+
+function preverPropostasJanela(carreiraAtual) {
+  const historico = obterHistoricoDaCarreira(carreiraAtual?.nome, {
+    nome: carreiraAtual?.posicao,
+  });
+  const ultima = historico[historico.length - 1] || null;
+  const contrato = obterEmpresarioContratado(carreiraAtual || {});
+  const agente = contrato && !contrato.contrato.vencido ? contrato : null;
+  return calcularQuantidadeOfertasPropostas(
+    avaliarDestaqueTemporada(ultima),
+    agente,
+  );
 }
 
 function gerarRadarAtributos(atributos, anteriores = null) {
@@ -8299,8 +8596,15 @@ function criarOfertaContrato(
   idadeLimite,
   temporadaAnterior = null,
   historico = [],
+  estiloEmpresario = "",
 ) {
-  const anosContrato = obterDuracaoContrato(idade, idadeLimite);
+  const limiteDuracao = obterLimiteDuracaoContrato(idade, idadeLimite);
+  let anosContrato = obterDuracaoContrato(idade, idadeLimite);
+  if (estiloEmpresario === "ambicioso") {
+    anosContrato = Math.min(anosContrato, 2, limiteDuracao);
+  } else if (estiloEmpresario === "estavel") {
+    anosContrato = Math.max(anosContrato, Math.min(4, limiteDuracao));
+  }
   const overall = Number(temporadaAnterior?.overall) || 50;
   const reputacao = temporadaAnterior
     ? calcularReputacao(
@@ -8796,18 +9100,53 @@ async function escolherContratoParaTemporada(
     carreiraAtual.salarioAtual = Number(ultimaTemporada.salario) || 0;
   }
 
-  const quantidadeOfertas =
-    3 + Math.min(1, Math.max(0, Number(carreiraAtual.ofertasExtras) || 0));
-  const clubesOfertados = temporadaInicial
+  const contratoEmpresario = obterEmpresarioContratado(carreiraAtual);
+  const agenteAtivo =
+    contratoEmpresario && !contratoEmpresario.contrato.vencido
+      ? contratoEmpresario
+      : null;
+  const destaque = temporadaInicial
+    ? { temDestaque: false, motivos: [] }
+    : avaliarDestaqueTemporada(ultimaTemporada);
+  const quantidadeOfertas = temporadaInicial
+    ? 3
+    : calcularQuantidadeOfertasPropostas(destaque, agenteAtivo);
+  const clubesFavoritos = agenteAtivo
+    ? [
+        ...(agenteAtivo.estilo === "ambicioso" &&
+        carreiraAtual.empresario?.clubeSugerido
+          ? [carreiraAtual.empresario.clubeSugerido]
+          : []),
+        ...(agenteAtivo.clubesPreferenciais || []),
+      ]
+    : [];
+  let clubesOfertados = temporadaInicial
     ? sortearClubesParaCarreira(quantidadeOfertas, "", carreiraAtual.clubeAlvo, [])
     : sortearClubes(
         quantidadeOfertas,
         clubeAtual,
         carreiraAtual.clubeAlvo,
         historicoCarreira,
+        clubesFavoritos,
       );
-  // O modo jogo a jogo pode acrescentar o clube escolhido como preferência,
-  // sem perder as três ofertas aleatórias da carreira clássica.
+  const clubeDoEmpresario =
+    agenteAtivo && quantidadeOfertas > 0
+      ? obterClube(
+          agenteAtivo.estilo === "ambicioso"
+            ? carreiraAtual.empresario?.clubeSugerido || agenteAtivo.clubeAlvo
+            : agenteAtivo.clubeAlvo,
+        )
+      : null;
+  if (
+    clubeDoEmpresario &&
+    clubeDoEmpresario.id !== clubeAtual &&
+    !clubesOfertados.some((clube) => clube.id === clubeDoEmpresario.id)
+  ) {
+    clubesOfertados = [
+      clubeDoEmpresario,
+      ...clubesOfertados.filter((clube) => clube.id !== clubeDoEmpresario.id),
+    ].slice(0, quantidadeOfertas);
+  }
   const clubePrincipalBase = CLUBES_BASE.find(
     (clube) => clube.id === carreiraAtual.baseClube,
   )?.clubePrincipal;
@@ -8822,15 +9161,40 @@ async function escolherContratoParaTemporada(
     const preferido = obterClube(clubePreferido);
     if (preferido) clubesOfertados.push(preferido);
   }
-  const ofertas = clubesOfertados.map((clube) =>
-    criarOfertaContrato(
+  const ofertas = clubesOfertados.map((clube) => {
+    const oferta = criarOfertaContrato(
       clube,
       idade,
       idadeLimite,
       ultimaTemporada,
       historicoCarreira,
-    ),
-  );
+      agenteAtivo?.estilo || "",
+    );
+    if (
+      agenteAtivo &&
+      (clube.id === clubeDoEmpresario?.id ||
+        (agenteAtivo.clubesPreferenciais || []).includes(clube.id))
+    ) {
+      oferta.detalheContrato += ` · via ${agenteAtivo.nome} (Nível ${agenteAtivo.nivel})`;
+    }
+    return oferta;
+  });
+
+  let prefixoMensagem = "";
+  if (!temporadaInicial) {
+    const quantidade = ofertas.length;
+    const textoPropostas = `${quantidade} ${quantidade === 1 ? "proposta" : "propostas"}`;
+    if (destaque.temDestaque) {
+      const motivos = destaque.motivos.slice(0, 2).join(", ");
+      const extras = destaque.motivos.length > 2 ? ` (+${destaque.motivos.length - 2})` : "";
+      prefixoMensagem = `Destaque: ${motivos}${extras} · ${textoPropostas}.`;
+    } else {
+      prefixoMensagem = `Sem destaque na temporada · ${textoPropostas}.`;
+    }
+    if (agenteAtivo) {
+      prefixoMensagem += ` Agente: ${agenteAtivo.nome} (N${agenteAtivo.nivel}).`;
+    }
+  }
 
   let opcoes;
   let mensagem;
@@ -8866,9 +9230,11 @@ async function escolherContratoParaTemporada(
         detalheContrato: `${oferta.detalheContrato}${semRompimentos ? " · sem rompimentos disponíveis" : " · custa 1 rompimento"}`,
       })),
     ];
-    mensagem = semRompimentos
-      ? `Você ainda tem contrato por ${carreiraAtual.anosContratoRestantes} ${carreiraAtual.anosContratoRestantes === 1 ? "temporada" : "temporadas"} e não possui rompimentos disponíveis. As outras ofertas não podem ser aceitas.`
-      : `Você tem ${rompimentosRestantes} ${rompimentosRestantes === 1 ? "rompimento disponível" : "rompimentos disponíveis"}. Mudar antes do vencimento consome 1.`;
+    mensagem = `${prefixoMensagem} ${
+      semRompimentos
+        ? "Sem rompimentos: apenas permanência."
+        : `${rompimentosRestantes} ${rompimentosRestantes === 1 ? "rompimento" : "rompimentos"} para trocar de clube.`
+    }`;
     clubeSelecionado = clubeAtual;
   } else {
     const clube = obterClube(clubeAtual);
@@ -8882,6 +9248,7 @@ async function escolherContratoParaTemporada(
       idadeLimite,
       ultimaTemporada,
       historicoCarreira,
+      agenteAtivo?.estilo || "",
     );
 
     // Aplicar redução salarial em caso de mau desempenho
@@ -8917,15 +9284,17 @@ async function escolherContratoParaTemporada(
           "Escolha qualquer clube; a aceitação depende do seu desempenho recente",
       },
     ];
-    mensagem = clubeRecusouRenovacao
-      ? `${clube?.nome || "O clube atual"} não renovará seu contrato. Escolha outra oferta. Nenhum contrato passará da idade limite de ${idadeLimite} anos.`
-      : `Seu contrato venceu. Você pode renovar no ${clube?.nome || "clube atual"} ou aceitar uma oferta sem gastar rompimento. Nenhum contrato passará da idade limite de ${idadeLimite} anos.`;
+    mensagem = `${prefixoMensagem} ${
+      clubeRecusouRenovacao
+        ? "Seu clube não renovou. Escolha outra oferta."
+        : "Contrato vencido: renove ou aceite uma oferta."
+    }`;
     clubeSelecionado = clubeRecusouRenovacao ? "" : clubeAtual;
   }
 
   let clubeEscolhido = await exibirEscolhaClube(
     opcoes,
-    temporadaInicial ? "Escolha seu primeiro clube" : "Ofertas de contrato",
+    temporadaInicial ? "Escolha seu primeiro clube" : "Janela de transferências",
     mensagem,
     clubeSelecionado,
   );
@@ -9659,7 +10028,9 @@ function sortearClubesParaCarreira(
   clubeExcluir,
   clubeAlvo,
   historico,
+  clubesFavoritos = [],
 ) {
+  const favoritos = new Set(clubesFavoritos || []);
   const temporadas = Array.isArray(historico) ? historico : [];
   // Na primeira temporada, a reputação começa em zero: favorece clubes menores,
   // mas mantém uma chance baixa de surgir uma oferta de clube grande.
@@ -9675,6 +10046,7 @@ function sortearClubesParaCarreira(
           Number(getConfig()?.clubes?.potencias?.[clube.id]) || prestigio || 50;
         let peso = Math.exp(-Math.max(0, forca - 35) / 18);
         if (clube.id === clubeAlvo) peso *= 1.8;
+        if (favoritos.has(clube.id)) peso *= 12;
         return Math.max(0.015, peso);
       });
       sorteados.push(disponiveis.splice(sortearIndicePorPesos(pesos), 1)[0]);
@@ -9703,6 +10075,7 @@ function sortearClubesParaCarreira(
           ? 1.8
           : 1;
       }
+      if (favoritos.has(clube.id)) peso *= 12;
       return Math.max(0.01, peso);
     });
     const indice = sortearIndicePorPesos(pesos);

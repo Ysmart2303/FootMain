@@ -5505,9 +5505,19 @@
         carreira.anosContratoRestantes =
           Number(carreira.anosContratoRestantes) || 0;
       } else if (contratoAtivo) {
+        const contratoEmpresario = obterEmpresarioContratado(carreira);
+        const agenteVigenteJanela =
+          contratoEmpresario && !contratoEmpresario.contrato.vencido
+            ? contratoEmpresario
+            : null;
+        const dicaEmpresario =
+          agenteVigenteJanela?.estilo === "ambicioso"
+            ? `${agenteVigenteJanela.nome} sugere avaliar o ${obterClube(carreira.empresario?.clubeSugerido || agenteVigenteJanela.clubeAlvo)?.nome || "próximo clube"} nesta janela.`
+            : "";
         const acao = await escolherAcaoContrato(
           clubeId,
           carreira.anosContratoRestantes,
+          dicaEmpresario,
         );
         if (!acao) return;
         if (acao === "transferencias") {
@@ -14497,6 +14507,21 @@
       const rankingBolaDeOuro = temporada.base
         ? null
         : await premiarBolaDeOuro(temporada, e, historicoCarreira);
+      temporada.posicaoBolaDeOuro =
+        Number(rankingBolaDeOuro?.posicaoUsuario) || 0;
+      temporada.posicaoChuteiraDeOuro =
+        Number(rankingBolaDeOuro?.chuteiraPosicaoUsuario) || 0;
+      if (!temporada.base) {
+        const rankingsGlobais = obterRankingsCompeticao("global");
+        temporada.posicaoArtilharia =
+          rankingsGlobais.artilharia.findIndex(
+            (jogador) => String(jogador.id) === String(estado.carreiraId),
+          ) + 1 || 0;
+        temporada.posicaoAssistencias =
+          rankingsGlobais.assistencias.findIndex(
+            (jogador) => String(jogador.id) === String(estado.carreiraId),
+          ) + 1 || 0;
+      }
       temporada.trofeusIndividuais
         .filter((titulo) => titulo !== "Bola de Ouro")
         .forEach(enfileirarPremioIndividual);
@@ -14543,14 +14568,14 @@
           (typeof calcularSalario === "function"
             ? calcularSalario(temporada.valorMercado, reputacao, estado.clubeId)
             : 0);
-      if (
-        servicoPatrimonioAtivo(carreira, "empresario") &&
-        temporada.salario > 0
-      ) {
-        temporada.salario = Math.round(temporada.salario * 1.15);
-        carreira.ofertasExtras = Math.min(
-          5,
-          (Number(carreira.ofertasExtras) || 0) + 1,
+      const agenteContratado = obterEmpresarioContratado(carreira);
+      const agenteVigente =
+        agenteContratado && !agenteContratado.contrato.vencido
+          ? agenteContratado
+          : null;
+      if (agenteVigente && temporada.salario > 0) {
+        temporada.salario = Math.round(
+          temporada.salario * (1 + agenteVigente.bonusSalarial),
         );
       }
 
@@ -14583,6 +14608,21 @@
         (Number(temporada.salario) || 0) + temporada.premioFinanceiro;
       carreira.saldo =
         Math.max(0, Number(carreira.saldo) || 0) + temporada.rendaTemporada;
+      if (agenteVigente) {
+        const avisoEmpresario = cobrarEmpresarioFimTemporada(
+          carreira,
+          agenteVigente,
+          estado.clubeId,
+        );
+        informar(avisoEmpresario);
+        if (Array.isArray(estado.feed)) {
+          estado.feed.unshift({
+            titulo: "Empresário",
+            texto: avisoEmpresario,
+          });
+          estado.feed = estado.feed.slice(0, 12);
+        }
+      }
       estado.resumoFinanceiro = {
         reputacao,
         valorMercado: temporada.valorMercado,
@@ -16031,6 +16071,7 @@
                 <button type="button" data-patrimonio-servico="${servico.id}"${ativo || !temporadaAtiva || !podePagar ? " disabled" : ""}>${rotulo}</button>
             </article>`;
     }).join("");
+    renderizarEmpresario();
   }
 
   function contratarServicoPatrimonio(servicoId) {
@@ -16079,6 +16120,198 @@
       perfilSaldo.textContent = formatarDinheiroPatrimonio(carreira.saldo);
     informar(
       `${servico.nome}: contratado por ${formatarDinheiroPatrimonio(custo)}.`,
+    );
+    renderizarPatrimonio();
+  }
+
+  function cobrarEmpresarioFimTemporada(carreira, agente, clubeAtualId) {
+    carreira.empresario = normalizarEmpresarioCarreira(carreira.empresario);
+    carreira.empresario.temporadasRestantes = Math.max(
+      0,
+      carreira.empresario.temporadasRestantes - 1,
+    );
+    if (carreira.empresario.temporadasRestantes <= 0) {
+      carreira.empresario.vencido = true;
+      return `O contrato de 5 temporadas com ${agente.nome} terminou. Acesse Patrimônio → Empresário para renovar ou contratar outro.`;
+    }
+    const taxa = custoAnualEmpresario(agente, carreira);
+    if (carreira.saldo < taxa) {
+      carreira.empresario.vencido = true;
+      carreira.empresario.temporadasRestantes = 0;
+      return `Sem saldo para a taxa anual de ${agente.nome}. O contrato foi encerrado; acesse Patrimônio → Empresário.`;
+    }
+    carreira.saldo -= taxa;
+    if (agente.estilo === "ambicioso") {
+      carreira.empresario.clubeSugerido = sortearClubeSugeridoEmpresario(
+        agente,
+        clubeAtualId,
+      );
+    }
+    const restantes = carreira.empresario.temporadasRestantes;
+    return `Taxa anual de ${agente.nome}: ${formatarDinheiroPatrimonio(taxa)} · ${restantes} ${restantes === 1 ? "temporada restante" : "temporadas restantes"}.`;
+  }
+
+  function renderizarEmpresario() {
+    const atualEl = $("jja-empresario-atual");
+    const listaEl = $("jja-empresario-lista");
+    if (!atualEl || !listaEl) return;
+    const carreira =
+      typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : {};
+    const saldo = Math.max(0, Number(carreira.saldo) || 0);
+    const temporadaAtiva = !!estado;
+    const contrato = obterEmpresarioContratado(carreira);
+    const agenteAtual =
+      contrato && !contrato.contrato.vencido ? contrato : null;
+    const agenteVencido =
+      contrato && contrato.contrato.vencido ? contrato : null;
+
+    if (!contrato) {
+      atualEl.innerHTML = `<div class="jja-empresario__vazio">Nenhum empresário contratado. Contrate um profissional para melhorar as propostas de clubes e o salário nas temporadas de destaque.</div>`;
+    } else {
+      const agente = contrato;
+      const taxa = custoAnualEmpresario(agente, carreira);
+      const clubeAlvo = obterClube(agente.clubeAlvo);
+      const rodape = contrato.contrato.vencido
+        ? `<div class="jja-empresario-item__rodape">
+              <span class="jja-empresario-item__custo">${formatarDinheiroPatrimonio(taxa)} / temporada</span>
+              <button type="button" data-empresario-renovar="1"${!temporadaAtiva || saldo < taxa ? " disabled" : ""}>${!temporadaAtiva ? "Inicie uma temporada" : saldo < taxa ? "Saldo insuficiente" : "Renovar por 5 temporadas"}</button>
+           </div>`
+        : `<div class="jja-empresario-item__rodape">
+              <span class="jja-empresario-item__custo">${formatarDinheiroPatrimonio(taxa)} / temporada</span>
+              <span class="jja-empresario-item__nota">Contrato vigente · não pode ser trocado antes do vencimento</span>
+           </div>`;
+      atualEl.innerHTML = `<article class="jja-empresario-item jja-empresario-item--atual${contrato.contrato.vencido ? " jja-empresario-item--vencido" : ""}">
+          <div class="jja-empresario-item__topo">
+              <span class="jja-empresario-item__nivel">N${agente.nivel}</span>
+              <div class="jja-empresario-item__identidade">
+                  <strong>${escaparHTML(agente.nome)}</strong>
+                  <small>${contrato.contrato.vencido ? "Contrato encerrado · renovação disponível" : `Contrato vigente · ${contrato.contrato.temporadasRestantes} de 5 temporadas restantes`} · ${rotuloEstiloEmpresario(agente.estilo)} · +${Math.round(agente.bonusSalarial * 100)}% salário</small>
+                  ${agente.estilo === "ambicioso" && !contrato.contrato.vencido ? `<small>Sugestão atual: ${escaparHTML(obterClube(carreira.empresario?.clubeSugerido || agente.clubeAlvo)?.nome || clubeAlvo?.nome || "—")}</small>` : ""}
+              </div>
+              ${htmlEscudoClube(clubeAlvo, "pequeno")}
+          </div>
+          ${rodape}
+      </article>`;
+    }
+
+    listaEl.innerHTML = [1, 2, 3]
+      .map((nivel) => {
+        const agentes = EMPRESARIOS.filter((agente) => agente.nivel === nivel);
+        const itens = agentes
+          .map((agente) => {
+            const custo = custoAnualEmpresario(agente, carreira);
+            const clubeAlvo = obterClube(agente.clubeAlvo);
+            const ehAtual = agenteAtual?.id === agente.id;
+            let rotulo = "Contratar (5 temporadas)";
+            let desabilitado = false;
+            if (ehAtual) {
+              rotulo = `Contratado · ${agenteAtual.contrato.temporadasRestantes} restantes`;
+              desabilitado = true;
+            } else if (agenteAtual) {
+              rotulo = "Contrato vigente";
+              desabilitado = true;
+            } else if (!temporadaAtiva) {
+              rotulo = "Inicie uma temporada";
+              desabilitado = true;
+            } else if (saldo < custo) {
+              rotulo = "Saldo insuficiente";
+              desabilitado = true;
+            }
+            return `<article class="jja-empresario-item${ehAtual ? " jja-empresario-item--ativo" : ""}">
+                <div class="jja-empresario-item__topo">
+                    <span class="jja-empresario-item__nivel">N${agente.nivel}</span>
+                    <div class="jja-empresario-item__identidade">
+                        <strong>${escaparHTML(agente.nome)}</strong>
+                        <small>${rotuloEstiloEmpresario(agente.estilo)} · ${escaparHTML(clubeAlvo?.nome || "")} · +${Math.round(agente.bonusSalarial * 100)}% salário</small>
+                    </div>
+                    ${htmlEscudoClube(clubeAlvo, "pequeno")}
+                </div>
+                <p class="jja-empresario-item__descricao">${escaparHTML(agente.descricao)}</p>
+                <div class="jja-empresario-item__rodape">
+                    <span class="jja-empresario-item__custo">${formatarDinheiroPatrimonio(custo)} / temporada</span>
+                    <button type="button" data-empresario-contratar="${agente.id}"${desabilitado ? " disabled" : ""}>${rotulo}</button>
+                </div>
+            </article>`;
+          })
+          .join("");
+        return `<section class="jja-empresario__grupo">
+            <h4>Nível ${nivel}</h4>
+            <div class="jja-empresario__grade">${itens}</div>
+        </section>`;
+      })
+      .join("");
+    if (agenteVencido) {
+      listaEl.querySelectorAll("[data-empresario-contratar]").forEach((botao) => {
+        botao.disabled = true;
+        botao.textContent = "Contrato encerrado · renove ou troque";
+      });
+    }
+  }
+
+  function contratarEmpresario(agenteId) {
+    if (!estado) return;
+    const agente = obterEmpresario(agenteId);
+    if (!agente) return;
+    const carreira =
+      typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : {};
+    const contrato = obterEmpresarioContratado(carreira);
+    if (contrato && !contrato.contrato.vencido) {
+      informar("Encerre ou renove o contrato atual antes de trocar de empresário.", true);
+      return;
+    }
+    const custo = custoAnualEmpresario(agente, carreira);
+    const saldo = Math.max(0, Number(carreira.saldo) || 0);
+    if (saldo < custo) {
+      informar("Saldo insuficiente para contratar este empresário.", true);
+      return;
+    }
+    carreira.saldo = saldo - custo;
+    carreira.empresario = {
+      id: agente.id,
+      temporadasRestantes: 5,
+      vencido: false,
+      clubeSugerido: sortearClubeSugeridoEmpresario(agente, estado.clubeId),
+    };
+    if (typeof salvarCarreiraAtual === "function")
+      salvarCarreiraAtual(carreira);
+    salvar();
+    const perfilSaldo = $("perfil-saldo");
+    if (perfilSaldo)
+      perfilSaldo.textContent = formatarDinheiroPatrimonio(carreira.saldo);
+    informar(
+      `${agente.nome} contratado por 5 temporadas (${formatarDinheiroPatrimonio(custo)}/ano).`,
+    );
+    renderizarPatrimonio();
+  }
+
+  function renovarEmpresario() {
+    if (!estado) return;
+    const carreira =
+      typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : {};
+    const contrato = obterEmpresarioContratado(carreira);
+    if (!contrato || !contrato.contrato.vencido) return;
+    const agente = contrato;
+    const custo = custoAnualEmpresario(agente, carreira);
+    const saldo = Math.max(0, Number(carreira.saldo) || 0);
+    if (saldo < custo) {
+      informar("Saldo insuficiente para renovar com este empresário.", true);
+      return;
+    }
+    carreira.saldo = saldo - custo;
+    carreira.empresario = {
+      id: agente.id,
+      temporadasRestantes: 5,
+      vencido: false,
+      clubeSugerido: sortearClubeSugeridoEmpresario(agente, estado.clubeId),
+    };
+    if (typeof salvarCarreiraAtual === "function")
+      salvarCarreiraAtual(carreira);
+    salvar();
+    const perfilSaldo = $("perfil-saldo");
+    if (perfilSaldo)
+      perfilSaldo.textContent = formatarDinheiroPatrimonio(carreira.saldo);
+    informar(
+      `Contrato com ${agente.nome} renovado por mais 5 temporadas (${formatarDinheiroPatrimonio(custo)}/ano).`,
     );
     renderizarPatrimonio();
   }
@@ -17760,6 +17993,17 @@
       if (!botao || botao.disabled) return;
       contratarServicoPatrimonio(botao.dataset.patrimonioServico);
     });
+    $("jja-empresario")?.addEventListener("click", (evento) => {
+      const renovar = evento.target.closest("[data-empresario-renovar]");
+      if (renovar && !renovar.disabled) {
+        renovarEmpresario();
+        return;
+      }
+      const contratar = evento.target.closest("[data-empresario-contratar]");
+      if (contratar && !contratar.disabled) {
+        contratarEmpresario(contratar.dataset.empresarioContratar);
+      }
+    });
     $("jja-patrimonio-lista")?.addEventListener("change", (evento) => {
       const seletor = evento.target.closest("[data-treino-atributo]");
       if (!seletor) return;
@@ -18015,6 +18259,8 @@
       salvar: () => salvar(),
       carregar: () => carregar(),
       renderizar: () => renderizar(),
+      cobrarEmpresarioFimTemporada: (...args) =>
+        cobrarEmpresarioFimTemporada(...args),
       prepararElencosLiga: () => prepararElencosLiga(),
       gerarEventosIndividuaisLiga: (...args) =>
         gerarEventosIndividuaisLiga(...args),
