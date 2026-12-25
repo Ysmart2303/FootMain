@@ -998,6 +998,10 @@ function criarEscudoGenericoSvg(nome = "Clube") {
 
 function obterCadastroClubeParaEscudo(clube) {
   if (!clube) return {};
+  if (clube.tipo === "base" && clube.clubePrincipal) {
+    const clubeReal = obterClubeParaExibicao(clube.clubePrincipal);
+    if (clubeReal) return { ...clube, ...clubeReal };
+  }
   const chaveCache = clube.id ? String(clube.id) : "";
   if (chaveCache && CACHE_CADASTRO_ESCUDOS_POR_ID.has(chaveCache))
     return { ...clube, ...CACHE_CADASTRO_ESCUDOS_POR_ID.get(chaveCache) };

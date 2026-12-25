@@ -15316,6 +15316,47 @@
     return `<section class="jja-competicoes"><h3>Outras competições da temporada</h3>${conteudo}</section>`;
   }
 
+  function setorPosicaoElenco(posicao) {
+    const codigo = String(posicao || "").trim().toUpperCase();
+    if (["GOL", "G"].includes(codigo)) return "gol";
+    if (["ZCE", "ZCD", "ZAG", "ZC", "LE", "LD", "DF"].includes(codigo)) return "def";
+    if (["PE", "PD", "CA", "SA", "ATA"].includes(codigo)) return "ata";
+    return "mei";
+  }
+
+  function renderCardsElenco(jogadores, opcoes) {
+    if (!jogadores.length)
+      return '<p class="jja-elenco-vazio">Sem jogadores neste grupo.</p>';
+    const cards = jogadores
+      .map((jogador) => {
+        const posicao = opcoes.obterPosicao(jogador) || "-";
+        const real =
+          String(jogador.id).startsWith("real:") || jogador.real === true;
+        const usuario = opcoes.ehUsuario(jogador);
+        const estatisticas = opcoes.obterEstatisticas(jogador);
+        const statsHtml = estatisticas
+          .map(
+            (item) =>
+              `<span class="jja-elenco-stat"><small>${escapar(item.label)}</small><strong>${item.valor}</strong></span>`,
+          )
+          .join("");
+        return `<article class="jja-elenco-card${usuario ? " meu-elenco" : ""}">
+          <div class="jja-elenco-card-topo">
+            <span class="jja-elenco-pos jja-elenco-pos--${setorPosicaoElenco(posicao)}">${escapar(posicao)}</span>
+            <span class="jja-elenco-card-marcadores">${real ? '<span class="jja-elenco-real" title="Jogador real">★</span>' : ""}${usuario ? '<span class="jja-elenco-voce">Você</span>' : ""}</span>
+          </div>
+          <div class="jja-elenco-card-nome" title="${escapar(jogador.nome)}">${escapar(jogador.nome)}</div>
+          <div class="jja-elenco-card-stats">${statsHtml}</div>
+        </article>`;
+      })
+      .join("");
+    return `<div class="jja-elenco-cards">${cards}</div>`;
+  }
+
+  function renderGrupoElenco(titulo, jogadores, opcoes) {
+    return `<section class="jja-elenco-grupo"><h3>${titulo} <span class="jja-elenco-contador">${jogadores.length}</span></h3>${renderCardsElenco(jogadores, opcoes)}</section>`;
+  }
+
   function renderizarElencoClube() {
     const secao = $("jja-elenco-clube");
     const painel = $("jja-elenco-painel");
@@ -15428,43 +15469,23 @@
     });
 
     let somaGolsExibidos = 0;
-    const renderTabelaElenco = (jogadores, posicoesTaticas = null) => {
-      const obterPosicaoExibida = (jogador) =>
-        posicoesTaticas?.get(String(jogador.id)) || jogador.posicao;
-      const linhas = jogadores
-        .slice()
-        .sort((a, b) =>
-          POSICOES_ELENCO_LIGA.indexOf(obterPosicaoExibida(a)) -
-            POSICOES_ELENCO_LIGA.indexOf(obterPosicaoExibida(b)) ||
-          a.nome.localeCompare(b.nome, "pt-BR"),
-        )
-        .map((jogador) => {
-        const dadosRanking = estatisticas.get(jogador.id) || {
-          gols: 0,
-          assistencias: 0,
-        };
-        const dadosEventos =
-          estatisticasEventos.get(String(jogador.id)) || {
-            gols: 0,
-            assistencias: 0,
-          };
-        const dados = usarEventosComoFonte
-          ? dadosEventos
-          : {
-              gols: Math.max(dadosRanking.gols, dadosEventos.gols),
-              assistencias: Math.max(
-                dadosRanking.assistencias,
-                dadosEventos.assistencias,
-              ),
-            };
-        const real = String(jogador.id).startsWith("real:");
-        const usuario = jogador.id === estado.carreiraId;
-        somaGolsExibidos += Number(dados.gols) || 0;
-        return `<tr class="${usuario ? "meu-elenco" : ""}"><td>${escapar(jogador.nome)}${real ? ' <span class="jja-elenco-real" title="Jogador real">★</span>' : ""}</td><td>${escapar(obterPosicaoExibida(jogador) || "-")}</td><td>${dados.gols}</td><td>${dados.assistencias}</td></tr>`;
-      })
-        .join("");
-      return `<div class="jja-elenco-wrap"><table class="jja-elenco-tabela"><thead><tr><th>Nome</th><th>Posição</th><th>Gols</th><th>Assistências</th></tr></thead><tbody>${linhas}</tbody></table></div>`;
-    };
+    const jogosPorId = new Map();
+    partidasClube.forEach((partida) => {
+      const idsDaPartida = new Set();
+      (Array.isArray(partida.jogadoresParticipantes)
+        ? partida.jogadoresParticipantes
+        : []
+      ).forEach((jogador) => {
+        if (!jogador?.id) return;
+        if (String(jogador.clubeId) !== String(estado.clubeId)) return;
+        const chave = String(jogador.id);
+        if (idsDaPartida.has(chave)) return;
+        idsDaPartida.add(chave);
+        jogosPorId.set(chave, (jogosPorId.get(chave) || 0) + 1);
+      });
+    });
+    const calendarioNpcClube = obterEstatisticasCalendarioNpc("clube");
+    const jogosRapidosPorId = new Map();
     const profissional = titularidadeProfissionalAtiva(estado.clubeId);
     const resultadoTatico = profissional
       ? obterEscalacaoTatica(elenco, estado.clubeId)
@@ -15522,6 +15543,8 @@
         defesas: 0,
       });
       jogadoresRapidos.forEach((jogador) => {
+        if (jogador?.id != null)
+          jogosRapidosPorId.set(String(jogador.id), Number(jogador.jogos) || 0);
         const jogadorExibido =
           jogadoresPorIdElenco.get(String(jogador.id)) ||
           elenco.find(
@@ -15549,8 +15572,59 @@
       atualUsuario.assistencias = assistenciasUsuario;
       estatisticas.set(estado.carreiraId, atualUsuario);
     }
-    painel.innerHTML = `<section class="jja-elenco-grupo"><h3>Titulares</h3>${renderTabelaElenco(titulares, profissional ? posicoesTaticas : null)}</section><section class="jja-elenco-grupo"><h3>Reservas</h3>${renderTabelaElenco(reservas)}</section>`;
-    // A mensagem usa a soma dos números exibidos na tabela, não uma lista
+    const ordenarElenco = (jogadores) =>
+      jogadores
+        .slice()
+        .sort(
+          (a, b) =>
+            POSICOES_ELENCO_LIGA.indexOf(
+              posicoesTaticas?.get(String(a.id)) || a.posicao,
+            ) -
+              POSICOES_ELENCO_LIGA.indexOf(
+                posicoesTaticas?.get(String(b.id)) || b.posicao,
+              ) ||
+            a.nome.localeCompare(b.nome, "pt-BR"),
+        );
+    const opcoesClube = {
+      obterPosicao: (jogador) =>
+        posicoesTaticas?.get(String(jogador.id)) || jogador.posicao,
+      ehUsuario: (jogador) => jogador.id === estado.carreiraId,
+      obterEstatisticas: (jogador) => {
+        const dadosRanking = estatisticas.get(jogador.id) || {
+          gols: 0,
+          assistencias: 0,
+        };
+        const dadosEventos = estatisticasEventos.get(String(jogador.id)) || {
+          gols: 0,
+          assistencias: 0,
+        };
+        const dados = usarEventosComoFonte
+          ? dadosEventos
+          : {
+              gols: Math.max(dadosRanking.gols, dadosEventos.gols),
+              assistencias: Math.max(
+                dadosRanking.assistencias,
+                dadosEventos.assistencias,
+              ),
+            };
+        somaGolsExibidos += Number(dados.gols) || 0;
+        const chave = String(jogador.id);
+        const jogos =
+          jogosPorId.get(chave) ??
+          jogosRapidosPorId.get(chave) ??
+          calendarioNpcClube.get(chave)?.jogos ??
+          0;
+        return [
+          { label: "Jogos", valor: jogos },
+          { label: "Gols", valor: dados.gols },
+          { label: "Ass.", valor: dados.assistencias },
+        ];
+      },
+    };
+    painel.innerHTML =
+      renderGrupoElenco("Titulares", ordenarElenco(titulares), opcoesClube) +
+      renderGrupoElenco("Reservas", ordenarElenco(reservas), opcoesClube);
+    // A mensagem usa a soma dos números exibidos nos cards, não uma lista
     // parcial do ranking (que podia acusar divergência falsa).
     const consistencia =
       somaGolsExibidos === golsDoTime
@@ -15621,18 +15695,21 @@
     const quantidadeGerados = elenco.filter(
       (jogador) => !jogador.real && !jogador.usuario,
     ).length;
-    const renderTabela = (jogadores) => {
-      if (!jogadores.length)
-        return '<p class="jja-elenco-resumo">Sem jogadores cadastrados para esta seleção e temporada.</p>';
-      const linhas = jogadores.map((jogador) =>
-        `<tr class="${jogador.usuario ? "meu-elenco" : ""}"><td>${escapar(jogador.nome)}${jogador.real ? ' <span class="jja-elenco-real" title="Jogador real">★</span>' : ""}</td><td>${escapar(jogador.posicao)}</td><td>${jogador.jogos}</td><td>${jogador.gols}</td><td>${jogador.assistencias}</td></tr>`,
-      ).join("");
-      return `<div class="jja-elenco-wrap"><table class="jja-elenco-tabela"><thead><tr><th>Nome</th><th>Posição</th><th>Jogos</th><th>Gols</th><th>Assistências</th></tr></thead><tbody>${linhas}</tbody></table></div>`;
+    const opcoesSelecao = {
+      obterPosicao: (jogador) => jogador.posicao,
+      ehUsuario: (jogador) => !!jogador.usuario,
+      obterEstatisticas: (jogador) => [
+        { label: "Jogos", valor: jogador.jogos },
+        { label: "Gols", valor: jogador.gols },
+        { label: "Ass.", valor: jogador.assistencias },
+      ],
     };
     const titulares = elenco.slice(0, 11);
     const reservas = elenco.slice(11);
     resumo.textContent = `${selecao.nome} · Temporada ${estado.ano} · ${elenco.length} convocados (${quantidadeReais} reais, ${quantidadeGerados} gerados para completar os titulares${jogadorUsuario ? ", incluindo você" : ""}) · estatísticas simuladas por jogador e ano.`;
-    painel.innerHTML = `<section class="jja-elenco-grupo"><h3>Titulares</h3>${renderTabela(titulares)}</section><section class="jja-elenco-grupo"><h3>Reservas</h3>${renderTabela(reservas)}</section>`;
+    painel.innerHTML =
+      renderGrupoElenco("Titulares", titulares, opcoesSelecao) +
+      renderGrupoElenco("Reservas", reservas, opcoesSelecao);
   }
 
   function renderizarElencos() {
