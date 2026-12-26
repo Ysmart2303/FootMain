@@ -5778,29 +5778,40 @@ function renderHistorico() {
 
       return `
             <li class="temporada-card">
-                <div class="temporada-header">
-                    <div class="temporada-identificacao">
-                        <div class="temporada-ano">
-                            <span class="temporada-ano-label">Temporada</span>
+                <header class="temporada-resumo">
+                    <section class="temporada-resumo__perfil" aria-label="Identificação da temporada">
+                        <div class="temporada-resumo__ano">
+                            <span>Ano</span>
                             <strong>${temporada.ano}</strong>
                         </div>
-                        <div class="temporada-identidade">
-                            <span class="temporada-nome">${escaparHTML(temporada.nome)}</span>
-                            <span class="temporada-idade">${temporada.idade} anos</span>
+                        <div class="temporada-resumo__jogador">
+                            <span>${temporada.idade} anos</span>
+                            <strong>${escaparHTML(temporada.nome)}</strong>
                         </div>
-                    </div>
-                    <div class="temporada-badges">
-                        <div class="temporada-badges-linha">
-                            <span class="badge badge--pos">${escaparHTML(temporada.posicao)}</span>
-                            <span class="badge badge--clube">${clube ? htmlEscudoClube(clube, "mini") : ""}${escaparHTML(clube?.nome || "Sem clube")}</span>
+                    </section>
+                    <section class="temporada-resumo__dados" aria-label="Dados da temporada">
+                        <div class="temporada-resumo__item temporada-resumo__item--clube">
+                            <span class="temporada-resumo__rotulo">Clube</span>
+                            <strong>${clube ? htmlEscudoClube(clube, "mini") : ""}<span>${escaparHTML(clube?.nome || "Sem clube")}</span></strong>
                         </div>
-                        <div class="temporada-badges-linha">
-                            <span class="badge badge--over">OVR ${temporada.overall}</span>
-                            ${(Number(temporada.reputacao) || 0) > 0 ? `<span class="badge badge--rep">Rep ${temporada.reputacao}</span>` : ""}
-                            <span class="badge badge--valor">Mercado ${formatarValorCompacto(temporada.valorMercado)}</span>
+                        <div class="temporada-resumo__item">
+                            <span class="temporada-resumo__rotulo">Posição</span>
+                            <strong>${escaparHTML(temporada.posicao)}</strong>
                         </div>
-                    </div>
-                </div>
+                        <div class="temporada-resumo__item">
+                            <span class="temporada-resumo__rotulo">OVR</span>
+                            <strong>${temporada.overall}</strong>
+                        </div>
+                        <div class="temporada-resumo__item">
+                            <span class="temporada-resumo__rotulo">Reputação</span>
+                            <strong>${Number(temporada.reputacao) || 0}</strong>
+                        </div>
+                        <div class="temporada-resumo__item">
+                            <span class="temporada-resumo__rotulo">Mercado</span>
+                            <strong>${formatarValorCompacto(temporada.valorMercado)}</strong>
+                        </div>
+                    </section>
+                </header>
                 
                 <div class="temporada-stats-blocos">
                   <div class="temporada-stats temporada-stats--principal">

@@ -99,8 +99,9 @@ main { gap: 30px; margin-top: 22px; }
 .temporada-nome, .ranking-nome { font-size: 1rem; }
 
 #lista-temporadas .temporada-header {
-  grid-template-columns: minmax(0, .9fr) minmax(0, 1.3fr);
-  gap: 18px;
+  grid-template-columns: minmax(210px, .8fr) minmax(380px, 1.2fr);
+  align-items: center;
+  gap: 24px;
 }
 #lista-temporadas .temporada-identificacao {
   display: flex;
@@ -111,36 +112,60 @@ main { gap: 30px; margin-top: 22px; }
 #lista-temporadas .temporada-identidade { gap: 4px; }
 #lista-temporadas .temporada-nome { font-size: 1.2rem; line-height: 1.2; }
 #lista-temporadas .temporada-idade { font-size: .95rem; }
-#lista-temporadas .temporada-badges {
+#lista-temporadas .temporada-dados {
   grid-column: 2;
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  min-width: 0;
+  gap: 6px;
+}
+#lista-temporadas .temporada-dados__contexto,
+#lista-temporadas .temporada-dados__metricas {
+  display: grid;
   gap: 6px;
   min-width: 0;
 }
-#lista-temporadas .temporada-badges-linha {
+#lista-temporadas .temporada-dados__contexto {
+  grid-template-columns: minmax(72px, .35fr) minmax(140px, 1fr);
+}
+#lista-temporadas .temporada-dados__metricas {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#lista-temporadas .temporada-dado {
   display: flex;
-  width: 100%;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 6px;
   min-width: 0;
-}
-#lista-temporadas .temporada-badges-linha .badge {
-  flex: 1 1 0;
+  flex-direction: column;
   justify-content: center;
+  gap: 2px;
+  padding: 7px 9px;
+  border: 1px solid var(--clean-line);
+  border-radius: 8px;
+  background: rgba(148, 163, 184, .035);
+}
+#lista-temporadas .temporada-dado > span {
+  color: var(--clean-muted);
+  font-size: .62rem;
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+#lista-temporadas .temporada-dado strong {
   min-width: 0;
-  text-align: center;
-}
-#lista-temporadas .temporada-badges-linha .badge--clube {
-  max-width: 100%;
+  color: var(--clean-text);
+  font-size: .82rem;
+  line-height: 1.15;
   overflow-wrap: anywhere;
+}
+#lista-temporadas .temporada-dado--clube strong {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   white-space: normal;
 }
-#lista-temporadas .temporada-badges-linha .badge--valor {
-  overflow-wrap: anywhere;
-  white-space: normal;
+#lista-temporadas .temporada-dado--clube strong .escudo-clube {
+  min-width: 0;
+  flex: 0 0 20px;
 }
 
 #lista-temporadas .temporada-stats-blocos {
@@ -250,6 +275,13 @@ html[data-theme="light"] .temporada-card:hover, html[data-theme="light"] .rankin
   .temporada-card, .ranking-card { padding: 14px 2px; gap: 11px; }
   .temporada-header, .ranking-header { grid-template-columns: auto minmax(0, 1fr); gap: 10px; }
   .temporada-header > :last-child, .ranking-header > :last-child { grid-column: 2; }
+  #lista-temporadas .temporada-header {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  #lista-temporadas .temporada-dados {
+    grid-column: 1;
+  }
   .temporada-stats, .ranking-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 8px; }
   .stat-card { padding: 6px 3px; }
   .stat-card:nth-child(3n) { border-right: 0; }
@@ -677,10 +709,14 @@ html[data-theme="light"] .conquista-card.desbloqueada { background: linear-gradi
   #historico, #ranking, #conquistas { padding-inline: 2px; }
   #historico { margin-top: -26px; }
   #lista-temporadas .temporada-header {
-    grid-template-columns: minmax(0, .9fr) minmax(0, 1.3fr);
-    gap: clamp(6px, 2vw, 10px);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
   }
-  #lista-temporadas .temporada-identificacao { gap: clamp(6px, 2vw, 10px); }
+  #lista-temporadas .temporada-identificacao {
+    width: 100%;
+    min-width: 0;
+    gap: 10px;
+  }
   #lista-temporadas .temporada-ano {
     min-width: clamp(52px, 16vw, 68px);
     padding: clamp(5px, 1.5vw, 7px) clamp(6px, 2vw, 10px);
@@ -688,19 +724,211 @@ html[data-theme="light"] .conquista-card.desbloqueada { background: linear-gradi
   #lista-temporadas .temporada-ano strong { font-size: clamp(1rem, 5vw, 1.3rem); }
   #lista-temporadas .temporada-nome { font-size: clamp(.85rem, 3.5vw, 1rem); }
   #lista-temporadas .temporada-idade { font-size: clamp(.7rem, 2.8vw, .85rem); }
-  #lista-temporadas .temporada-badges { grid-column: 2; align-items: flex-end; }
-  #lista-temporadas .temporada-badges-linha {
-    justify-content: flex-end;
-    gap: clamp(3px, 1vw, 6px);
+  #lista-temporadas .temporada-dados {
+    grid-column: 1;
+    gap: 5px;
   }
-  #lista-temporadas .temporada-badges-linha .badge {
-    padding: clamp(3px, 1vw, 4px) clamp(5px, 1.6vw, 8px);
-    font-size: clamp(.58rem, 2.4vw, .68rem);
+  #lista-temporadas .temporada-dados__contexto,
+  #lista-temporadas .temporada-dados__metricas {
+    gap: 5px;
+  }
+  #lista-temporadas .temporada-dado {
+    padding: clamp(5px, 1.6vw, 7px) clamp(6px, 2vw, 9px);
+  }
+  #lista-temporadas .temporada-dado > span {
+    font-size: clamp(.52rem, 2.1vw, .62rem);
+  }
+  #lista-temporadas .temporada-dado strong {
+    font-size: clamp(.68rem, 2.8vw, .82rem);
   }
   #lista-temporadas .titulos-grupo + .titulos-grupo {
     padding: 12px 0 0;
     border-top: 1px solid var(--clean-line);
     border-left: 0;
+  }
+}
+
+/* Cabeçalho renovado das temporadas: composição independente para cada tamanho de tela. */
+#lista-temporadas .temporada-resumo {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(180px, .58fr) minmax(420px, 1.42fr);
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, .22);
+  border-radius: 12px;
+  background: rgba(148, 163, 184, .025);
+}
+#lista-temporadas .temporada-resumo__perfil {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-right: 1px solid rgba(148, 163, 184, .22);
+}
+#lista-temporadas .temporada-resumo__ano {
+  display: flex;
+  min-width: 82px;
+  min-height: 58px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(74, 222, 128, .24);
+  border-radius: 9px;
+  background: rgba(74, 222, 128, .08);
+}
+#lista-temporadas .temporada-resumo__ano span {
+  color: var(--clean-muted);
+  font-size: .58rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+}
+#lista-temporadas .temporada-resumo__ano strong {
+  color: #86efac;
+  font-size: 1.28rem;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+#lista-temporadas .temporada-resumo__jogador {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+#lista-temporadas .temporada-resumo__jogador span {
+  color: var(--clean-muted);
+  font-size: .68rem;
+  font-weight: 800;
+}
+#lista-temporadas .temporada-resumo__jogador strong {
+  min-width: 0;
+  color: var(--clean-text);
+  font-size: 1rem;
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+}
+#lista-temporadas .temporada-resumo__dados {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.35fr) repeat(4, minmax(74px, .65fr));
+  min-width: 0;
+  gap: 0;
+}
+#lista-temporadas .temporada-resumo__item {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 10px;
+  border-left: 1px solid rgba(148, 163, 184, .22);
+}
+#lista-temporadas .temporada-resumo__item--clube {
+  border-left: 0;
+}
+#lista-temporadas .temporada-resumo__rotulo {
+  color: var(--clean-muted);
+  font-size: .56rem;
+  font-weight: 900;
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+#lista-temporadas .temporada-resumo__item > strong {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  color: var(--clean-text);
+  font-size: .78rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+#lista-temporadas .temporada-resumo__item--clube > strong > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+html[data-theme="light"] #lista-temporadas .temporada-resumo {
+  border-color: rgba(21, 128, 61, .16);
+  background: rgba(21, 128, 61, .025);
+}
+html[data-theme="light"] #lista-temporadas .temporada-resumo__perfil,
+html[data-theme="light"] #lista-temporadas .temporada-resumo__item {
+  border-color: rgba(21, 128, 61, .22);
+}
+html[data-theme="light"] #lista-temporadas .temporada-resumo__ano {
+  border-color: rgba(21, 128, 61, .18);
+  background: rgba(21, 128, 61, .08);
+}
+html[data-theme="light"] #lista-temporadas .temporada-resumo__ano strong {
+  color: #166534;
+}
+
+@media (max-width: 760px) {
+  #lista-temporadas .temporada-resumo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #lista-temporadas .temporada-resumo__perfil {
+    grid-template-columns: 72px minmax(0, 1fr);
+    border-right: 0;
+    border-bottom: 1px solid rgba(148, 163, 184, .22);
+  }
+  #lista-temporadas .temporada-resumo__ano {
+    min-width: 72px;
+  }
+  #lista-temporadas .temporada-resumo__dados {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #lista-temporadas .temporada-resumo__item {
+    min-height: 48px;
+    border-left: 0;
+    border-top: 1px solid rgba(148, 163, 184, .22);
+  }
+  #lista-temporadas .temporada-resumo__item:first-child,
+  #lista-temporadas .temporada-resumo__item:nth-child(2) {
+    border-top: 0;
+  }
+  #lista-temporadas .temporada-resumo__item--clube {
+    grid-column: 1 / -1;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 1px solid rgba(148, 163, 184, .22);
+  }
+  #lista-temporadas .temporada-resumo__item:nth-child(2) {
+    border-top: 0;
+  }
+  #lista-temporadas .temporada-resumo__item:nth-child(3),
+  #lista-temporadas .temporada-resumo__item:nth-child(5) {
+    border-left: 1px solid rgba(148, 163, 184, .22);
+  }
+  html[data-theme="light"] #lista-temporadas .temporada-resumo__perfil,
+  html[data-theme="light"] #lista-temporadas .temporada-resumo__item,
+  html[data-theme="light"] #lista-temporadas .temporada-resumo__item:nth-child(3),
+  html[data-theme="light"] #lista-temporadas .temporada-resumo__item:nth-child(5) {
+    border-color: rgba(21, 128, 61, .22);
+  }
+}
+
+@media (max-width: 380px) {
+  #lista-temporadas .temporada-resumo__perfil {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 8px;
+    padding-inline: 8px;
+  }
+  #lista-temporadas .temporada-resumo__ano {
+    min-width: 64px;
+  }
+  #lista-temporadas .temporada-resumo__jogador strong {
+    font-size: .88rem;
+  }
+  #lista-temporadas .temporada-resumo__item {
+    padding-inline: 8px;
   }
 }
 
