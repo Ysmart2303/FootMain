@@ -1305,7 +1305,7 @@ function htmlEscudoClube(clube, tamanho = "pequeno", classeExtra = "") {
     : "";
   const atributoNomeEscudo = `data-escudo-nome="${escaparHTML(cadastroEscudo?.nome || nome)}"`;
   if (pais && !arquivosPais) resolverEscudosPendentes(pais);
-  return `<img class="${classes}" src="${escaparHTML(url || fallback)}" alt="Escudo ${escaparHTML(nome)}" loading="lazy" decoding="async" ${atributoNomeEscudo} ${atributosBusca} ${atributosFallback} onerror="resolverFallbackEscudo(this)">`;
+  return `<span class="${classes}"><img class="escudo-clube__imagem" src="${escaparHTML(url || fallback)}" alt="Escudo ${escaparHTML(nome)}" loading="lazy" decoding="async" ${atributoNomeEscudo} ${atributosBusca} ${atributosFallback} onerror="resolverFallbackEscudo(this)"></span>`;
 }
 
 const MAPA_TROFEUS_POR_LIGA = {
