@@ -8704,13 +8704,17 @@ function criarObjetivosFixosContrato(clube, carreiraAtual) {
   };
 }
 
-function obterNumeroCamisaPadrao(posicao) {
+function obterNumeroCamisaPadrao(posicao, numerosOcupados = []) {
   const pos = String(posicao || "").toUpperCase().trim();
-  if (pos === "GOL" || pos === "GOLEIRO" || pos === "GARÇA") return 1;
-  if (pos === "DEF" || pos === "DEFENSOR") return 2 + Math.floor(Math.random() * 3);
-  if (pos === "MEI" || pos === "MEIA") return 5 + Math.floor(Math.random() * 4);
-  if (pos === "ATA" || pos === "ATACANTE") return 9 + Math.floor(Math.random() * 3);
-  return 10;
+  let faixa;
+  if (pos === "GOL" || pos === "GOLEIRO" || pos === "GARÇA") faixa = [1];
+  else if (pos === "DEF" || pos === "DEFENSOR") faixa = [2, 3, 4];
+  else if (pos === "MEI" || pos === "MEIA") faixa = [5, 6, 7, 8];
+  else if (pos === "ATA" || pos === "ATACANTE") faixa = [9, 10, 11];
+  else return 10;
+
+  const disponiveis = faixa.filter(n => !numerosOcupados.includes(n));
+  return disponiveis.length > 0 ? disponiveis[0] : faixa[Math.floor(Math.random() * faixa.length)];
 }
 
 async function negociarContrato(contrato, carreiraAtual, idade, idadeLimite) {

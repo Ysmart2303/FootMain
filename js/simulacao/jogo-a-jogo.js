@@ -7575,6 +7575,7 @@
           jogador.statusElenco = "reserva";
         }
       });
+      atribuirNumerosCamisa(estado.elencosLiga[clubeId]);
       organizarElencoTitulares(estado.elencosLiga[clubeId]);
       controle.clubes.add(String(clubeId));
     });
@@ -15364,6 +15365,31 @@
     return "mei";
   }
 
+  function atribuirNumerosCamisa(jogadores) {
+    const numerosOcupados = new Set();
+    jogadores.forEach((j) => {
+      if (j.camisa) {
+        const n = Array.isArray(j.camisa) ? j.camisa[0] : j.camisa;
+        numerosOcupados.add(n);
+      }
+    });
+    jogadores.forEach((jogador) => {
+      if (jogador.camisa) return; // já tem número cadastrado (ex: Messi, CR7)
+      const pos = String(jogador.posicao || "").toUpperCase().trim();
+      let faixa;
+      if (pos === "GOL" || pos === "GOLEIRO") faixa = [1];
+      else if (pos === "DEF") faixa = [2, 3, 4];
+      else if (pos === "MEI") faixa = [5, 6, 7, 8];
+      else if (pos === "ATA") faixa = [9, 10, 11];
+      else { jogador.camisa = 10; return; }
+
+      const disponiveis = faixa.filter(n => !numerosOcupados.has(n));
+      const numero = disponiveis.length > 0 ? disponiveis[0] : faixa[Math.floor(Math.random() * faixa.length)];
+      numerosOcupados.add(numero);
+      jogador.camisa = [numero];
+    });
+  }
+
   function renderCardsElenco(jogadores, opcoes) {
     if (!jogadores.length)
       return '<p class="jja-elenco-vazio">Sem jogadores neste grupo.</p>';
@@ -15380,7 +15406,7 @@
               `<span class="jja-elenco-stat"><small>${escapar(item.label)}</small><strong>${item.valor}</strong></span>`,
           )
           .join("");
-        const numeroCamisa = jogador.camisa ? (Array.isArray(jogador.camisa) ? jogador.camisa[0] : jogador.camisa) : obterNumeroCamisaPadrao(jogador.posicao);
+        const numeroCamisa = jogador.camisa ? (Array.isArray(jogador.camisa) ? jogador.camisa[0] : jogador.camisa) : (jogador.camisaAtribuido || obterNumeroCamisaPadrao(jogador.posicao));
         return `<article class="jja-elenco-card${usuario ? " meu-elenco" : ""}">
           <div class="jja-elenco-card-topo">
             <span class="jja-elenco-pos jja-elenco-pos--${setorPosicaoElenco(posicao)}">${escapar(posicao)}</span>
