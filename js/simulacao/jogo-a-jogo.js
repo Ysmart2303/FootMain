@@ -15380,12 +15380,13 @@
               `<span class="jja-elenco-stat"><small>${escapar(item.label)}</small><strong>${item.valor}</strong></span>`,
           )
           .join("");
+        const numeroCamisa = jogador.camisa ? (Array.isArray(jogador.camisa) ? jogador.camisa[0] : jogador.camisa) : obterNumeroCamisaPadrao(jogador.posicao);
         return `<article class="jja-elenco-card${usuario ? " meu-elenco" : ""}">
           <div class="jja-elenco-card-topo">
             <span class="jja-elenco-pos jja-elenco-pos--${setorPosicaoElenco(posicao)}">${escapar(posicao)}</span>
-            <span class="jja-elenco-card-marcadores">${real ? '<span class="jja-elenco-real" title="Jogador real">★</span>' : ""}${usuario ? '<span class="jja-elenco-voce">Você</span>' : ""}</span>
+            <span class="jja-elenco-card-marcadores">${numeroCamisa ? `<span class="jja-elenco-camisa" title="Número da camisa">${numeroCamisa}</span>` : ""}${real ? '<span class="jja-elenco-real" title="Jogador real">★</span>' : ""}${usuario ? '<span class="jja-elenco-voce">Você</span>' : ""}</span>
           </div>
-          <div class="jja-elenco-card-nome" title="${escapar(jogador.nome)}">${escapar(jogador.nome)}</div>
+          <div class="jja-elenco-card-nome" title="${escapar(jogador.nome)}">${escapar(jogador.nome)}${real ? '<span class="jja-elenco-real-pequeno" title="Jogador real">★</span>' : ""}</div>
           <div class="jja-elenco-card-stats">${statsHtml}</div>
         </article>`;
       })

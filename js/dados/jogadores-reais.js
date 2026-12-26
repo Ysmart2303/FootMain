@@ -11,9 +11,10 @@ function filtrarJogadoresReaisEspeciais(jogadores, incluirEspeciais = true) {
 }
 
 const JOGADORES_REAIS = [
-  {
-    id: "messi",
-    nome: "Lionel Messi",
+{
+     id: "messi",
+     nome: "Lionel Messi",
+     camisa: [10, 30],
     anoNascimento: 1987,
     clube: "inter-miami",
     posicao: "PD",
@@ -36,9 +37,10 @@ const JOGADORES_REAIS = [
       { inicio: 2023, fim: 2025, clube: "inter-miami" },
     ],
   },
-  {
-    id: "cristiano-ronaldo",
-    nome: "Cristiano Ronaldo",
+{
+     id: "cristiano-ronaldo",
+     nome: "Cristiano Ronaldo",
+     camisa: [7, 9],
     anoNascimento: 1985,
     clube: "al-nassr",
     posicao: "CA",
@@ -63,9 +65,10 @@ const JOGADORES_REAIS = [
       { inicio: 2026, fim: 2027, clube: "al-nassr" },
     ],
   },
-  {
-    id: "cristiano-ronaldo-jr",
-    nome: "Cristiano Ronaldo Jr.",
+{
+     id: "cristiano-ronaldo-jr",
+     nome: "Cristiano Ronaldo Jr.",
+     camisa: [7],
     anoNascimento: 2010,
     clube: "real-madrid",
     posicao: "CA",
@@ -83,9 +86,10 @@ const JOGADORES_REAIS = [
       { inicio: 2045, fim: 2050, clube: "real-madrid" },
     ],
   },
-  {
-    id: "enzo-alves",
-    nome: "Enzo Alves",
+{
+     id: "enzo-alves",
+     nome: "Enzo Alves",
+     camisa: [9],
     anoNascimento: 2009,
     clube: "real-madrid",
     posicao: "CA",
@@ -105,6 +109,7 @@ const JOGADORES_REAIS = [
   {
     id: "kai-rooney",
     nome: "Kai Rooney",
+    camisa: [1],
     anoNascimento: 2009,
     clube: "manchester-united",
     posicao: "PD",
@@ -124,6 +129,7 @@ const JOGADORES_REAIS = [
   {
     id: "ian-angelo",
     nome: "Ian Ângelo",
+    camisa: [9],
     anoNascimento: 2008,
     clube: "atletico-mg",
     posicao: "ATA",
@@ -140,9 +146,10 @@ const JOGADORES_REAIS = [
       { inicio: 2045, fim: 2050, clube: "atletico-mg" },
     ],
   },
-  {
-    id: "neymar",
-    nome: "Neymar Jr.",
+{
+     id: "neymar",
+     nome: "Neymar Jr.",
+     camisa: [11, 10],
     anoNascimento: 1992,
     clube: "santos",
     posicao: "PE",
@@ -168,6 +175,7 @@ const JOGADORES_REAIS = [
   {
     id: "thiago-messi",
     nome: "Thiago Messi",
+    camisa: [5],
     anoNascimento: 2012,
     clube: "barcelona",
     posicao: "MC",
@@ -188,6 +196,7 @@ const JOGADORES_REAIS = [
   {
     id: "mateo-messi",
     nome: "Mateo Messi",
+    camisa: [10],
     anoNascimento: 2015,
     clube: "barcelona",
     posicao: "ATA",
@@ -208,6 +217,7 @@ const JOGADORES_REAIS = [
   {
     id: "ciro-messi",
     nome: "Ciro Messi",
+    camisa: [8],
     anoNascimento: 2018,
     clube: "barcelona",
     posicao: "PE",

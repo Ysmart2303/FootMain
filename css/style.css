@@ -5404,6 +5404,8 @@ html[data-theme="light"] .jja-legenda-zonas {
 .jja-elenco-pos--ata { background: rgba(248, 113, 113, .16); color: #fca5a5; }
 .jja-elenco-card-marcadores { display: inline-flex; align-items: center; gap: 4px; }
 .jja-elenco-real { color: #86efac; font-size: .72rem; }
+.jja-elenco-camisa { color: #e2e8f0; font-size: .62rem; margin-left: 4px; }
+.jja-elenco-real-pequeno { color: #86efac; font-size: .55rem; margin-left: 2px; }
 .jja-elenco-voce { padding: 1px 5px; border-radius: 999px; background: #166534; color: #f0fdf4; font-size: .58rem; font-weight: 800; }
 .jja-elenco-card-nome { overflow: hidden; color: #f1f5f9; font-size: .76rem; font-weight: 700; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
 .jja-elenco-card-stats { display: flex; flex-wrap: nowrap; gap: 4px 6px; padding-top: 5px; border-top: 1px solid #263449; }

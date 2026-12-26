@@ -8693,6 +8693,15 @@ function criarObjetivosFixosContrato(clube, carreiraAtual) {
   };
 }
 
+function obterNumeroCamisaPadrao(posicao) {
+  const pos = String(posicao || "").toUpperCase().trim();
+  if (pos === "GOL" || pos === "GOLEIRO" || pos === "GARÇA") return 1;
+  if (pos === "DEF" || pos === "DEFENSOR") return 2 + Math.floor(Math.random() * 3);
+  if (pos === "MEI" || pos === "MEIA") return 5 + Math.floor(Math.random() * 4);
+  if (pos === "ATA" || pos === "ATACANTE") return 9 + Math.floor(Math.random() * 3);
+  return 10;
+}
+
 async function negociarContrato(contrato, carreiraAtual, idade, idadeLimite) {
   await aguardarCarregamentosFootMain();
   const overlay = document.getElementById("modal-confirmacao");
@@ -8757,6 +8766,10 @@ async function negociarContrato(contrato, carreiraAtual, idade, idadeLimite) {
         .map((anos) => `<option value="${anos}" ${anos === Math.min(Number(contrato.anosContrato) || 3, anosMaximos) ? "selected" : ""}>${anos} ${anos === 1 ? "temporada" : "temporadas"}</option>`)
         .join("")}</select>
     </label>
+    <label class="contrato-negociacao__campo" for="contrato-camisa">
+      <span>Número da camisa</span>
+      <input id="contrato-camisa" type="number" min="1" max="99" step="1" value="${obterNumeroCamisaPadrao(carreiraAtual.posicao)}">
+    </label>
     <div class="contrato-negociacao__abas" role="tablist" aria-label="Objetivos do contrato">
       <button type="button" role="tab" aria-selected="true" data-aba-contrato="competicoes">Competições</button>
       <button type="button" role="tab" aria-selected="false" data-aba-contrato="desempenho">Metas individuais</button>
@@ -8794,6 +8807,7 @@ async function negociarContrato(contrato, carreiraAtual, idade, idadeLimite) {
     const aoCancelar = () => fechar(null);
     const aoConfirmar = () => {
       const salario = Math.max(1, Math.floor(Number(formulario.querySelector("#contrato-salario").value) || 0));
+      const camisa = Number(formulario.querySelector("#contrato-camisa").value) || 0;
       const competicoesEscolhidas = [
         ...formulario.querySelectorAll('input[name="contrato-competicao"]:checked'),
       ].map((input) => input.value);
@@ -8813,6 +8827,7 @@ async function negociarContrato(contrato, carreiraAtual, idade, idadeLimite) {
               salarioAceito,
               Number(contrato.salarioProposto) || salarioBase,
             ),
+            camisa: camisa || Number(contrato.camisa) || 0,
             objetivosContrato: criarObjetivosFixosContrato(
               clube || contrato,
               carreiraAtual,
@@ -8825,6 +8840,7 @@ async function negociarContrato(contrato, carreiraAtual, idade, idadeLimite) {
         ...contrato,
         clube: contrato.clube || contrato.id,
         salarioProposto: salario,
+        camisa: camisa,
         anosContrato: Math.max(1, Math.min(anosMaximos, Math.floor(Number(formulario.querySelector("#contrato-anos").value) || 1))),
         objetivosContrato: {
           competicoes: competicoesEscolhidas,
