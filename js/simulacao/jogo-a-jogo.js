@@ -15763,6 +15763,7 @@
       estado.ano,
       jogadorUsuario,
     );
+    atribuirNumerosCamisa(elenco);
     const quantidadeReais = elenco.filter((jogador) => jogador.real).length;
     const quantidadeGerados = elenco.filter(
       (jogador) => !jogador.real && !jogador.usuario,
