@@ -8707,10 +8707,10 @@ function criarObjetivosFixosContrato(clube, carreiraAtual) {
 function obterNumeroCamisaPadrao(posicao, numerosOcupados = []) {
   const pos = String(posicao || "").toUpperCase().trim();
   let faixa;
-  if (pos === "GOL" || pos === "GOLEIRO" || pos === "GARÇA") faixa = [1];
-  else if (pos === "DEF" || pos === "DEFENSOR") faixa = [2, 3, 4];
-  else if (pos === "MEI" || pos === "MEIA") faixa = [5, 6, 7, 8];
-  else if (pos === "ATA" || pos === "ATACANTE") faixa = [9, 10, 11];
+  if (["GOL", "G", "GOLEIRO"].includes(pos)) faixa = [1];
+  else if (["ZCE", "ZCD", "ZAG", "ZC", "LE", "LD", "DEF", "DEFENSOR"].includes(pos)) faixa = [2, 3, 4, 13, 14];
+  else if (["ME", "MC", "MD", "MEI", "MEIA", "VOL", "MO"].includes(pos)) faixa = [5, 6, 7, 8, 18, 20];
+  else if (["PE", "PD", "CA", "SA", "ATA", "ATACANTE"].includes(pos)) faixa = [9, 10, 11, 17, 19];
   else return 10;
 
   const disponiveis = faixa.filter(n => !numerosOcupados.includes(n));

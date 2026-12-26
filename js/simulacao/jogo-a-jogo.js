@@ -15377,11 +15377,11 @@
       if (jogador.camisa) return; // já tem número cadastrado (ex: Messi, CR7)
       const pos = String(jogador.posicao || "").toUpperCase().trim();
       let faixa;
-      if (pos === "GOL" || pos === "GOLEIRO") faixa = [1];
-      else if (pos === "DEF") faixa = [2, 3, 4];
-      else if (pos === "MEI") faixa = [5, 6, 7, 8];
-      else if (pos === "ATA") faixa = [9, 10, 11];
-      else { jogador.camisa = 10; return; }
+      if (["GOL", "G", "GOLEIRO"].includes(pos)) faixa = [1];
+      else if (["ZCE", "ZCD", "ZAG", "ZC", "LE", "LD", "DEF", "DEFENSOR"].includes(pos)) faixa = [2, 3, 4, 13, 14];
+      else if (["ME", "MC", "MD", "MEI", "MEIA", "VOL", "MO"].includes(pos)) faixa = [5, 6, 7, 8, 18, 20];
+      else if (["PE", "PD", "CA", "SA", "ATA", "ATACANTE"].includes(pos)) faixa = [9, 10, 11, 17, 19];
+      else { jogador.camisa = [10]; return; }
 
       const disponiveis = faixa.filter(n => !numerosOcupados.has(n));
       const numero = disponiveis.length > 0 ? disponiveis[0] : faixa[Math.floor(Math.random() * faixa.length)];
