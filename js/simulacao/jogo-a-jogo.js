@@ -15383,8 +15383,13 @@
       else if (["PE", "PD", "CA", "SA", "ATA", "ATACANTE"].includes(pos)) faixa = [9, 10, 11, 17, 19];
       else { jogador.camisa = [10]; return; }
 
-      const disponiveis = faixa.filter(n => !numerosOcupados.has(n));
-      const numero = disponiveis.length > 0 ? disponiveis[0] : faixa[Math.floor(Math.random() * faixa.length)];
+      let disponiveis = faixa.filter(n => !numerosOcupados.has(n));
+      if (disponiveis.length === 0) {
+        for (let n = 1; n <= 99; n++) {
+          if (!numerosOcupados.has(n)) { disponiveis.push(n); break; }
+        }
+      }
+      const numero = disponiveis[0];
       numerosOcupados.add(numero);
       jogador.camisa = [numero];
     });
