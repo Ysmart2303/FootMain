@@ -2318,6 +2318,7 @@
     if (!participou || !titularidadeProfissionalAtiva(estado?.clubeId)) return;
     prepararElencosLiga([estado.clubeId]);
     const elenco = estado.elencosLiga?.[estado.clubeId] || [];
+    atribuirNumerosCamisa(elenco);
     const jogador = elenco.find(
       (item) => String(item.id) === String(estado.carreiraId),
     );
@@ -15644,6 +15645,7 @@
       atualUsuario.assistencias = assistenciasUsuario;
       estatisticas.set(estado.carreiraId, atualUsuario);
     }
+    atribuirNumerosCamisa(elenco);
     const ordenarElenco = (jogadores) =>
       jogadores
         .slice()
