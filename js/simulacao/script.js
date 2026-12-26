@@ -5778,7 +5778,7 @@ function renderHistorico() {
 
       return `
             <li class="temporada-card">
-                <header class="temporada-resumo">
+                <header class="temporada-resumo" aria-label="Resumo da temporada">
                     <section class="temporada-resumo__perfil" aria-label="Identificação da temporada">
                         <div class="temporada-resumo__ano">
                             <span>Ano</span>
@@ -5789,11 +5789,11 @@ function renderHistorico() {
                             <strong>${escaparHTML(temporada.nome)}</strong>
                         </div>
                     </section>
+                    <section class="temporada-resumo__clube" aria-label="Clube da temporada">
+                        <span class="temporada-resumo__rotulo">Clube</span>
+                        <strong>${clube ? htmlEscudoClube(clube, "mini") : ""}<span>${escaparHTML(clube?.nome || "Sem clube")}</span></strong>
+                    </section>
                     <section class="temporada-resumo__dados" aria-label="Dados da temporada">
-                        <div class="temporada-resumo__item temporada-resumo__item--clube">
-                            <span class="temporada-resumo__rotulo">Clube</span>
-                            <strong>${clube ? htmlEscudoClube(clube, "mini") : ""}<span>${escaparHTML(clube?.nome || "Sem clube")}</span></strong>
-                        </div>
                         <div class="temporada-resumo__item">
                             <span class="temporada-resumo__rotulo">Posição</span>
                             <strong>${escaparHTML(temporada.posicao)}</strong>
