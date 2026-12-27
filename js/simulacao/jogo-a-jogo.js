@@ -1490,6 +1490,112 @@
     }
   }
 
+  async function resolverPedidoCamisaContrato() {
+    if (!estado || !estado.clubeId || !estado.carreiraId) return;
+    const elenco = estado.elencosLiga?.[estado.clubeId] || [];
+    const usuario = elenco.find(
+      (j) => String(j.id) === String(estado.carreiraId),
+    );
+    if (!usuario) return;
+
+    const numeroDo = (j) =>
+      Number(Array.isArray(j.camisa) ? j.camisa[0] : j.camisa);
+    const camisaPedida = obterCamisaUsuario();
+    if (!camisaPedida) return;
+
+    const ocupados = new Set();
+    elenco.forEach((j) => {
+      if (String(j.id) === String(estado.carreiraId)) return;
+      const n = numeroDo(j);
+      if (Number.isInteger(n) && n >= 1 && n <= 99) ocupados.add(n);
+    });
+    const primeiroLivre = (ignorar = -1) => {
+      for (let n = 1; n <= 99; n++) {
+        if (!ocupados.has(n) && n !== ignorar) return n;
+      }
+      return camisaPedida;
+    };
+
+    let carreira = null;
+    try {
+      carreira =
+        typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : null;
+    } catch {}
+
+    const persistir = (numero) => {
+      usuario.camisa = [numero];
+      estado.camisa = numero;
+      if (carreira) {
+        carreira.camisa = numero;
+        if (typeof salvarCarreiraAtual === "function")
+          salvarCarreiraAtual(carreira);
+      }
+    };
+
+    const dono = elenco.find(
+      (j) =>
+        String(j.id) !== String(estado.carreiraId) &&
+        numeroDo(j) === camisaPedida,
+    );
+    if (!dono) {
+      persistir(camisaPedida);
+      return;
+    }
+
+    const clube = obterClube(estado.clubeId);
+    const nomeClube = clube?.nome || "O clube";
+    const fama = Math.max(
+      0,
+      Math.min(100, Number(carreira?.reputacaoGeral) || 0),
+    );
+    const confianca = Math.max(
+      0,
+      Math.min(10, Number(carreira?.confiancaClube ?? 5)),
+    );
+    const valor = Math.max(0, Number(carreira?.salarioAtual) || 0);
+    const fatorFama = Math.min(0.35, fama / 280);
+    const fatorConfianca = confianca * 0.025;
+    const fatorTransferencia = Math.min(0.25, valor / 40000000);
+    const fatorDono = dono.real ? (Number(dono.pesoRanking) > 6 ? -0.2 : -0.1) : 0;
+    const chance = Math.max(
+      0.05,
+      Math.min(
+        0.9,
+        0.1 + fatorFama + fatorConfianca + fatorTransferencia + fatorDono,
+      ),
+    );
+    const chip = typeof chipCamisa === "function"
+      ? chipCamisa
+      : (n) => `<span class="modal-numero-camisa">${n}</span>`;
+    const avisar =
+      typeof mostrarAvisoCamisa === "function"
+        ? mostrarAvisoCamisa
+        : (titulo, html) => {
+            window.alert(`${titulo}: ${html.replace(/<[^>]*>/g, "")}`);
+            return Promise.resolve();
+          };
+
+    if (Math.random() < chance) {
+      const novoNumeroDono = primeiroLivre(camisaPedida);
+      dono.camisa = [novoNumeroDono];
+      ocupados.add(novoNumeroDono);
+      persistir(camisaPedida);
+      await avisar(
+        "Pedido aceito!",
+        `${nomeClube} aceitou seu pedido: <strong>${dono.nome}</strong> cedeu a camisa ${chip(camisaPedida)} para você e passou a usar a ${chip(novoNumeroDono)}.`,
+        "✅",
+      );
+    } else {
+      const alternativa = primeiroLivre(camisaPedida);
+      persistir(alternativa);
+      await avisar(
+        "Pedido negado",
+        `<strong>${nomeClube}</strong> não cedeu a camisa ${chip(camisaPedida)}: <strong>${dono.nome}</strong> já a usa e o clube não aceitou sua requisição.<br><br>Fama ${fama}/100 · Confiança ${confianca}/10<br><br>Você ficará com a camisa ${chip(alternativa)}.`,
+        "👕",
+      );
+    }
+  }
+
   function avaliarDisputaCamisaCompanheiro() {
     if (
       !estado ||
@@ -5708,9 +5814,9 @@
           Number(contratoEscolhido.salarioProposto) ||
           carreira.salarioAtual ||
           0;
-        if (Number(contratoEscolhido.camisa) > 0)
-          carreira.camisa = Number(contratoEscolhido.camisa);
       }
+      if (Number(contratoEscolhido?.camisa) > 0)
+        carreira.camisa = Number(contratoEscolhido.camisa);
       if (contratoEscolhido?.objetivosContrato) {
         carreira.objetivosContrato = normalizarObjetivosContrato(
           contratoEscolhido.objetivosContrato,
@@ -5944,6 +6050,9 @@
       renderizar();
       ocultarCarregamento();
       carregamentoTemporadaAtivo = false;
+      await resolverPedidoCamisaContrato();
+      renderizar();
+      salvar();
       const convocado = estado.estatisticas.convocado
         ? ` Convocado para ${SELECOES.find((s) => s.id === nacionalidade)?.nome || "a seleção"}; partidas internacionais adicionadas ao calendário.`
         : "";
@@ -18518,6 +18627,8 @@
       cobrarEmpresarioFimTemporada: (...args) =>
         cobrarEmpresarioFimTemporada(...args),
       prepararElencosLiga: () => prepararElencosLiga(),
+      resolverPedidoCamisaContrato: () => resolverPedidoCamisaContrato(),
+      iniciar: () => iniciar(),
       gerarEventosIndividuaisLiga: (...args) =>
         gerarEventosIndividuaisLiga(...args),
       obterRankingsLiga: () => obterRankingsLiga(),

@@ -8771,54 +8771,9 @@ function chipCamisa(numero) {
   return `<span class="modal-numero-camisa">${numero}</span>`;
 }
 
-async function avaliarPedidoCamisaContrato(camisaPedida, clubeId, clube, contrato, carreiraAtual, confianca) {
+function normalizarCamisaContrato(camisaPedida) {
   const camisa = Math.floor(Number(camisaPedida) || 0);
-  const ocupantes =
-    typeof window.FootMainCamisa?.obterOcupantes === "function"
-      ? window.FootMainCamisa.obterOcupantes(clubeId)
-      : new Map();
-  if (!camisa || camisa < 1 || camisa > 99 || !ocupantes.has(camisa)) return camisa;
-
-  const dono = ocupantes.get(camisa);
-  const fama = Math.max(0, Math.min(100, Number(carreiraAtual.reputacaoGeral) || 0));
-  const valor = Math.max(
-    0,
-    Number(contrato.valorMercado) || Number(contrato.salarioProposto) || 0,
-  );
-  const fatorFama = Math.min(0.35, fama / 280);
-  const fatorConfianca = confianca * 0.025;
-  const fatorTransferencia = Math.min(0.25, valor / 40000000);
-  const fatorDono = dono.real ? (Number(dono.pesoRanking) > 6 ? -0.2 : -0.1) : 0;
-  const chance = Math.max(0.05, Math.min(0.9, 0.1 + fatorFama + fatorConfianca + fatorTransferencia + fatorDono));
-  const nomeClube = clube?.nome || "O clube";
-
-  if (Math.random() < chance) {
-    const novoNumeroDono =
-      typeof window.FootMainCamisa?.obterLivre === "function"
-        ? window.FootMainCamisa.obterLivre(clubeId, dono.posicao)
-        : obterNumeroCamisaPadrao(dono.posicao, [...ocupantes.keys()]);
-    const cedido =
-      typeof window.FootMainCamisa?.cederNumero === "function"
-        ? window.FootMainCamisa.cederNumero(clubeId, camisa, novoNumeroDono)
-        : null;
-    await mostrarAvisoCamisa(
-      "Pedido aceito!",
-      `${escaparHTML(nomeClube)} aceitou seu pedido: <strong>${escaparHTML(dono.nome)}</strong> cedeu a camisa ${chipCamisa(camisa)} para você${cedido ? ` e passou a usar a ${chipCamisa(novoNumeroDono)}` : ""}.`,
-      "✅",
-    );
-    return camisa;
-  }
-
-  const alternativa =
-    typeof window.FootMainCamisa?.obterLivre === "function"
-      ? window.FootMainCamisa.obterLivre(clubeId, carreiraAtual.posicao)
-      : obterNumeroCamisaPadrao(carreiraAtual.posicao, [...ocupantes.keys()]);
-  await mostrarAvisoCamisa(
-    "Pedido negado",
-    `<strong>${escaparHTML(nomeClube)}</strong> não cedeu a camisa ${chipCamisa(camisa)}: <strong>${escaparHTML(dono.nome)}</strong> já a usa e o clube não aceitou sua requisição.<br><br>Fama ${fama}/100 · Confiança ${confianca}/10 · Transferência ${escaparHTML(formatarValorEuro(valor))}<br><br>Você ficará com a camisa ${chipCamisa(alternativa)}.`,
-    "👕",
-  );
-  return alternativa;
+  return camisa >= 1 && camisa <= 99 ? camisa : 0;
 }
 
 async function negociarContrato(contrato, carreiraAtual, idade, idadeLimite) {
@@ -8834,22 +8789,11 @@ async function negociarContrato(contrato, carreiraAtual, idade, idadeLimite) {
     return null;
 
   const clube = obterClube(contrato.clube || contrato.id);
-  const clubeIdNegociacao = clube?.id || contrato.clube || contrato.id || "";
-  const numerosOcupadosContrato =
-    typeof window.FootMainCamisa?.obterOcupantes === "function"
-      ? [...window.FootMainCamisa.obterOcupantes(clubeIdNegociacao).keys()]
-      : [];
   const camisaAtualUsuario = Math.floor(Number(carreiraAtual.camisa) || 0);
-  const camisaPadraoContrato =
-    typeof window.FootMainCamisa?.obterLivre === "function"
-      ? window.FootMainCamisa.obterLivre(clubeIdNegociacao, carreiraAtual.posicao)
-      : obterNumeroCamisaPadrao(carreiraAtual.posicao, numerosOcupadosContrato);
   const camisaInicialContrato =
-    camisaAtualUsuario > 0 &&
-    camisaAtualUsuario <= 99 &&
-    !numerosOcupadosContrato.includes(camisaAtualUsuario)
+    camisaAtualUsuario >= 1 && camisaAtualUsuario <= 99
       ? camisaAtualUsuario
-      : camisaPadraoContrato;
+      : obterNumeroCamisaPadrao(carreiraAtual.posicao);
   const salarioBase = Math.max(
     1,
     Number(carreiraAtual.salarioAtual) ||
@@ -8962,15 +8906,9 @@ async function negociarContrato(contrato, carreiraAtual, idade, idadeLimite) {
               salarioAceito,
               Number(contrato.salarioProposto) || salarioBase,
             ),
-            camisa:
-              (await avaliarPedidoCamisaContrato(
-                camisaPedida || Number(contrato.camisa) || 0,
-                clubeIdNegociacao,
-                clube,
-                contrato,
-                carreiraAtual,
-                confianca,
-              )) || camisaPedida || 0,
+            camisa: normalizarCamisaContrato(
+              camisaPedida || Number(contrato.camisa) || 0,
+            ),
             objetivosContrato: criarObjetivosFixosContrato(
               clube || contrato,
               carreiraAtual,
@@ -8983,14 +8921,7 @@ async function negociarContrato(contrato, carreiraAtual, idade, idadeLimite) {
         ...contrato,
         clube: contrato.clube || contrato.id,
         salarioProposto: salario,
-        camisa: await avaliarPedidoCamisaContrato(
-          camisaPedida,
-          clubeIdNegociacao,
-          clube,
-          contrato,
-          carreiraAtual,
-          confianca,
-        ),
+        camisa: normalizarCamisaContrato(camisaPedida),
         anosContrato: Math.max(1, Math.min(anosMaximos, Math.floor(Number(formulario.querySelector("#contrato-anos").value) || 1))),
         objetivosContrato: {
           competicoes: competicoesEscolhidas,
