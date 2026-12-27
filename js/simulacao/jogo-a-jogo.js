@@ -914,6 +914,8 @@
         await exibirModalBolaDeOuro(item.ranking);
       } else if (item.tipo === "evento") {
         await exibirModalEvento(item.tipoEvento, item.mensagem, item.icone);
+      } else if (item.tipo === "camisa-disputa") {
+        await exibirModalDisputaCamisa(item.nome, item.numero);
       } else if (item.tipo === "ultima-partida") {
         await exibirModalUltimaPartida();
       } else if (item.tipo === "resumo-temporada") {
@@ -1402,6 +1404,101 @@
       continuar.addEventListener("click", fechar);
       document.addEventListener("keydown", aoTeclar);
       modal.addEventListener("click", aoClicarFora);
+    });
+  }
+
+  async function exibirModalDisputaCamisa(nomeCompanheiro, numero) {
+    await aguardarCarregamentoLiberado();
+    if (!estado || !estado.clubeId) return;
+    const clube = obterClube(estado.clubeId);
+    const clubeNome = clube?.nome || "seu clube";
+    const perguntar =
+      typeof confirmarAcao === "function"
+        ? confirmarAcao
+        : (msg) => Promise.resolve(window.confirm(msg));
+    const ceder = await perguntar(
+      `${nomeCompanheiro}, novo companheiro do ${clubeNome}, pediu para ficar com a camisa ${numero}, que é sua. Deseja cedê-la? Ceder agrada o elenco; recusar pode gerar atrito e custar reputação.`,
+      `Disputa pela camisa ${numero}`,
+    );
+    let carreira = null;
+    try {
+      carreira =
+        typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : null;
+    } catch {}
+    const elenco = estado.elencosLiga?.[estado.clubeId] || [];
+    const usuario = elenco.find(
+      (j) => String(j.id) === String(estado.carreiraId),
+    );
+    const companheiro = elenco.find(
+      (j) =>
+        String(j.id) !== String(estado.carreiraId) &&
+        j.nome === nomeCompanheiro,
+    );
+
+    if (ceder) {
+      const novoNumero =
+        typeof window.FootMainCamisa?.obterLivre === "function"
+          ? window.FootMainCamisa.obterLivre(estado.clubeId, estado.posicao)
+          : obterNumeroCamisaPadrao(estado.posicao, [numero]);
+      if (companheiro) companheiro.camisa = [numero];
+      if (usuario) usuario.camisa = [novoNumero];
+      estado.camisa = novoNumero;
+      if (carreira) {
+        carreira.camisa = novoNumero;
+        carreira.confiancaClube = Math.min(
+          10,
+          Math.max(0, Number(carreira.confiancaClube ?? 5) + 1),
+        );
+        if (typeof salvarCarreiraAtual === "function")
+          salvarCarreiraAtual(carreira);
+      }
+      window.alert(
+        `Você cedeu a camisa ${numero} para ${nomeCompanheiro} e passou a usar a ${novoNumero}. O elenco aprovou sua atitude (confiança +1).`,
+      );
+    } else {
+      if (carreira) {
+        carreira.confiancaClube = Math.max(
+          0,
+          Number(carreira.confiancaClube ?? 5) - 1,
+        );
+        carreira.reputacaoGeral = Math.max(
+          0,
+          Number(carreira.reputacaoGeral || 0) - 3,
+        );
+        if (typeof salvarCarreiraAtual === "function")
+          salvarCarreiraAtual(carreira);
+      }
+      window.alert(
+        `Você manteve a camisa ${numero}, mas a discussão com ${nomeCompanheiro} custou reputação no ${clubeNome} (confiança -1, reputação -3).`,
+      );
+    }
+  }
+
+  function avaliarDisputaCamisaCompanheiro() {
+    if (
+      !estado ||
+      !estado.clubeId ||
+      !estado.carreiraId ||
+      !titularidadeProfissionalAtiva(estado.clubeId) ||
+      estado.camisaDisputaAno === estado.ano
+    )
+      return;
+    const numero = obterCamisaUsuario();
+    if (!numero) return;
+    const elenco = estado.elencosLiga?.[estado.clubeId] || [];
+    const candidatos = elenco.filter(
+      (j) =>
+        String(j.id) !== String(estado.carreiraId) &&
+        !String(j.id).startsWith("real:"),
+    );
+    if (!candidatos.length) return;
+    const companheiro =
+      candidatos[Math.floor(Math.random() * candidatos.length)];
+    estado.camisaDisputaAno = estado.ano;
+    filaModaisPartida.push({
+      tipo: "camisa-disputa",
+      nome: companheiro.nome || "um novo companheiro",
+      numero,
     });
   }
 
@@ -2318,7 +2415,8 @@
     if (!participou || !titularidadeProfissionalAtiva(estado?.clubeId)) return;
     prepararElencosLiga([estado.clubeId]);
     const elenco = estado.elencosLiga?.[estado.clubeId] || [];
-    atribuirNumerosCamisa(elenco);
+    const camisaUsuario = obterCamisaUsuario();
+    atribuirNumerosCamisa(elenco, camisaUsuario ? [camisaUsuario] : []);
     const jogador = elenco.find(
       (item) => String(item.id) === String(estado.carreiraId),
     );
@@ -5594,6 +5692,8 @@
           Number(contratoEscolhido.salarioProposto) ||
           carreira.salarioAtual ||
           0;
+        if (Number(contratoEscolhido.camisa) > 0)
+          carreira.camisa = Number(contratoEscolhido.camisa);
       }
       if (contratoEscolhido?.objetivosContrato) {
         carreira.objetivosContrato = normalizarObjetivosContrato(
@@ -5749,6 +5849,7 @@
         posicaoSelecao: String(carreira.posicaoSelecao || posicao).toUpperCase(),
         nacionalidade,
         overall,
+        camisa: Number(carreira.camisa) || 0,
         atributos: modeloTemporada?.atributos || null,
         idade,
         idadeLimite,
@@ -5817,6 +5918,7 @@
         salvaOficialmente: false,
       };
       prepararElencosLiga();
+      avaliarDisputaCamisaCompanheiro();
       estado.calendarioEstatisticoNpc = gerarCalendarioEstatisticoNpc(
         times,
         partidas,
@@ -7252,6 +7354,7 @@
           id: `real:${jogador.id}`,
           nome: jogador.nome,
           posicao,
+          camisa: jogador.camisa,
           nacionalidade:
             jogador.nacionalidade ||
             jogador.selecao?.[0]?.selecao ||
@@ -7347,6 +7450,7 @@
         id: `real:${jogador.id}`,
         nome: jogador.nome,
         posicao,
+        camisa: jogador.camisa,
         idade,
         nacionalidade: selecaoId,
         jogos,
@@ -7519,11 +7623,31 @@
 
   const anoElencosPreparadosPorEstado = new WeakMap();
 
+  function obterCamisaUsuario() {
+    const n = Number(estado?.camisa);
+    if (Number.isInteger(n) && n >= 1 && n <= 99) return n;
+    try {
+      const c =
+        typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : null;
+      const m = Number(c?.camisa);
+      if (Number.isInteger(m) && m >= 1 && m <= 99) return m;
+      if (c && typeof obterTemporadasDaCarreira === "function") {
+        const temporadas = obterTemporadasDaCarreira(c);
+        for (let i = temporadas.length - 1; i >= 0; i--) {
+          const t = Number(temporadas[i]?.contrato?.camisa);
+          if (Number.isInteger(t) && t >= 1 && t <= 99) return t;
+        }
+      }
+    } catch {}
+    return 0;
+  }
+
   function prepararElencosLiga(clubesSolicitados = null) {
     if (!estado || !estado.clubeId || !titularidadeProfissionalAtiva(estado.clubeId))
       return;
 
     estado.elencosLiga ||= {};
+    const camisaUsuario = obterCamisaUsuario();
     let controle = anoElencosPreparadosPorEstado.get(estado);
     if (!controle || controle.ano !== Number(estado.ano)) {
       controle = { ano: Number(estado.ano), clubes: new Set() };
@@ -7576,7 +7700,10 @@
           jogador.statusElenco = "reserva";
         }
       });
-      atribuirNumerosCamisa(estado.elencosLiga[clubeId]);
+      atribuirNumerosCamisa(
+        estado.elencosLiga[clubeId],
+        camisaUsuario ? [camisaUsuario] : [],
+      );
       organizarElencoTitulares(estado.elencosLiga[clubeId]);
       controle.clubes.add(String(clubeId));
     });
@@ -7600,6 +7727,7 @@
     jogador.nome = estado.nome || jogador.nome || "Jogador";
     jogador.posicao = String(estado.posicao || jogador.posicao || "CA").toUpperCase();
     jogador.nacionalidade = estado.nacionalidade || jogador.nacionalidade || "";
+    if (camisaUsuario) jogador.camisa = [camisaUsuario];
     jogador.clubeId = estado.clubeId;
     jogador.statusElenco ||= "reserva";
     jogador.bonusTitularidade = Math.max(0, Number(jogador.bonusTitularidade) || 0);
@@ -15366,14 +15494,32 @@
     return "mei";
   }
 
-  function atribuirNumerosCamisa(jogadores) {
-    const numerosOcupados = new Set();
-    jogadores.forEach((j) => {
-      if (j.camisa) {
-        const n = Array.isArray(j.camisa) ? j.camisa[0] : j.camisa;
-        numerosOcupados.add(n);
+  function atribuirNumerosCamisa(jogadores, reservados = []) {
+    const reais = jogadores.filter(
+      (j) => String(j.id).startsWith("real:") || j.real === true,
+    );
+    const preferencia = [
+      ...reais,
+      ...jogadores.filter((j) => !reais.includes(j)),
+    ];
+    const vistos = new Map();
+    preferencia.forEach((j) => {
+      if (!j.camisa) return;
+      const n = Number(Array.isArray(j.camisa) ? j.camisa[0] : j.camisa);
+      if (!Number.isInteger(n) || n < 1 || n > 99) {
+        delete j.camisa;
+      } else if (vistos.has(n)) {
+        delete j.camisa;
+      } else {
+        vistos.set(n, j);
       }
     });
+    const numerosOcupados = new Set([
+      ...(Array.isArray(reservados) ? reservados : [])
+        .map((n) => Number(n))
+        .filter((n) => Number.isInteger(n) && n >= 1 && n <= 99),
+      ...vistos.keys(),
+    ]);
     jogadores.forEach((jogador) => {
       if (jogador.camisa) return; // já tem número cadastrado (ex: Messi, CR7)
       const pos = String(jogador.posicao || "").toUpperCase().trim();
@@ -15396,6 +15542,62 @@
     });
   }
 
+  function obterOcupantesCamisaDoClube(clubeId) {
+    const mapa = new Map();
+    if (!clubeId) return mapa;
+    if (
+      estado &&
+      typeof titularidadeProfissionalAtiva === "function" &&
+      titularidadeProfissionalAtiva(clubeId)
+    ) {
+      prepararElencosLiga([clubeId]);
+    }
+    const elenco = estado?.elencosLiga?.[clubeId] || [];
+    elenco.forEach((j) => {
+      if (String(j.id) === String(estado?.carreiraId)) return;
+      if (!j.camisa) return;
+      const n = Number(Array.isArray(j.camisa) ? j.camisa[0] : j.camisa);
+      if (Number.isInteger(n) && n >= 1 && n <= 99 && !mapa.has(n)) {
+        mapa.set(n, {
+          nome: j.nome || "companheiro",
+          posicao: j.posicao || "CA",
+          real: String(j.id).startsWith("real:") || j.real === true,
+          pesoRanking: Number(j.pesoRanking) || 1,
+        });
+      }
+    });
+    return mapa;
+  }
+
+  window.FootMainCamisa = {
+    obterOcupantes: obterOcupantesCamisaDoClube,
+    obterLivre(clubeId, posicao) {
+      const ocupados = [...obterOcupantesCamisaDoClube(clubeId).keys()];
+      return typeof obterNumeroCamisaPadrao === "function"
+        ? obterNumeroCamisaPadrao(posicao, ocupados)
+        : 10;
+    },
+    cederNumero(clubeId, numero, novoNumero) {
+      const elenco = estado?.elencosLiga?.[clubeId] || [];
+      const dono = elenco.find((j) => {
+        if (String(j.id) === String(estado?.carreiraId)) return false;
+        const n = Array.isArray(j.camisa) ? j.camisa[0] : j.camisa;
+        return Number(n) === Number(numero);
+      });
+      if (!dono) return null;
+      delete dono.camisa;
+      if (
+        Number.isInteger(Number(novoNumero)) &&
+        Number(novoNumero) >= 1 &&
+        Number(novoNumero) <= 99 &&
+        !obterOcupantesCamisaDoClube(clubeId).has(Number(novoNumero))
+      ) {
+        dono.camisa = [Number(novoNumero)];
+      }
+      return { nome: dono.nome || "companheiro", id: dono.id };
+    },
+  };
+
   function renderCardsElenco(jogadores, opcoes) {
     if (!jogadores.length)
       return '<p class="jja-elenco-vazio">Sem jogadores neste grupo.</p>';
@@ -15416,7 +15618,7 @@
         return `<article class="jja-elenco-card${usuario ? " meu-elenco" : ""}">
           <div class="jja-elenco-card-topo">
             <span class="jja-elenco-pos jja-elenco-pos--${setorPosicaoElenco(posicao)}">${escapar(posicao)}</span>
-            <span class="jja-elenco-card-marcadores">${numeroCamisa ? `<span class="jja-elenco-camisa" title="Número da camisa">${numeroCamisa}</span>` : ""}${real ? '<span class="jja-elenco-real" title="Jogador real">★</span>' : ""}${usuario ? '<span class="jja-elenco-voce">Você</span>' : ""}</span>
+            <span class="jja-elenco-card-marcadores">${numeroCamisa ? `<span class="jja-elenco-camisa" title="Número da camisa">${numeroCamisa}</span>` : ""}${usuario ? '<span class="jja-elenco-voce">Você</span>' : ""}</span>
           </div>
           <div class="jja-elenco-card-nome" title="${escapar(jogador.nome)}">${escapar(jogador.nome)}${real ? '<span class="jja-elenco-real-pequeno" title="Jogador real">★</span>' : ""}</div>
           <div class="jja-elenco-card-stats">${statsHtml}</div>
@@ -15645,7 +15847,8 @@
       atualUsuario.assistencias = assistenciasUsuario;
       estatisticas.set(estado.carreiraId, atualUsuario);
     }
-    atribuirNumerosCamisa(elenco);
+    const camisaUsuario = obterCamisaUsuario();
+    atribuirNumerosCamisa(elenco, camisaUsuario ? [camisaUsuario] : []);
     const ordenarElenco = (jogadores) =>
       jogadores
         .slice()
@@ -15756,6 +15959,7 @@
           gols: Number(estatisticasUsuario.golsSelecao) || 0,
           assistencias: Number(estatisticasUsuario.assistenciasSelecao) || 0,
           pesoRanking: Math.max(1, (Number(estado.overall) || 50) / 10),
+          camisa: obterCamisaUsuario() ? [obterCamisaUsuario()] : undefined,
           real: false,
           usuario: true,
         }
@@ -15765,7 +15969,8 @@
       estado.ano,
       jogadorUsuario,
     );
-    atribuirNumerosCamisa(elenco);
+    const camisaUsuario = obterCamisaUsuario();
+    atribuirNumerosCamisa(elenco, camisaUsuario ? [camisaUsuario] : []);
     const quantidadeReais = elenco.filter((jogador) => jogador.real).length;
     const quantidadeGerados = elenco.filter(
       (jogador) => !jogador.real && !jogador.usuario,
