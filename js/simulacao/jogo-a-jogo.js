@@ -1452,9 +1452,17 @@
         if (typeof salvarCarreiraAtual === "function")
           salvarCarreiraAtual(carreira);
       }
-      window.alert(
-        `Você cedeu a camisa ${numero} para ${nomeCompanheiro} e passou a usar a ${novoNumero}. O elenco aprovou sua atitude (confiança +1).`,
-      );
+      if (typeof mostrarAvisoCamisa === "function") {
+        await mostrarAvisoCamisa(
+          "Camisa cedida",
+          `Você cedeu a camisa <span class="modal-numero-camisa">${numero}</span> para <strong>${nomeCompanheiro}</strong> e passou a usar a <span class="modal-numero-camisa">${novoNumero}</span>.<br><br>O elenco aprovou sua atitude (confiança +1).`,
+          "🤝",
+        );
+      } else {
+        window.alert(
+          `Você cedeu a camisa ${numero} para ${nomeCompanheiro} e passou a usar a ${novoNumero}. O elenco aprovou sua atitude (confiança +1).`,
+        );
+      }
     } else {
       if (carreira) {
         carreira.confiancaClube = Math.max(
@@ -1468,9 +1476,17 @@
         if (typeof salvarCarreiraAtual === "function")
           salvarCarreiraAtual(carreira);
       }
-      window.alert(
-        `Você manteve a camisa ${numero}, mas a discussão com ${nomeCompanheiro} custou reputação no ${clubeNome} (confiança -1, reputação -3).`,
-      );
+      if (typeof mostrarAvisoCamisa === "function") {
+        await mostrarAvisoCamisa(
+          "Camisa mantida",
+          `Você manteve a camisa <span class="modal-numero-camisa">${numero}</span>, mas a discussão com <strong>${nomeCompanheiro}</strong> custou reputação no <strong>${clubeNome}</strong>.<br><br>Confiança -1 · Reputação -3`,
+          "⚠️",
+        );
+      } else {
+        window.alert(
+          `Você manteve a camisa ${numero}, mas a discussão com ${nomeCompanheiro} custou reputação no ${clubeNome} (confiança -1, reputação -3).`,
+        );
+      }
     }
   }
 

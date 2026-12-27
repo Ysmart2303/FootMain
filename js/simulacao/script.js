@@ -3083,6 +3083,42 @@ async function confirmarAcao(mensagem, titulo = "Confirmar ação") {
   });
 }
 
+async function mostrarAvisoCamisa(titulo, htmlMensagem, icone = "👕") {
+  await aguardarCarregamentosFootMain();
+  return new Promise((resolve) => {
+    const overlay = document.getElementById("modal-camisa");
+    const tituloEl = document.getElementById("modal-camisa-titulo");
+    const mensagemEl = document.getElementById("modal-camisa-mensagem");
+    const iconeEl = document.getElementById("modal-camisa-icone");
+    const botao = document.getElementById("modal-camisa-entendi");
+    if (!overlay || !botao) {
+      resolve();
+      return;
+    }
+    tituloEl.textContent = titulo;
+    mensagemEl.innerHTML = htmlMensagem;
+    iconeEl.textContent = icone;
+    const fechar = () => {
+      overlay.hidden = true;
+      botao.removeEventListener("click", fechar);
+      document.removeEventListener("keydown", aoTeclar);
+      overlay.removeEventListener("click", aoClicarFora);
+      resolve();
+    };
+    const aoTeclar = (evento) => {
+      if (evento.key === "Escape" || evento.key === "Enter") fechar();
+    };
+    const aoClicarFora = (evento) => {
+      if (evento.target === overlay) fechar();
+    };
+    botao.addEventListener("click", fechar);
+    document.addEventListener("keydown", aoTeclar);
+    overlay.addEventListener("click", aoClicarFora);
+    overlay.hidden = false;
+    botao.focus();
+  });
+}
+
 async function escolherAcaoContrato(
   clube,
   temporadasRestantes,
@@ -8729,7 +8765,11 @@ function obterNumeroCamisaPadrao(posicao, numerosOcupados = []) {
   return faixa[Math.floor(Math.random() * faixa.length)];
 }
 
-function avaliarPedidoCamisaContrato(camisaPedida, clubeId, clube, contrato, carreiraAtual, confianca) {
+function chipCamisa(numero) {
+  return `<span class="modal-numero-camisa">${numero}</span>`;
+}
+
+async function avaliarPedidoCamisaContrato(camisaPedida, clubeId, clube, contrato, carreiraAtual, confianca) {
   const camisa = Math.floor(Number(camisaPedida) || 0);
   const ocupantes =
     typeof window.FootMainCamisa?.obterOcupantes === "function"
@@ -8759,8 +8799,10 @@ function avaliarPedidoCamisaContrato(camisaPedida, clubeId, clube, contrato, car
       typeof window.FootMainCamisa?.cederNumero === "function"
         ? window.FootMainCamisa.cederNumero(clubeId, camisa, novoNumeroDono)
         : null;
-    window.alert(
-      `${nomeClube} aceitou seu pedido: ${dono.nome} cedeu a camisa ${camisa} para você${cedido ? ` e passou a usar a ${novoNumeroDono}` : ""}.`,
+    await mostrarAvisoCamisa(
+      "Pedido aceito!",
+      `${escaparHTML(nomeClube)} aceitou seu pedido: <strong>${escaparHTML(dono.nome)}</strong> cedeu a camisa ${chipCamisa(camisa)} para você${cedido ? ` e passou a usar a ${chipCamisa(novoNumeroDono)}` : ""}.`,
+      "✅",
     );
     return camisa;
   }
@@ -8769,8 +8811,10 @@ function avaliarPedidoCamisaContrato(camisaPedida, clubeId, clube, contrato, car
     typeof window.FootMainCamisa?.obterLivre === "function"
       ? window.FootMainCamisa.obterLivre(clubeId, carreiraAtual.posicao)
       : obterNumeroCamisaPadrao(carreiraAtual.posicao, [...ocupantes.keys()]);
-  window.alert(
-    `${nomeClube} não cedeu a camisa ${camisa}: ${dono.nome} já a usa e o clube não aceitou sua requisição (fama ${fama}/100, confiança ${confianca}/10, valor ${formatarValorEuro(valor)}). Você ficará com a camisa ${alternativa}.`,
+  await mostrarAvisoCamisa(
+    "Pedido negado",
+    `<strong>${escaparHTML(nomeClube)}</strong> não cedeu a camisa ${chipCamisa(camisa)}: <strong>${escaparHTML(dono.nome)}</strong> já a usa e o clube não aceitou sua requisição.<br><br>Fama ${fama}/100 · Confiança ${confianca}/10 · Transferência ${escaparHTML(formatarValorEuro(valor))}<br><br>Você ficará com a camisa ${chipCamisa(alternativa)}.`,
+    "👕",
   );
   return alternativa;
 }
@@ -8894,7 +8938,7 @@ async function negociarContrato(contrato, carreiraAtual, idade, idadeLimite) {
       resolve(resultado);
     };
     const aoCancelar = () => fechar(null);
-    const aoConfirmar = () => {
+    const aoConfirmar = async () => {
       const salario = Math.max(1, Math.floor(Number(formulario.querySelector("#contrato-salario").value) || 0));
       const camisaPedida = Math.floor(Number(formulario.querySelector("#contrato-camisa").value) || 0);
       const competicoesEscolhidas = [
@@ -8917,14 +8961,14 @@ async function negociarContrato(contrato, carreiraAtual, idade, idadeLimite) {
               Number(contrato.salarioProposto) || salarioBase,
             ),
             camisa:
-              avaliarPedidoCamisaContrato(
+              (await avaliarPedidoCamisaContrato(
                 camisaPedida || Number(contrato.camisa) || 0,
                 clubeIdNegociacao,
                 clube,
                 contrato,
                 carreiraAtual,
                 confianca,
-              ) || camisaPedida || 0,
+              )) || camisaPedida || 0,
             objetivosContrato: criarObjetivosFixosContrato(
               clube || contrato,
               carreiraAtual,
@@ -8937,7 +8981,7 @@ async function negociarContrato(contrato, carreiraAtual, idade, idadeLimite) {
         ...contrato,
         clube: contrato.clube || contrato.id,
         salarioProposto: salario,
-        camisa: avaliarPedidoCamisaContrato(
+        camisa: await avaliarPedidoCamisaContrato(
           camisaPedida,
           clubeIdNegociacao,
           clube,

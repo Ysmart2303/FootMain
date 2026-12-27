@@ -1841,6 +1841,41 @@ html[data-theme="light"] .trajetoria-vazio {
     color: #fff;
 }
 
+.modal-camisa {
+    z-index: 1100;
+}
+
+.modal-caixa--camisa .modal-icone {
+    width: 62px;
+    height: 62px;
+    font-size: 1.9rem;
+}
+
+.modal-caixa--camisa h3 {
+    font-size: 1.25rem;
+}
+
+.modal-caixa--camisa p {
+    font-size: 1rem;
+    color: #e2e8f0;
+}
+
+.modal-caixa--camisa .modal-numero-camisa {
+    display: inline-grid;
+    place-items: center;
+    min-width: 44px;
+    height: 44px;
+    padding: 0 10px;
+    margin: 0 3px;
+    border-radius: 10px;
+    background: rgba(250, 204, 21, 0.16);
+    border: 1px solid rgba(250, 204, 21, 0.45);
+    color: #facc15;
+    font-weight: 900;
+    font-size: 1.2rem;
+    vertical-align: middle;
+}
+
 .modal-btn__propostas {
     display: inline-block;
     margin-left: 6px;
