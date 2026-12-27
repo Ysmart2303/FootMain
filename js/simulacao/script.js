@@ -8746,13 +8746,15 @@ function criarObjetivosFixosContrato(clube, carreiraAtual) {
 }
 
 function obterNumeroCamisaPadrao(posicao, numerosOcupados = []) {
-  const pos = String(posicao || "").toUpperCase().trim();
+  const bruto = String(posicao || "").toUpperCase().trim();
+  const pos = typeof chavePosicaoCampo === "function"
+    ? chavePosicaoCampo(posicao)
+    : bruto;
   let faixa;
-  if (["GOL", "G", "GOLEIRO"].includes(pos)) faixa = [1];
-  else if (["ZCE", "ZCD", "ZAG", "ZC", "LE", "LD", "DEF", "DEFENSOR"].includes(pos)) faixa = [2, 3, 4, 13, 14];
-  else if (["ME", "MC", "MD", "MEI", "MEIA", "VOL", "MO"].includes(pos)) faixa = [5, 6, 7, 8, 18, 20];
-  else if (["PE", "PD", "CA", "SA", "ATA", "ATACANTE"].includes(pos)) faixa = [9, 10, 11, 17, 19];
-  else return 10;
+  if (["GOL", "G", "GOLEIRO"].includes(pos) || ["GOL", "G", "GOLEIRO"].includes(bruto)) faixa = [1];
+  else if (["ZCE", "ZCD", "ZAG", "ZC", "LE", "LD", "DEF", "DEFENSOR"].includes(pos) || ["ZCE", "ZCD", "ZAG", "ZC", "LE", "LD", "DEF", "DEFENSOR"].includes(bruto)) faixa = [2, 3, 4, 13, 14];
+  else if (["ME", "MC", "MD", "MEI", "MEIA", "VOL", "MO"].includes(pos) || ["ME", "MC", "MD", "MEI", "MEIA", "VOL", "MO"].includes(bruto)) faixa = [5, 6, 7, 8, 18, 20];
+  else faixa = [9, 10, 11, 17, 19];
 
   const ocupados = new Set(
     (Array.isArray(numerosOcupados) ? numerosOcupados : []).map(Number),
