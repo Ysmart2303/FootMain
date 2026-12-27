@@ -8718,8 +8718,15 @@ function obterNumeroCamisaPadrao(posicao, numerosOcupados = []) {
   else if (["PE", "PD", "CA", "SA", "ATA", "ATACANTE"].includes(pos)) faixa = [9, 10, 11, 17, 19];
   else return 10;
 
-  const disponiveis = faixa.filter(n => !numerosOcupados.includes(n));
-  return disponiveis.length > 0 ? disponiveis[0] : faixa[Math.floor(Math.random() * faixa.length)];
+  const ocupados = new Set(
+    (Array.isArray(numerosOcupados) ? numerosOcupados : []).map(Number),
+  );
+  const disponiveis = faixa.filter((n) => !ocupados.has(n));
+  if (disponiveis.length > 0) return disponiveis[0];
+  for (let n = 1; n <= 99; n++) {
+    if (!ocupados.has(n)) return n;
+  }
+  return faixa[Math.floor(Math.random() * faixa.length)];
 }
 
 function avaliarPedidoCamisaContrato(camisaPedida, clubeId, clube, contrato, carreiraAtual, confianca) {
