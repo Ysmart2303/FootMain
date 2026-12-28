@@ -1029,14 +1029,26 @@
         ...new Set(temporada.trofeusIndividuais || []),
       ].join(", ") || "Nenhum";
 
+      // Empilhar estado do modal na pilha global
+      const stack = window.stackModais || (window.stackModais = []);
+      stack.push({ tipo: "resumo-temporada", modal: modal, continuar: continuar });
+
       modal.hidden = false;
       continuar.focus();
 
+      // Empilhar estado do modal antes de fechar (para pilha de modais)
+      stack.push({ tipo: "resumo-temporada" });
+
       const fechar = () => {
+        // Desempilhar e restaurar modal anterior
+        const modalAnterior = stack.pop();
         modal.hidden = true;
         continuar.removeEventListener("click", fechar);
         document.removeEventListener("keydown", aoTeclar);
         modal.removeEventListener("click", aoClicarFora);
+        if (modalAnterior) {
+          // Modal anterior será restaurado pelo sistema global
+        }
         resolve();
       };
       const aoTeclar = (evento) => {
@@ -1077,6 +1089,9 @@
           : tipoTrofeu === "selecao"
             ? "Parabéns! Você defendeu sua seleção e trouxe mais esse título para casa!"
             : "Parabéns! Mais uma conquista inesquecível na sua carreira!";
+
+      // Empilhar estado do modal na pilha global
+      stack.push({ tipo: "resumo-temporada", modal: modal, continuar: continuar });
 
       modal.hidden = false;
       continuar.focus();
@@ -1308,6 +1323,9 @@
       abaBola.addEventListener("click", exibirBolaDeOuro);
       abaChuteira.addEventListener("click", exibirChuteiraDeOuro);
 
+      // Empilhar estado do modal na pilha global
+      stack.push({ tipo: "resumo-temporada", modal: modal, continuar: continuar });
+
       modal.hidden = false;
       continuar.focus();
 
@@ -1382,14 +1400,25 @@
       msg.textContent = mensagem;
       modal.dataset.cor = mapa.cor;
 
+      // Empilhar estado do modal na pilha global
+      stack.push({ tipo: "resumo-temporada", modal: modal, continuar: continuar });
+
       modal.hidden = false;
       continuar.focus();
 
+      // Empilhar estado do modal antes de fechar (para pilha de modais)
+      stack.push({ tipo: "resumo-temporada" });
+
       const fechar = () => {
+        // Desempilhar e restaurar modal anterior
+        const modalAnterior = stack.pop();
         modal.hidden = true;
         continuar.removeEventListener("click", fechar);
         document.removeEventListener("keydown", aoTeclar);
         modal.removeEventListener("click", aoClicarFora);
+        if (modalAnterior) {
+          // Modal anterior será restaurado pelo sistema global
+        }
         resolve();
       };
       const aoTeclar = (e) => {
@@ -1567,14 +1596,25 @@
         return;
       }
 
+      // Empilhar estado do modal na pilha global
+      stack.push({ tipo: "resumo-temporada", modal: modal, continuar: continuar });
+
       modal.hidden = false;
       continuar.focus();
 
+      // Empilhar estado do modal antes de fechar (para pilha de modais)
+      stack.push({ tipo: "resumo-temporada" });
+
       const fechar = () => {
+        // Desempilhar e restaurar modal anterior
+        const modalAnterior = stack.pop();
         modal.hidden = true;
         continuar.removeEventListener("click", fechar);
         document.removeEventListener("keydown", aoTeclar);
         modal.removeEventListener("click", aoClicarFora);
+        if (modalAnterior) {
+          // Modal anterior será restaurado pelo sistema global
+        }
         resolve();
       };
       const aoTeclar = (evento) => {
@@ -12095,12 +12135,26 @@
         25 +
       vantagemCasa;
     const placarPrecalculado = interacao?.placarInicial;
-    let golsCasa = placarPrecalculado
-      ? Math.max(0, Number(placarPrecalculado.golsCasa) || 0)
-      : sortearPoisson(Math.max(0.25, 1.35 + delta * 0.55));
-    let golsFora = placarPrecalculado
-      ? Math.max(0, Number(placarPrecalculado.golsFora) || 0)
-      : sortearPoisson(Math.max(0.25, 1.15 - delta * 0.45));
+    let golsCasa, golsFora;
+    // DEV HOOK: vitória definitiva - força vitória do clube do usuário
+    if (window.__footmainDevVitoriaDefinitiva) {
+      window.__footmainDevVitoriaDefinitiva = false;
+      const usuarioEhCasa = partida.casa;
+      if (usuarioEhCasa) {
+        golsCasa = 1;
+        golsFora = 0;
+      } else {
+        golsCasa = 0;
+        golsFora = 1;
+      }
+    } else {
+      golsCasa = placarPrecalculado
+        ? Math.max(0, Number(placarPrecalculado.golsCasa) || 0)
+        : sortearPoisson(Math.max(0.25, 1.35 + delta * 0.55));
+      golsFora = placarPrecalculado
+        ? Math.max(0, Number(placarPrecalculado.golsFora) || 0)
+        : sortearPoisson(Math.max(0.25, 1.15 - delta * 0.45));
+    }
     const disponibilidade = (estado.disponibilidade ||=
       disponibilidadeInicial());
     estado.eventos ||= [];

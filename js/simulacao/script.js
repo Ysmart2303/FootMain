@@ -28,6 +28,7 @@ let cacheRecordesCalculados = null;
 const calculosCarreiraPendentes = new Map();
 let cacheHistoricoRaw;
 let cacheHistoricoNormalizado = null;
+const stackModais = [];
 
 function invalidarCacheRecordes() {
   versaoRenderizacaoRecordes += 1;
@@ -8464,6 +8465,16 @@ async function exibirEscolhaClube(
   }
 
   return new Promise((resolve) => {
+    // Empilhar estado atual do modal antes de abrir
+    stackModais.push({
+      tituloEl: tituloEl.cloneNode(true),
+      mensagemEl: mensagemEl.cloneNode(true),
+      btnCancelar: btnCancelar.cloneNode(true),
+      btnConfirmar: btnConfirmar.cloneNode(true),
+      classeConfirmarAnterior: btnConfirmar.className,
+      iconeAnterior: icone?.textContent,
+    });
+
     const tituloAnterior = tituloEl.textContent;
     const mensagemAnterior = mensagemEl.textContent;
     const cancelarAnterior = btnCancelar.textContent;
@@ -8573,6 +8584,8 @@ async function exibirEscolhaClube(
     opcoesEl.hidden = false;
 
     const fechar = (clubeId) => {
+      // Desempilhar e restaurar modal anterior
+      const modalAnterior = stackModais.pop();
       overlay.hidden = true;
       document.removeEventListener("keydown", aoTeclar);
       btnCancelar.removeEventListener("click", aoCancelar);
@@ -8580,12 +8593,21 @@ async function exibirEscolhaClube(
       overlay.removeEventListener("click", aoClicarFora);
       filtroLiga?.removeEventListener("change", aoAlterarLiga);
       opcoesEl.removeEventListener("change", aoSelecionarClube);
-      tituloEl.textContent = tituloAnterior;
-      mensagemEl.textContent = mensagemAnterior;
-      btnCancelar.textContent = cancelarAnterior;
-      btnConfirmar.textContent = confirmarAnterior;
-      btnConfirmar.className = classeConfirmarAnterior;
-      if (icone) icone.textContent = iconeAnterior;
+      if (modalAnterior) {
+        tituloEl.textContent = modalAnterior.tituloEl.textContent;
+        mensagemEl.textContent = modalAnterior.mensagemEl.textContent;
+        btnCancelar.textContent = modalAnterior.btnCancelar.textContent;
+        btnConfirmar.textContent = modalAnterior.btnConfirmar.textContent;
+        btnConfirmar.className = modalAnterior.classeConfirmarAnterior;
+        if (modalAnterior.iconeAnterior) icone.textContent = modalAnterior.iconeAnterior;
+      } else {
+        tituloEl.textContent = '';
+        mensagemEl.textContent = '';
+        btnCancelar.textContent = 'Cancelar';
+        btnConfirmar.textContent = 'Confirmar clube';
+        btnConfirmar.className = 'modal-btn modal-btn--confirmar modal-btn--clube';
+        if (icone) icone.textContent = '';
+      }
       opcoesEl.hidden = true;
       if (filtroLigaContainer) filtroLigaContainer.hidden = true;
       opcoesEl.replaceChildren();

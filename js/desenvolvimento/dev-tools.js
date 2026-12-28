@@ -119,6 +119,36 @@
                     status("✅ 5 temporadas simuladas.");
                     break;
                 }
+                case "rompimento-ilimitado": {
+                    if (!window.FMD) { status("FMD não disponível.", true); break; }
+                    window.CONFIG_ATUAL = window.CONFIG_ATUAL || {};
+                    window.CONFIG_ATUAL.geral = window.CONFIG_ATUAL.geral || {};
+                    window.CONFIG_ATUAL.geral.limiteRompimentosContrato = 99;
+                    carreira.rompimentosContratoUsados = 0;
+                    status("✅ Rompimentos de contrato ilimitados (limite definido como 99).");
+                    break;
+                }
+                case "confianca-10": {
+                    if (!window.FMD) { status("FMD não disponível.", true); break; }
+                    carreira.confiancaClube = 10;
+                    status("✅ Confiança do clube definida como 10/10.");
+                    break;
+                }
+                case "ir-qualquer-clube": {
+                    if (!window.FMD) { status("FMD não disponível.", true); break; }
+                    carreira.rompimentosContratoUsados = 0;
+                    window.CONFIG_ATUAL = window.CONFIG_ATUAL || {};
+                    window.CONFIG_ATUAL.geral = window.CONFIG_ATUAL.geral || {};
+                    window.CONFIG_ATUAL.geral.limiteRompimentosContrato = 99;
+                    status("✅ Pode ir para qualquer clube (rompimentos ilimitados).");
+                    break;
+                }
+                case "vitoria-definitiva": {
+                    if (!window.FMD) { status("FMD não disponível.", true); break; }
+                    window.__footmainDevVitoriaDefinitiva = true;
+                    status("✅ Vitória garantida ativada. Próximas partidas serão vitoriosas.");
+                    break;
+                }
                 case "exportar": {
                     const dados = {};
                     STORAGE_KEYS_GAME.forEach(k => { dados[k] = localStorage.getItem(k); });
@@ -175,6 +205,9 @@
             <div class="dev-panel__section">Carreira</div>
             <div class="dev-panel__body">
                 <button type="button" data-dev-action="criar-carreira">Criar carreira de teste</button>
+                <button type="button" data-dev-action="rompimento-ilimitado">Rompimento ilimitado</button>
+                <button type="button" data-dev-action="confianca-10">Confiança 10/10</button>
+                <button type="button" data-dev-action="ir-qualquer-clube">Ir para qualquer clube</button>
                 <button type="button" data-dev-action="simular-restante">Simular restante da temporada</button>
                 <button type="button" data-dev-action="simular-5">Simular 5 temporadas</button>
                 <button type="button" data-dev-action="simular-carreira">Simular carreira completa</button>
@@ -191,6 +224,11 @@
             <div class="dev-panel__body">
                 <button type="button" data-dev-action="exportar">Exportar estado (JSON)</button>
                 <button type="button" data-dev-action="resetar" class="dev-danger">Limpar todo o estado</button>
+            </div>
+
+            <div class="dev-panel__section">Partidas</div>
+            <div class="dev-panel__body">
+                <button type="button" data-dev-action="vitoria-definitiva">Vitória garantida</button>
             </div>
 
             <div class="dev-panel__status" aria-live="polite"></div>
