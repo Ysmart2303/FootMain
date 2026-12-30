@@ -220,6 +220,15 @@
                 <button type="button" data-dev-action="testar-animacao">Testar animação de pênaltis</button>
             </div>
 
+            <div class="dev-panel__section">Elencos (dados)</div>
+            <div class="dev-panel__body dev-panel__body--elencos">
+                <label class="dev-label" for="dev-clube-busca">Pesquisar clube</label>
+                <input id="dev-clube-busca" class="dev-input" type="search" placeholder="Ex.: Arsenal, Flamengo..." autocomplete="off">
+                <select id="dev-clube-select" class="dev-input" size="6" aria-label="Clubes" data-native-select="true"></select>
+                <div class="dev-elenco-meta" id="dev-elenco-meta">Selecione um clube para ver o elenco.</div>
+                <div class="dev-elenco-lista" id="dev-elenco-lista"></div>
+            </div>
+
             <div class="dev-panel__section">Sistema</div>
             <div class="dev-panel__body">
                 <button type="button" data-dev-action="exportar">Exportar estado (JSON)</button>
@@ -241,6 +250,7 @@
         toggle.addEventListener("click", () => {
             painel.hidden = !painel.hidden;
             toggle.style.display = painel.hidden ? "" : "none";
+            if (!painel.hidden) inicializarAbaElencos();
         });
         painel.querySelector("[data-dev-close]").addEventListener("click", () => {
             painel.hidden = true;
@@ -252,10 +262,108 @@
         });
     }
 
+    function listarClubesDev() {
+        const mapa = new Map();
+        const fonteClubes = (typeof CLUBES !== "undefined" && Array.isArray(CLUBES)) ? CLUBES : [];
+        fonteClubes.forEach((c) => {
+            if (!c || !c.id || c.tipo === "base") return;
+            if (!mapa.has(c.id)) mapa.set(c.id, { id: c.id, nome: c.nome || c.id, liga: c.liga || "" });
+        });
+        // Garante clubes que existem nos jogadores mas não na lista de CLUBES.
+        const jogadores = (typeof JOGADORES_REAIS !== "undefined" && Array.isArray(JOGADORES_REAIS)) ? JOGADORES_REAIS : [];
+        jogadores.forEach((j) => {
+            if (!j || !j.clube) return;
+            if (!mapa.has(j.clube)) mapa.set(j.clube, { id: j.clube, nome: j.clube, liga: "" });
+            (j.clubesHistoricos || []).forEach((h) => {
+                if (h && h.clube && !mapa.has(h.clube)) mapa.set(h.clube, { id: h.clube, nome: h.clube, liga: "" });
+            });
+        });
+        return [...mapa.values()].sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
+    }
+
+    function obterJogadoresDoClubeDev(clubeId, ano) {
+        const jogadores = (typeof JOGADORES_REAIS !== "undefined" && Array.isArray(JOGADORES_REAIS)) ? JOGADORES_REAIS : [];
+        const anoRef = Number.isFinite(Number(ano)) ? Number(ano) : (new Date().getFullYear());
+        return jogadores.filter((j) => {
+            if (!j) return false;
+            if (Array.isArray(j.clubesHistoricos) && j.clubesHistoricos.length) {
+                return j.clubesHistoricos.some((h) => {
+                    const ini = Number(h.inicio);
+                    const fim = h.fim == null ? 9999 : Number(h.fim);
+                    return h.clube === clubeId && anoRef >= ini && anoRef <= fim;
+                });
+            }
+            return j.clube === clubeId;
+        }).sort((a, b) => {
+            const pa = (String(a.posicao || "").toUpperCase());
+            const pb = (String(b.posicao || "").toUpperCase());
+            return pa.localeCompare(pb) || String(a.nome).localeCompare(String(b.nome), "pt-BR");
+        });
+    }
+
+    let elencosDevInit = false;
+    function inicializarAbaElencos() {
+        if (!painel || elencosDevInit) return;
+        const busca = painel.querySelector("#dev-clube-busca");
+        const select = painel.querySelector("#dev-clube-select");
+        const meta = painel.querySelector("#dev-elenco-meta");
+        const lista = painel.querySelector("#dev-elenco-lista");
+        if (!busca || !select || !meta || !lista) return;
+        const clubes = listarClubesDev();
+
+        function renderClubes(filtro = "") {
+            const f = String(filtro || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+            const filtrados = clubes.filter((c) => {
+                if (!f) return true;
+                const alvo = `${c.nome} ${c.id} ${c.liga}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+                return alvo.includes(f);
+            });
+            select.innerHTML = "";
+            filtrados.slice(0, 300).forEach((c) => {
+                const opt = document.createElement("option");
+                opt.value = c.id;
+                opt.textContent = c.liga ? `${c.nome} — ${c.liga}` : c.nome;
+                select.appendChild(opt);
+            });
+            meta.textContent = `${filtrados.length} clube(s) encontrado(s).`;
+            if (filtrados.length && !select.value) {
+                select.value = filtrados[0].id;
+                renderElenco(filtrados[0].id);
+            } else if (!filtrados.length) {
+                lista.innerHTML = "";
+            }
+        }
+
+        function renderElenco(clubeId) {
+            const clube = clubes.find((c) => c.id === clubeId) || { id: clubeId, nome: clubeId, liga: "" };
+            const anoAtual = (typeof carreira !== "undefined" && carreira && carreira.temporadaAtual) ? carreira.temporadaAtual : new Date().getFullYear();
+            const jogadores = obterJogadoresDoClubeDev(clubeId, anoAtual);
+            meta.textContent = `${clube.nome}${clube.liga ? " ("+clube.liga+")" : ""} — ${jogadores.length} jogador(es) no elenco em ${anoAtual}.`;
+            if (!jogadores.length) {
+                lista.innerHTML = '<div class="dev-elenco-vazio">Nenhum jogador encontrado para este clube/ano.</div>';
+                return;
+            }
+            const linhas = jogadores.map((j) => {
+                const idade = (Number.isFinite(Number(j.anoNascimento)) ? (anoAtual - Number(j.anoNascimento)) : "?");
+                const pos = j.posicao || "?";
+                const camisa = Array.isArray(j.camisa) && j.camisa.length ? ` #${j.camisa[0]}` : "";
+                const fonte = j.fonteApi ? ' <span class="dev-tag">API</span>' : '';
+                return `<div class="dev-elenco-item"><span class="dev-elenco-pos">${pos}</span><span class="dev-elenco-nome">${j.nome}${camisa}${fonte}</span><span class="dev-elenco-idade">${idade}a</span></div>`;
+            }).join("");
+            lista.innerHTML = `<div class="dev-elenco-head"><span>Pos</span><span>Nome</span><span>Idade</span></div>${linhas}`;
+        }
+
+        busca.addEventListener("input", () => renderClubes(busca.value));
+        select.addEventListener("change", () => { if (select.value) renderElenco(select.value); });
+        renderClubes("");
+        elencosDevInit = true;
+    }
+
     function alternar() {
         if (!painel) montarPainel();
         painel.hidden = !painel.hidden;
         toggle.style.display = painel.hidden ? "" : "none";
+        if (!painel.hidden) inicializarAbaElencos();
     }
 
     document.addEventListener("keydown", (e) => {

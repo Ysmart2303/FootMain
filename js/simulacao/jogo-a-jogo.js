@@ -1036,18 +1036,15 @@
       modal.hidden = false;
       continuar.focus();
 
-      // Empilhar estado do modal antes de fechar (para pilha de modais)
-      stack.push({ tipo: "resumo-temporada" });
-
       const fechar = () => {
-        // Desempilhar e restaurar modal anterior
         const modalAnterior = stack.pop();
         modal.hidden = true;
         continuar.removeEventListener("click", fechar);
         document.removeEventListener("keydown", aoTeclar);
         modal.removeEventListener("click", aoClicarFora);
-        if (modalAnterior) {
-          // Modal anterior será restaurado pelo sistema global
+        if (modalAnterior && modalAnterior.modal && modalAnterior.modal !== modal) {
+          modalAnterior.modal.hidden = false;
+          modalAnterior.continuar?.focus?.();
         }
         resolve();
       };
@@ -1091,15 +1088,21 @@
             : "Parabéns! Mais uma conquista inesquecível na sua carreira!";
 
       // Empilhar estado do modal na pilha global
+      const stack = window.stackModais || (window.stackModais = []);
       stack.push({ tipo: "resumo-temporada", modal: modal, continuar: continuar });
 
       modal.hidden = false;
       continuar.focus();
 
       const fechar = () => {
+        const modalAnterior = stack.pop();
         modal.hidden = true;
         continuar.removeEventListener("click", fechar);
         document.removeEventListener("keydown", aoTeclar);
+        if (modalAnterior && modalAnterior.modal && modalAnterior.modal !== modal) {
+          modalAnterior.modal.hidden = false;
+          modalAnterior.continuar?.focus?.();
+        }
         resolve();
       };
       const aoTeclar = (e) => {
@@ -1324,17 +1327,23 @@
       abaChuteira.addEventListener("click", exibirChuteiraDeOuro);
 
       // Empilhar estado do modal na pilha global
+      const stack = window.stackModais || (window.stackModais = []);
       stack.push({ tipo: "resumo-temporada", modal: modal, continuar: continuar });
 
       modal.hidden = false;
       continuar.focus();
 
       const fechar = () => {
+        const modalAnterior = stack.pop();
         modal.hidden = true;
         abaBola.removeEventListener("click", exibirBolaDeOuro);
         abaChuteira.removeEventListener("click", exibirChuteiraDeOuro);
         continuar.removeEventListener("click", fechar);
         document.removeEventListener("keydown", aoTeclar);
+        if (modalAnterior && modalAnterior.modal && modalAnterior.modal !== modal) {
+          modalAnterior.modal.hidden = false;
+          modalAnterior.continuar?.focus?.();
+        }
         resolve();
       };
       const aoTeclar = (evento) => {
@@ -1401,23 +1410,21 @@
       modal.dataset.cor = mapa.cor;
 
       // Empilhar estado do modal na pilha global
+      const stack = window.stackModais || (window.stackModais = []);
       stack.push({ tipo: "resumo-temporada", modal: modal, continuar: continuar });
 
       modal.hidden = false;
       continuar.focus();
 
-      // Empilhar estado do modal antes de fechar (para pilha de modais)
-      stack.push({ tipo: "resumo-temporada" });
-
       const fechar = () => {
-        // Desempilhar e restaurar modal anterior
         const modalAnterior = stack.pop();
         modal.hidden = true;
         continuar.removeEventListener("click", fechar);
         document.removeEventListener("keydown", aoTeclar);
         modal.removeEventListener("click", aoClicarFora);
-        if (modalAnterior) {
-          // Modal anterior será restaurado pelo sistema global
+        if (modalAnterior && modalAnterior.modal && modalAnterior.modal !== modal) {
+          modalAnterior.modal.hidden = false;
+          modalAnterior.continuar?.focus?.();
         }
         resolve();
       };
@@ -1597,23 +1604,21 @@
       }
 
       // Empilhar estado do modal na pilha global
+      const stack = window.stackModais || (window.stackModais = []);
       stack.push({ tipo: "resumo-temporada", modal: modal, continuar: continuar });
 
       modal.hidden = false;
       continuar.focus();
 
-      // Empilhar estado do modal antes de fechar (para pilha de modais)
-      stack.push({ tipo: "resumo-temporada" });
-
       const fechar = () => {
-        // Desempilhar e restaurar modal anterior
         const modalAnterior = stack.pop();
         modal.hidden = true;
         continuar.removeEventListener("click", fechar);
         document.removeEventListener("keydown", aoTeclar);
         modal.removeEventListener("click", aoClicarFora);
-        if (modalAnterior) {
-          // Modal anterior será restaurado pelo sistema global
+        if (modalAnterior && modalAnterior.modal && modalAnterior.modal !== modal) {
+          modalAnterior.modal.hidden = false;
+          modalAnterior.continuar?.focus?.();
         }
         resolve();
       };
@@ -2511,7 +2516,6 @@
     prepararElencosLiga([estado.clubeId]);
     const elenco = estado.elencosLiga?.[estado.clubeId] || [];
     const camisaUsuario = obterCamisaUsuario();
-    atribuirNumerosCamisa(elenco, camisaUsuario ? [camisaUsuario] : []);
     const jogador = elenco.find(
       (item) => String(item.id) === String(estado.carreiraId),
     );
@@ -2550,6 +2554,7 @@
     ) {
       definirStatusElencoJogador(estado.clubeId, estado.carreiraId, "reserva");
     }
+    atribuirNumerosCamisa(elenco, camisaUsuario ? [camisaUsuario] : []);
   }
 
   function sortearEstatisticasJogador(
@@ -7796,11 +7801,11 @@
           jogador.statusElenco = "reserva";
         }
       });
+      organizarElencoTitulares(estado.elencosLiga[clubeId]);
       atribuirNumerosCamisa(
         estado.elencosLiga[clubeId],
         camisaUsuario ? [camisaUsuario] : [],
       );
-      organizarElencoTitulares(estado.elencosLiga[clubeId]);
       controle.clubes.add(String(clubeId));
     });
 
@@ -15604,7 +15609,20 @@
     return "mei";
   }
 
-  function atribuirNumerosCamisa(jogadores, reservados = []) {
+  function atribuirNumerosCamisa(jogadores, reservados = [], titularesExplicito = null) {
+    const reservadosValidos = (Array.isArray(reservados) ? reservados : [])
+      .map((n) => Number(n))
+      .filter((n) => Number.isInteger(n) && n >= 1 && n <= 99);
+    const idUsuario = String(estado?.carreiraId);
+    jogadores.forEach((j) => {
+      const ehReal = String(j.id).startsWith("real:") || j.real === true;
+      if (String(j.id) === idUsuario && reservadosValidos.length) {
+        j.camisa = [reservadosValidos[0]];
+        delete j.camisaAutomatica;
+        return;
+      }
+      if (!ehReal || j.camisaAutomatica) delete j.camisa;
+    });
     const reais = jogadores.filter(
       (j) => String(j.id).startsWith("real:") || j.real === true,
     );
@@ -15624,31 +15642,60 @@
         vistos.set(n, j);
       }
     });
-    const numerosOcupados = new Set([
-      ...(Array.isArray(reservados) ? reservados : [])
-        .map((n) => Number(n))
-        .filter((n) => Number.isInteger(n) && n >= 1 && n <= 99),
-      ...vistos.keys(),
-    ]);
-    jogadores.forEach((jogador) => {
-      if (jogador.camisa) return; // já tem número cadastrado (ex: Messi, CR7)
+    const numerosOcupados = new Set([...reservadosValidos, ...vistos.keys()]);
+    const faixaPorPosicao = (jogador) => {
       const pos = String(jogador.posicao || "").toUpperCase().trim();
-      let faixa;
-      if (["GOL", "G", "GOLEIRO"].includes(pos)) faixa = [1];
-      else if (["ZCE", "ZCD", "ZAG", "ZC", "LE", "LD", "DEF", "DEFENSOR"].includes(pos)) faixa = [2, 3, 4, 13, 14];
-      else if (["ME", "MC", "MD", "MEI", "MEIA", "VOL", "MO"].includes(pos)) faixa = [5, 6, 7, 8, 18, 20];
-      else if (["PE", "PD", "CA", "SA", "ATA", "ATACANTE"].includes(pos)) faixa = [9, 10, 11, 17, 19];
-      else { jogador.camisa = [10]; return; }
-
-      let disponiveis = faixa.filter(n => !numerosOcupados.has(n));
-      if (disponiveis.length === 0) {
-        for (let n = 1; n <= 99; n++) {
-          if (!numerosOcupados.has(n)) { disponiveis.push(n); break; }
-        }
+      if (["GOL", "G", "GOLEIRO"].includes(pos)) return [1];
+      if (["ZCE", "ZCD", "ZAG", "ZC", "LE", "LD", "DEF", "DEFENSOR"].includes(pos)) return [2, 3, 4, 13, 14];
+      if (["ME", "MC", "MD", "MEI", "MEIA", "VOL", "MO"].includes(pos)) return [5, 6, 7, 8, 18, 20];
+      if (["PE", "PD", "CA", "SA", "ATA", "ATACANTE"].includes(pos)) return [9, 10, 11, 17, 19];
+      return [];
+    };
+    const livresEm = (inicio, fim) => {
+      const livres = [];
+      for (let n = inicio; n <= fim; n++) {
+        if (!numerosOcupados.has(n)) livres.push(n);
       }
-      const numero = disponiveis[0];
+      return livres;
+    };
+    const atribuir = (jogador, candidatos) => {
+      const numero = candidatos.find((n) => !numerosOcupados.has(n));
+      if (numero === undefined) return false;
       numerosOcupados.add(numero);
       jogador.camisa = [numero];
+      jogador.camisaAutomatica = true;
+      return true;
+    };
+
+    const titularesBase = Array.isArray(titularesExplicito)
+      ? titularesExplicito
+      : jogadores.filter((j) => j.statusElenco === "titular");
+    const idsTitulares = new Set(
+      (titularesBase.length ? titularesBase : jogadores.slice(0, 11)).map(
+        (j) => String(typeof j === "object" ? j.id : j),
+      ),
+    );
+
+    jogadores
+      .filter((j) => !j.camisa && idsTitulares.has(String(j.id)))
+      .forEach((jogador) => {
+        const faixa = faixaPorPosicao(jogador).filter((n) => n <= 11);
+        if (!atribuir(jogador, faixa)) atribuir(jogador, livresEm(1, 11));
+      });
+
+    jogadores
+      .filter((j) => !j.camisa && !idsTitulares.has(String(j.id)))
+      .forEach((jogador) => {
+        const faixa = faixaPorPosicao(jogador).filter((n) => n >= 12);
+        if (!atribuir(jogador, faixa)) atribuir(jogador, livresEm(12, 99));
+      });
+
+    jogadores.forEach((jogador) => {
+      if (jogador.camisa) return;
+      const faixa = faixaPorPosicao(jogador);
+      if (!atribuir(jogador, faixa.length ? faixa : livresEm(1, 99))) {
+        atribuir(jogador, livresEm(1, 99));
+      }
     });
   }
 
@@ -15728,7 +15775,7 @@
         return `<article class="jja-elenco-card${usuario ? " meu-elenco" : ""}">
           <div class="jja-elenco-card-topo">
             <span class="jja-elenco-pos jja-elenco-pos--${setorPosicaoElenco(posicao)}">${escapar(posicao)}</span>
-            <span class="jja-elenco-card-marcadores">${numeroCamisa ? `<span class="jja-elenco-camisa" title="Número da camisa">${numeroCamisa}</span>` : ""}${usuario ? '<span class="jja-elenco-voce">Você</span>' : ""}</span>
+            <span class="jja-elenco-card-marcadores">${usuario ? '<span class="jja-elenco-voce">Você</span>' : ""}${numeroCamisa ? `<span class="jja-elenco-camisa" title="Número da camisa">${numeroCamisa}</span>` : ""}</span>
           </div>
           <div class="jja-elenco-card-nome" title="${escapar(jogador.nome)}">${escapar(jogador.nome)}${real ? '<span class="jja-elenco-real-pequeno" title="Jogador real">★</span>' : ""}</div>
           <div class="jja-elenco-card-stats">${statsHtml}</div>
@@ -15958,7 +16005,7 @@
       estatisticas.set(estado.carreiraId, atualUsuario);
     }
     const camisaUsuario = obterCamisaUsuario();
-    atribuirNumerosCamisa(elenco, camisaUsuario ? [camisaUsuario] : []);
+    atribuirNumerosCamisa(elenco, camisaUsuario ? [camisaUsuario] : [], titulares);
     const ordenarElenco = (jogadores) =>
       jogadores
         .slice()
@@ -16080,7 +16127,14 @@
       jogadorUsuario,
     );
     const camisaUsuario = obterCamisaUsuario();
-    atribuirNumerosCamisa(elenco, camisaUsuario ? [camisaUsuario] : []);
+    const usuarioNaSelecao = elenco.some(
+      (jogador) => String(jogador.id) === String(estado?.carreiraId),
+    );
+    atribuirNumerosCamisa(
+      elenco,
+      camisaUsuario && usuarioNaSelecao ? [camisaUsuario] : [],
+      elenco.slice(0, 11),
+    );
     const quantidadeReais = elenco.filter((jogador) => jogador.real).length;
     const quantidadeGerados = elenco.filter(
       (jogador) => !jogador.real && !jogador.usuario,
