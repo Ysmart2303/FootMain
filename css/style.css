@@ -5418,6 +5418,17 @@ html[data-theme="light"] .jja-legenda-zonas {
 .jja-elenco-filtros-card .jja-ranking-tabs { margin-bottom: 8px; }
 .jja-elenco-filtros-card .jja-elenco-resumo { margin: 0; }
 .jja-elenco-resumo { margin: 0 0 10px; color: #aab8ca; font-size: .82rem; }
+.jja-elenco-cabecalho { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.jja-elenco-pedir-camisa { flex: 0 0 auto; padding: 6px 10px; border: 1px solid rgba(74, 222, 128, .45); border-radius: 8px; background: rgba(22, 101, 52, .35); color: #dcfce7; font: inherit; font-size: .76rem; font-weight: 700; cursor: pointer; white-space: nowrap; transition: background .18s ease, border-color .18s ease; }
+.jja-elenco-pedir-camisa:hover:not(:disabled) { background: rgba(22, 101, 52, .6); border-color: rgba(74, 222, 128, .8); }
+.jja-elenco-pedir-camisa:disabled { opacity: .45; cursor: not-allowed; }
+.jja-pedir-camisa { display: grid; gap: 8px; margin: 12px 0 0; }
+.jja-pedir-camisa-dica { margin: 0; color: #94a3b8; font-size: .76rem; }
+.jja-elenco-grupo--recolhivel > summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; list-style: none; }
+.jja-elenco-grupo--recolhivel > summary::-webkit-details-marker { display: none; }
+.jja-elenco-grupo--recolhivel > summary h3 { margin: 0; }
+.jja-elenco-setinha { color: #86efac; font-size: .8rem; transition: transform .18s ease; }
+.jja-elenco-grupo--recolhivel[open] .jja-elenco-setinha { transform: rotate(180deg); }
 .jja-elenco-painel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
 .jja-elenco-painel[hidden] { display: none; }
 .jja-elenco-grupo { min-width: 0; padding: 12px 14px 0 0; }
@@ -5449,7 +5460,10 @@ html[data-theme="light"] .jja-legenda-zonas {
 .jja-elenco-stat strong { color: #e2e8f0; font-size: .72rem; }
 .jja-elenco-vazio { margin: 4px 0; color: #94a3b8; font-size: .82rem; }
 .jja-rompimento-detalhes { margin: 8px 0 14px; padding: 10px; border-radius: 8px; background: rgba(148, 163, 184, .08); color: #cbd5e1; font-size: .85rem; }
-html[data-theme="light"] .jja-elenco-resumo { color: #475569; }
+html[data-theme="light"] .jja-elenco-resumo,
+html[data-theme="light"] .jja-pedir-camisa-dica { color: #475569; }
+html[data-theme="light"] .jja-elenco-pedir-camisa { background: #eaf8ee; border-color: #22c55e; color: #15803d; }
+html[data-theme="light"] .jja-elenco-setinha { color: #15803d; }
 html[data-theme="light"] .jja-elenco-filtros-card,
 html[data-theme="light"] .jja-elenco-grupo + .jja-elenco-grupo {
     border-color: rgba(67, 126, 83, .22);

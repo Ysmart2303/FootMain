@@ -8798,6 +8798,17 @@ function normalizarCamisaContrato(camisaPedida) {
   return camisa >= 1 && camisa <= 99 ? camisa : 0;
 }
 
+function calcularChancePedidoCamisa(fama, confianca, valor, dono) {
+  const f = Math.max(0, Math.min(100, Number(fama) || 0));
+  const v = Math.max(0, Number(valor) || 0);
+  const c = Number(confianca) || 0;
+  const fatorFama = Math.min(0.35, f / 280);
+  const fatorConfianca = c * 0.025;
+  const fatorTransferencia = Math.min(0.25, v / 40000000);
+  const fatorDono = dono?.real ? (Number(dono.pesoRanking) > 6 ? -0.2 : -0.1) : 0;
+  return Math.max(0.05, Math.min(0.9, 0.1 + fatorFama + fatorConfianca + fatorTransferencia + fatorDono));
+}
+
 async function avaliarPedidoCamisaContrato(camisaPedida, clubeId, clube, contrato, carreiraAtual, confianca) {
   const camisa = normalizarCamisaContrato(camisaPedida);
   const ocupantes =
@@ -8809,11 +8820,7 @@ async function avaliarPedidoCamisaContrato(camisaPedida, clubeId, clube, contrat
   const dono = ocupantes.get(camisa);
   const fama = Math.max(0, Math.min(100, Number(carreiraAtual.reputacaoGeral) || 0));
   const valor = Math.max(0, Number(contrato.valorMercado) || Number(contrato.salarioProposto) || 0);
-  const fatorFama = Math.min(0.35, fama / 280);
-  const fatorConfianca = confianca * 0.025;
-  const fatorTransferencia = Math.min(0.25, valor / 40000000);
-  const fatorDono = dono.real ? (Number(dono.pesoRanking) > 6 ? -0.2 : -0.1) : 0;
-  const chance = Math.max(0.05, Math.min(0.9, 0.1 + fatorFama + fatorConfianca + fatorTransferencia + fatorDono));
+  const chance = calcularChancePedidoCamisa(fama, confianca, valor, dono);
   const nomeClube = clube?.nome || "O clube";
 
   if (Math.random() < chance) {
@@ -8835,11 +8842,49 @@ async function avaliarPedidoCamisaContrato(camisaPedida, clubeId, clube, contrat
       : obterNumeroCamisaPadrao(carreiraAtual.posicao, [...ocupantes.keys()]);
   await mostrarAvisoCamisa(
     "Pedido negado",
-    `<strong>${escaparHTML(nomeClube)}</strong> não cedeu a camisa ${chipCamisa(camisa)}: <strong>${escaparHTML(dono.nome)}</strong> já a usa e o clube não aceitou sua requisição.<br><br>Fama ${fama}/100 · Confiança ${confianca}/10 · Transferência ${escaparHTML(formatarValorEuro(valor))}<br><br>Você ficará com a camisa ${chipCamisa(alternativa)}.`,
+    `<strong>${escaparHTML(nomeClube)}</strong> não cedeu a camisa ${chipCamisa(camisa)}: <strong>${escaparHTML(dono.nome)}</strong> já a usa e não aceitou sua requisição.<br><br>Fama ${fama}/100 · Confiança ${confianca}/10 · Transferência ${escaparHTML(formatarValorEuro(valor))}<br><br>Você ficará com a camisa ${chipCamisa(alternativa)}.`,
     "👕",
   );
   return alternativa;
 }
+
+async function avaliarPedidoCamisaElenco(camisaPedida, opcoes) {
+  const camisa = normalizarCamisaContrato(camisaPedida);
+  if (!camisa) return null;
+  const ocupantes = opcoes?.ocupantes instanceof Map ? opcoes.ocupantes : new Map();
+  const fama = Math.max(0, Math.min(100, Number(opcoes?.fama) || 0));
+  const confianca = Number(opcoes?.confianca) || 0;
+  const valor = Math.max(0, Number(opcoes?.valor) || 0);
+  const nomeAlvo = opcoes?.nome || "O clube";
+  const obterLivre = (posicao) =>
+    typeof opcoes?.obterLivre === "function"
+      ? opcoes.obterLivre(posicao)
+      : obterNumeroCamisaPadrao(posicao, [...ocupantes.keys()]);
+
+  if (!ocupantes.has(camisa)) return { aceito: true, camisa };
+
+  const dono = ocupantes.get(camisa);
+  const chance = calcularChancePedidoCamisa(fama, confianca, valor, dono);
+  if (Math.random() < chance) {
+    const novoNumeroDono = obterLivre(dono.posicao);
+    await mostrarAvisoCamisa(
+      "Pedido aceito!",
+      `${escaparHTML(nomeAlvo)} aceitou seu pedido: <strong>${escaparHTML(dono.nome)}</strong> cedeu a camisa ${chipCamisa(camisa)} para você e passou a usar a ${chipCamisa(novoNumeroDono)}.`,
+      "✅",
+    );
+    return { aceito: true, camisa, dono, novoNumeroDono };
+  }
+
+  const alternativa = obterLivre(opcoes?.posicaoUsuario);
+  await mostrarAvisoCamisa(
+    "Pedido negado",
+    `<strong>${escaparHTML(nomeAlvo)}</strong> não cedeu a camisa ${chipCamisa(camisa)}: <strong>${escaparHTML(dono.nome)}</strong> já a usa e não aceitou sua requisição.<br><br>Fama ${fama}/100 · Confiança ${confianca}/10 · Transferência ${escaparHTML(formatarValorEuro(valor))}<br><br>Você ficará com a camisa ${chipCamisa(alternativa)}.`,
+    "👕",
+  );
+  return { aceito: false, camisa: alternativa };
+}
+
+window.FootMainAvaliarPedidoCamisa = avaliarPedidoCamisaElenco;
 
 async function negociarContrato(contrato, carreiraAtual, idade, idadeLimite) {
   await aguardarCarregamentosFootMain();

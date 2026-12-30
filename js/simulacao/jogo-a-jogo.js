@@ -15614,9 +15614,13 @@
       .map((n) => Number(n))
       .filter((n) => Number.isInteger(n) && n >= 1 && n <= 99);
     const idUsuario = String(estado?.carreiraId);
+    const idUsuarioSelecao = `usuario:${idUsuario}`;
     jogadores.forEach((j) => {
       const ehReal = String(j.id).startsWith("real:") || j.real === true;
-      if (String(j.id) === idUsuario && reservadosValidos.length) {
+      if (
+        (String(j.id) === idUsuario || String(j.id) === idUsuarioSelecao) &&
+        reservadosValidos.length
+      ) {
         j.camisa = [reservadosValidos[0]];
         delete j.camisaAutomatica;
         return;
@@ -15785,8 +15789,13 @@
     return `<div class="jja-elenco-cards">${cards}</div>`;
   }
 
-  function renderGrupoElenco(titulo, jogadores, opcoes) {
-    return `<section class="jja-elenco-grupo"><h3>${titulo} <span class="jja-elenco-contador">${jogadores.length}</span></h3>${renderCardsElenco(jogadores, opcoes)}</section>`;
+  function renderGrupoElenco(titulo, jogadores, opcoes, recolhivel = false) {
+    const cabecalho = `<h3>${titulo} <span class="jja-elenco-contador">${jogadores.length}</span></h3>`;
+    const conteudo = renderCardsElenco(jogadores, opcoes);
+    if (recolhivel) {
+      return `<details class="jja-elenco-grupo jja-elenco-grupo--recolhivel"><summary>${cabecalho}<span class="jja-elenco-setinha" aria-hidden="true">▾</span></summary>${conteudo}</details>`;
+    }
+    return `<section class="jja-elenco-grupo">${cabecalho}${conteudo}</section>`;
   }
 
   function renderizarElencoClube() {
@@ -16057,7 +16066,7 @@
     };
     painel.innerHTML =
       renderGrupoElenco("Titulares", ordenarElenco(titulares), opcoesClube) +
-      renderGrupoElenco("Reservas", ordenarElenco(reservas), opcoesClube);
+      renderGrupoElenco("Reservas", ordenarElenco(reservas), opcoesClube, true);
     // A mensagem usa a soma dos números exibidos nos cards, não uma lista
     // parcial do ranking (que podia acusar divergência falsa).
     const consistencia =
@@ -16099,6 +16108,36 @@
     )
       return;
 
+    const { elenco, jogadorUsuario } = obterElencoSelecao(selecao);
+    const botaoPedirCamisa = secao.querySelector("[data-pedir-camisa='selecao']");
+    if (botaoPedirCamisa) {
+      botaoPedirCamisa.disabled = !jogadorUsuario;
+      botaoPedirCamisa.title = jogadorUsuario
+        ? "Pedir outro número de camisa na seleção"
+        : "Você precisa ser convocado para pedir camisa na seleção";
+    }
+    const quantidadeReais = elenco.filter((jogador) => jogador.real).length;
+    const quantidadeGerados = elenco.filter(
+      (jogador) => !jogador.real && !jogador.usuario,
+    ).length;
+    const opcoesSelecao = {
+      obterPosicao: (jogador) => jogador.posicao,
+      ehUsuario: (jogador) => !!jogador.usuario,
+      obterEstatisticas: (jogador) => [
+        { label: "Jogos", valor: jogador.jogos },
+        { label: "Gols", valor: jogador.gols },
+        { label: "Ass.", valor: jogador.assistencias },
+      ],
+    };
+    const titulares = elenco.slice(0, 11);
+    const reservas = elenco.slice(11);
+    resumo.textContent = `${selecao.nome} · Temporada ${estado.ano} · ${elenco.length} convocados (${quantidadeReais} reais, ${quantidadeGerados} gerados para completar os titulares${jogadorUsuario ? ", incluindo você" : ""}) · estatísticas simuladas por jogador e ano.`;
+    painel.innerHTML =
+      renderGrupoElenco("Titulares", titulares, opcoesSelecao) +
+      renderGrupoElenco("Reservas", reservas, opcoesSelecao, true);
+  }
+
+  function obterElencoSelecao(selecao) {
     const estatisticasUsuario = estado.estatisticas || {};
     const usuarioConvocado =
       estado.nacionalidade === selecao.id &&
@@ -16127,33 +16166,199 @@
       jogadorUsuario,
     );
     const camisaUsuario = obterCamisaUsuario();
-    const usuarioNaSelecao = elenco.some(
-      (jogador) => String(jogador.id) === String(estado?.carreiraId),
-    );
+    const usuarioNaSelecao = elenco.some((jogador) => !!jogador.usuario);
     atribuirNumerosCamisa(
       elenco,
       camisaUsuario && usuarioNaSelecao ? [camisaUsuario] : [],
       elenco.slice(0, 11),
     );
-    const quantidadeReais = elenco.filter((jogador) => jogador.real).length;
-    const quantidadeGerados = elenco.filter(
-      (jogador) => !jogador.real && !jogador.usuario,
-    ).length;
-    const opcoesSelecao = {
-      obterPosicao: (jogador) => jogador.posicao,
-      ehUsuario: (jogador) => !!jogador.usuario,
-      obterEstatisticas: (jogador) => [
-        { label: "Jogos", valor: jogador.jogos },
-        { label: "Gols", valor: jogador.gols },
-        { label: "Ass.", valor: jogador.assistencias },
-      ],
+    return { elenco, jogadorUsuario };
+  }
+
+  function obterOcupantesCamisaDaSelecao() {
+    const mapa = new Map();
+    const selecao = (typeof SELECOES !== "undefined" ? SELECOES : []).find(
+      (item) => item.id === estado?.nacionalidade,
+    );
+    if (!selecao) return mapa;
+    const { elenco } = obterElencoSelecao(selecao);
+    elenco.forEach((jogador) => {
+      if (jogador.usuario || String(jogador.id) === String(estado?.carreiraId))
+        return;
+      const n = Number(
+        Array.isArray(jogador.camisa) ? jogador.camisa[0] : jogador.camisa,
+      );
+      if (Number.isInteger(n) && n >= 1 && n <= 99 && !mapa.has(n)) {
+        mapa.set(n, {
+          nome: jogador.nome,
+          posicao: jogador.posicao,
+          real: !!jogador.real,
+          pesoRanking: Number(jogador.pesoRanking) || 1,
+        });
+      }
+    });
+    return mapa;
+  }
+
+  function obterDadosPedidoCamisa(tipo) {
+    const carreira =
+      typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : null;
+    const temporadas =
+      carreira && typeof obterTemporadasDaCarreira === "function"
+        ? obterTemporadasDaCarreira(carreira)
+        : [];
+    const valor =
+      Number(temporadas.at(-1)?.valorMercado) ||
+      Number(carreira?.valorMercado) ||
+      Number(carreira?.salarioAtual) ||
+      0;
+    const fama =
+      Number(carreira?.reputacaoGeral) || Number(estado?.reputacaoGeral) || 0;
+    const confiancaBruta = Number(carreira?.confiancaClube);
+    const confianca = Number.isFinite(confiancaBruta) ? confiancaBruta : 5;
+    const posicaoUsuario = String(
+      estado?.posicao || carreira?.posicao || "CA",
+    ).toUpperCase();
+    if (tipo === "selecao") {
+      const selecao = (typeof SELECOES !== "undefined" ? SELECOES : []).find(
+        (item) => item.id === estado?.nacionalidade,
+      );
+      const ocupantes = obterOcupantesCamisaDaSelecao();
+      return {
+        nome: selecao?.nome ? `A seleção ${selecao.nome}` : "A seleção",
+        ocupantes,
+        obterLivre: (posicao) =>
+          obterNumeroCamisaPadrao(posicao, [...ocupantes.keys()]),
+        fama,
+        confianca,
+        valor,
+        posicaoUsuario,
+      };
+    }
+    const clube = obterClube(estado?.clubeId);
+    const ocupantes = obterOcupantesCamisaDoClube(estado.clubeId);
+    return {
+      nome: clube?.nome || "O clube",
+      ocupantes,
+      obterLivre: (posicao) =>
+        typeof window.FootMainCamisa?.obterLivre === "function"
+          ? window.FootMainCamisa.obterLivre(estado.clubeId, posicao)
+          : obterNumeroCamisaPadrao(posicao, [...ocupantes.keys()]),
+      fama,
+      confianca,
+      valor,
+      posicaoUsuario,
     };
-    const titulares = elenco.slice(0, 11);
-    const reservas = elenco.slice(11);
-    resumo.textContent = `${selecao.nome} · Temporada ${estado.ano} · ${elenco.length} convocados (${quantidadeReais} reais, ${quantidadeGerados} gerados para completar os titulares${jogadorUsuario ? ", incluindo você" : ""}) · estatísticas simuladas por jogador e ano.`;
-    painel.innerHTML =
-      renderGrupoElenco("Titulares", titulares, opcoesSelecao) +
-      renderGrupoElenco("Reservas", reservas, opcoesSelecao);
+  }
+
+  async function abrirModalPedirCamisa(tipo) {
+    if (typeof aguardarCarregamentosFootMain === "function")
+      await aguardarCarregamentosFootMain();
+    const overlay = $("modal-confirmacao");
+    const caixa = overlay?.querySelector(".modal-caixa");
+    const tituloEl = $("modal-titulo");
+    const mensagemEl = $("modal-mensagem");
+    const cancelar = $("modal-cancelar");
+    const confirmar = $("modal-confirmar");
+    const acoes = caixa?.querySelector(".modal-acoes");
+    if (
+      !overlay || !caixa || !tituloEl || !mensagemEl || !cancelar ||
+      !confirmar || !acoes
+    ) return null;
+
+    const dados = obterDadosPedidoCamisa(tipo);
+    const atual = obterCamisaUsuario();
+    const livres = [];
+    for (let n = 1; n <= 99; n++) if (!dados.ocupantes.has(n)) livres.push(n);
+    tituloEl.textContent = "Pedir camisa";
+    mensagemEl.innerHTML =
+      `<p>Escolha o número que deseja pedir em <strong>${escapar(dados.nome)}</strong>.${atual ? ` Você usa a <span class="modal-numero-camisa">${atual}</span> atualmente.` : ""} Se o número já for de outro jogador, o pedido segue os mesmos critérios de aceitação do contrato.</p>`;
+
+    const formulario = document.createElement("div");
+    formulario.className = "jja-pedir-camisa";
+    formulario.innerHTML = `
+      <label class="contrato-negociacao__campo" for="jja-pedir-camisa-numero">
+        <span>Número desejado (1 a 99)</span>
+        <input id="jja-pedir-camisa-numero" type="number" min="1" max="99" step="1" value="${atual || livres[0] || 10}">
+      </label>
+      <p class="jja-pedir-camisa-dica">Livres: ${livres.slice(0, 14).join(", ")}${livres.length > 14 ? "…" : ""}</p>`;
+    caixa.insertBefore(formulario, acoes);
+
+    return new Promise((resolve) => {
+      const fechar = (resultado) => {
+        formulario.remove();
+        overlay.hidden = true;
+        document.removeEventListener("keydown", aoTeclar);
+        cancelar.removeEventListener("click", aoCancelar);
+        confirmar.removeEventListener("click", aoConfirmar);
+        overlay.removeEventListener("click", aoClicarFora);
+        resolve(resultado);
+      };
+      const aoCancelar = () => fechar(null);
+      const aoConfirmar = () => {
+        const valor = Number(formulario.querySelector("#jja-pedir-camisa-numero")?.value);
+        if (!Number.isInteger(valor) || valor < 1 || valor > 99) return;
+        fechar(valor);
+      };
+      const aoClicarFora = (evento) => {
+        if (evento.target === overlay) fechar(null);
+      };
+      const aoTeclar = (evento) => {
+        if (evento.key === "Escape") fechar(null);
+        else if (evento.key === "Enter") aoConfirmar();
+      };
+      cancelar.addEventListener("click", aoCancelar);
+      confirmar.addEventListener("click", aoConfirmar);
+      overlay.addEventListener("click", aoClicarFora);
+      document.addEventListener("keydown", aoTeclar);
+      overlay.hidden = false;
+      formulario.querySelector("#jja-pedir-camisa-numero")?.focus();
+    });
+  }
+
+  function definirCamisaUsuario(numero) {
+    estado.camisa = numero;
+    const elenco = estado.elencosLiga?.[estado.clubeId] || [];
+    const usuario = elenco.find(
+      (jogador) => String(jogador.id) === String(estado.carreiraId),
+    );
+    if (usuario) usuario.camisa = [numero];
+    salvar();
+    try {
+      const carreira =
+        typeof obterCarreiraAtual === "function" ? obterCarreiraAtual() : null;
+      if (carreira) {
+        carreira.camisa = numero;
+        if (typeof salvarCarreiraAtual === "function")
+          salvarCarreiraAtual(carreira);
+      }
+    } catch {}
+  }
+
+  async function pedirCamisaElenco(tipo) {
+    if (!estado?.carreiraId) return;
+    if (tipo === "selecao") {
+      const selecao = (typeof SELECOES !== "undefined" ? SELECOES : []).find(
+        (item) => item.id === estado?.nacionalidade,
+      );
+      if (!selecao || !obterElencoSelecao(selecao).jogadorUsuario) return;
+    }
+    const numeroPedido = await abrirModalPedirCamisa(tipo);
+    if (numeroPedido == null) return;
+    const resultado = await window.FootMainAvaliarPedidoCamisa?.(
+      numeroPedido,
+      obterDadosPedidoCamisa(tipo),
+    );
+    if (!resultado) return;
+    if (resultado.aceito && tipo === "clube" && resultado.novoNumeroDono) {
+      window.FootMainCamisa?.cederNumero(
+        estado.clubeId,
+        numeroPedido,
+        resultado.novoNumeroDono,
+      );
+    }
+    definirCamisaUsuario(resultado.camisa);
+    renderizarElencos();
   }
 
   function renderizarElencos() {
@@ -18430,6 +18635,11 @@
       if ($("jja-elencos").open) renderizarElencos();
     });
     $("jja-elencos")?.addEventListener("click", (evento) => {
+      const pedirCamisa = evento.target.closest("[data-pedir-camisa]");
+      if (pedirCamisa) {
+        if (!pedirCamisa.disabled) pedirCamisaElenco(pedirCamisa.dataset.pedirCamisa);
+        return;
+      }
       const botao = evento.target.closest("[data-elenco-tipo]");
       if (!botao) return;
       $("jja-elencos")
