@@ -892,6 +892,545 @@
     filaModaisPartida.push({ tipo: "evento", tipoEvento, mensagem, icone });
   }
 
+  const RESPOSTAS_JORNAL_PADRAO = [
+    {
+      id: "humilde",
+      rotulo: "Humilde",
+      texto:
+        '"É o coletivo, o treinador e os companheiros que me colocam nessa posição."',
+      moral: 6,
+      confianca: 5,
+    },
+    {
+      id: "confiante",
+      rotulo: "Confiante",
+      texto: '"Trabalho duro todos os dias e estou pronto para o que vier."',
+      moral: 10,
+      confianca: 2,
+    },
+    {
+      id: "provocador",
+      rotulo: "Provocador",
+      texto:
+        '"Se o adversário tem medo, é sinal que estamos fazendo o nosso trabalho."',
+      moral: 14,
+      confianca: -6,
+    },
+  ];
+
+  const RESPOSTAS_JORNAL_POR_TEMA = {
+    "hat-trick": [
+      {
+        id: "merito",
+        rotulo: "Compartilhar mérito",
+        texto: '"Os gols são do time inteiro; só finalizei o trabalho de todos."',
+        moral: 5,
+        confianca: 6,
+      },
+      {
+        id: "titularidade",
+        rotulo: "Pedir titularidade",
+        texto: '"Três gols são uma resposta concreta: quero começar o próximo jogo."',
+        moral: 12,
+        confianca: 1,
+      },
+      {
+        id: "voar",
+        rotulo: "Alçar voo",
+        texto: '"A torcida tem razão: com esse futebol, o lugar é entre os onze."',
+        moral: 16,
+        confianca: -5,
+      },
+    ],
+    "em-alta": [
+      {
+        id: "foco",
+        rotulo: "Manter o foco",
+        texto: '"Sequência boa é só o começo; o próximo gol é o que importa."',
+        moral: 6,
+        confianca: 5,
+      },
+      {
+        id: "metas",
+        rotulo: "Falar de metas",
+        texto: '"Quero seguir marcando e ajudar o clube a disputar títulos."',
+        moral: 11,
+        confianca: 1,
+      },
+      {
+        id: "rumores",
+        rotulo: "Alimentar rumores",
+        texto: '"Clubes grandes acompanham, sim — e eu também estou de olho neles."',
+        moral: 15,
+        confianca: -6,
+      },
+    ],
+    seca: [
+      {
+        id: "treino",
+        rotulo: "Prometer trabalho",
+        texto: '"Sei da cobrança, estou treinando mais e o gol vai chegar."',
+        moral: 4,
+        confianca: 6,
+      },
+      {
+        id: "paciencia",
+        rotulo: "Pedir paciência",
+        texto: '"Continuo confiando no meu trabalho e peço tempo ao técnico."',
+        moral: 10,
+        confianca: 0,
+      },
+      {
+        id: "rebater",
+        rotulo: "Rebater a torcida",
+        texto: '"A torcida cobra rápido, mas quem decide dentro de campo somos nós."',
+        moral: 14,
+        confianca: -7,
+      },
+    ],
+    "continental-vitoria": [
+      {
+        id: "coletivo",
+        rotulo: "Exaltar o grupo",
+        texto: '"Passamos juntos; essa vitória é de todo o elenco."',
+        moral: 5,
+        confianca: 5,
+      },
+      {
+        id: "mais-longe",
+        rotulo: "Mirar a próxima fase",
+        texto: '"Avançamos, mas o sonho ainda não acabou: queremos ir mais longe."',
+        moral: 11,
+        confianca: 1,
+      },
+      {
+        id: "avisar",
+        rotulo: "Avisar rivais",
+        texto: '"Os próximos adversários já sabem o que nos espera."',
+        moral: 15,
+        confianca: -5,
+      },
+    ],
+    "continental-eliminacao": [
+      {
+        id: "assumir",
+        rotulo: "Assumir a responsa",
+        texto: '"Não converti as chances decisivas; a culpa também é minha."',
+        moral: 4,
+        confianca: 6,
+      },
+      {
+        id: "projeto",
+        rotulo: "Defender o projeto",
+        texto: '"Foi uma eliminação dura, mas o trabalho segue e a liga é prioridade."',
+        moral: 9,
+        confianca: 2,
+      },
+      {
+        id: "culpar",
+        rotulo: "Cobrar o elenco",
+        texto: '"Um jogo não define o ano, mas faltou comprometimento de alguns."',
+        moral: 13,
+        confianca: -7,
+      },
+    ],
+    "time-em-alta": [
+      {
+        id: "disciplina",
+        rotulo: "Não relaxar",
+        texto: '"O técnico tem razão: sequência boa se mantém com humildade."',
+        moral: 5,
+        confianca: 6,
+      },
+      {
+        id: "lideranca",
+        rotulo: "Puxar o grupo",
+        texto: '"Quero ajudar a manter esse ritmo e puxar o vestiário."',
+        moral: 10,
+        confianca: 2,
+      },
+      {
+        id: "titulo",
+        rotulo: "Falar em título",
+        texto: '"Se seguirmos assim, dá para brigar pelo título de verdade."',
+        moral: 14,
+        confianca: -4,
+      },
+    ],
+    "time-em-queda": [
+      {
+        id: "uniao",
+        rotulo: "Pedir união",
+        texto: '"Momento difícil pede calma e união; vamos virar essa página."',
+        moral: 4,
+        confianca: 6,
+      },
+      {
+        id: "reacao",
+        rotulo: "Prometer reação",
+        texto: '"A próxima partida é para os três pontos, sem desculpas."',
+        moral: 10,
+        confianca: 1,
+      },
+      {
+        id: "diretoria",
+        rotulo: "Cobrar a diretoria",
+        texto: '"O elenco dá o máximo, mas a diretoria também precisa corresponder."',
+        moral: 14,
+        confianca: -7,
+      },
+    ],
+    "jogo-grande": [
+      {
+        id: "respeito",
+        rotulo: "Respeitar o rival",
+        texto: '"É um confronto duro, vamos respeitar o adversário e jogar o nosso."',
+        moral: 5,
+        confianca: 5,
+      },
+      {
+        id: "coragem",
+        rotulo: "Ir para cima",
+        texto: '"Jogo grande é oportunidade: entrar sem medo e mostrar nosso nível."',
+        moral: 11,
+        confianca: 1,
+      },
+      {
+        id: "provocar",
+        rotulo: "Provocar o rival",
+        texto: '"Favorito no papel não ganha jogo; vamos fazer barulho lá."',
+        moral: 15,
+        confianca: -5,
+      },
+    ],
+  };
+
+  function normalizarEstadoJornal(jornal) {
+    const valor = jornal && typeof jornal === "object" ? jornal : {};
+    const moral = Number(valor.moral);
+    return {
+      moral: Number.isFinite(moral) ? Math.max(0, Math.min(100, moral)) : 60,
+      ultimoJogo: Number.isFinite(Number(valor.ultimoJogo))
+        ? Number(valor.ultimoJogo)
+        : -99,
+      ultimoTema: typeof valor.ultimoTema === "string" ? valor.ultimoTema : null,
+    };
+  }
+
+  function fatorMoralJornal() {
+    const moral = normalizarEstadoJornal(estado?.jornal).moral;
+    return 1 + (moral - 60) / 400;
+  }
+
+  function obterSequenciasJornal() {
+    const concluidas = (estado.partidas || []).filter(
+      (p) => p.status === "concluida" && !ehPartidaDeIA(p) && p.participou !== false,
+    );
+    const doUsuario = concluidas.filter(
+      (p) => Number.isFinite(Number(p.golsJogador)),
+    );
+    const resultadoDoClube = (p) => {
+      const meusGols = p.casa ? Number(p.golsCasa) || 0 : Number(p.golsFora) || 0;
+      const golsAdversario = p.casa
+        ? Number(p.golsFora) || 0
+        : Number(p.golsCasa) || 0;
+      return meusGols > golsAdversario
+        ? "V"
+        : meusGols === golsAdversario
+          ? "E"
+          : "D";
+    };
+    let sequenciaGols = 0;
+    let sequenciaSemGol = 0;
+    for (let i = doUsuario.length - 1; i >= 0; i--) {
+      if ((Number(doUsuario[i].golsJogador) || 0) > 0) {
+        if (sequenciaSemGol === 0) sequenciaGols++;
+        else break;
+      } else {
+        if (sequenciaGols === 0) sequenciaSemGol++;
+        else break;
+      }
+    }
+    let sequenciaVitorias = 0;
+    let sequenciaSemVencer = 0;
+    for (let i = concluidas.length - 1; i >= 0; i--) {
+      const r = resultadoDoClube(concluidas[i]);
+      if (r === "V") {
+        if (sequenciaSemVencer === 0) sequenciaVitorias++;
+        else break;
+      } else {
+        if (sequenciaVitorias === 0) sequenciaSemVencer++;
+        else break;
+      }
+    }
+    return { sequenciaGols, sequenciaSemGol, sequenciaVitorias, sequenciaSemVencer };
+  }
+
+  function obterPosicaoTabelaJornal() {
+    const ordenada = (estado.tabela || [])
+      .filter((t) => !String(t.id).startsWith("__rodada__"))
+      .slice()
+      .sort(
+        (a, b) =>
+          (Number(b.pts) || 0) - (Number(a.pts) || 0) ||
+          (Number(b.gp) || 0) - (Number(b.gc) || 0) - ((Number(a.gp) || 0) - (Number(a.gc) || 0)) ||
+          (Number(b.gp) || 0) - (Number(a.gp) || 0),
+      );
+    const indice = ordenada.findIndex((t) => t.id === estado.clubeId);
+    return indice >= 0
+      ? { posicao: indice + 1, total: ordenada.length }
+      : null;
+  }
+
+  function avaliarEdicaoJornal(partida, dados) {
+    const jornal = normalizarEstadoJornal(estado.jornal);
+    const jogos = Number(estado.estatisticas?.jogos) || 0;
+    if (jogos - jornal.ultimoJogo < 2) return null;
+
+    const nome = estado.nome || "O jogador";
+    const clube = clubesDisponiveis().find((c) => c.id === estado.clubeId);
+    const nomeClube = clube?.nome || "seu clube";
+    const pos = String(estado.posicao || "CA").toUpperCase();
+    const ehDefensivo = ["GOL", "ZCE", "ZCD", "LE", "LD"].includes(pos);
+    const seq = obterSequenciasJornal();
+    const tabela = obterPosicaoTabelaJornal();
+    const golsTemporada = Number(estado.estatisticas?.gols) || 0;
+    const assistTemporada = Number(estado.estatisticas?.assistencias) || 0;
+    const candidatos = [];
+
+    if (dados.golsJogador >= 3) {
+      candidatos.push({
+        tema: "hat-trick",
+        prioridade: 100,
+        selo: "EDIÇÃO EXTRA",
+        opcoes: RESPOSTAS_JORNAL_POR_TEMA["hat-trick"],
+        manchete: `${nome} faz ${dados.golsJogador} gols e incendeia a rodada!`,
+        linha: `Atuação memorável leva ${nomeClube} a uma vitória de impacto`,
+        corpo: `A imprensa não economiza elogios após o show de ${nome} contra o ${dados.adversarioNome || "adversário"}. Com ${dados.golsJogador} gols em uma única partida, o atleta chega a ${golsTemporada} gols na temporada e vira assunto nacional. A torcida já pede titularidade fixa e o técnico terá que se pronunciar.`,
+      });
+    }
+    if (seq.sequenciaGols >= 3) {
+      candidatos.push({
+        tema: "em-alta",
+        prioridade: 85,
+        selo: "BOA FASE",
+        opcoes: RESPOSTAS_JORNAL_POR_TEMA["em-alta"],
+        manchete: `${nome} está em chamas: ${seq.sequenciaGols} jogos seguidos marcando`,
+        linha: `Sequência dispara produção ofensiva de ${nomeClube}`,
+        corpo: `Pela ${seq.sequenciaGols}ª partida consecutiva, ${nome} encontrou o caminho do gol. Somando ${golsTemporada} gols e ${assistTemporada} assistências no ano, o jogador vive o melhor momento da carreira e atrai olhares de clubes maiores. A expectativa agora é se a fase pode sustentar a disputa por prêmios individuais.`,
+      });
+    }
+    if (!ehDefensivo && seq.sequenciaSemGol >= 4) {
+      candidatos.push({
+        tema: "seca",
+        prioridade: 80,
+        selo: "PRESSÃO",
+        opcoes: RESPOSTAS_JORNAL_POR_TEMA.seca,
+        manchete: `Seca de gols: ${nome} há ${seq.sequenciaSemGol} jogos sem balançar a rede`,
+        linha: `Torcida e comentaristas cobram resposta ofensiva de ${nomeClube}`,
+        corpo: `A falta de gols começa a virar pauta. Em ${seq.sequenciaSemGol} partidas seguidas sem marcar, ${nome} soma ${golsTemporada} gols na temporada e vê a pressão aumentar a cada rodada. A comissão técnica defende o trabalho, mas questionamentos sobre a titularidade já circulam nos bastidores.`,
+      });
+    }
+    if (ehCompeticaoComFaseContinental(partida.competicao)) {
+      const meuGol = partida.casa
+        ? Number(partida.golsCasa) || 0
+        : Number(partida.golsFora) || 0;
+      const adversarioGol = partida.casa
+        ? Number(partida.golsFora) || 0
+        : Number(partida.golsCasa) || 0;
+      const venceu =
+        (meuGol > adversarioGol) ||
+        (meuGol === adversarioGol && partida.penaltis?.vencedor === "casa"
+          ? partida.casa
+          : meuGol === adversarioGol && partida.penaltis?.vencedor === "fora"
+            ? !partida.casa
+            : false);
+      if (venceu) {
+        candidatos.push({
+          tema: "continental-vitoria",
+          prioridade: 75,
+          selo: "CONTINENTAL",
+          opcoes: RESPOSTAS_JORNAL_POR_TEMA["continental-vitoria"],
+          manchete: `${nomeClube} avança na ${partida.competicao}!`,
+          linha: `${nome} brilha e mantém o sonho europeu/americano vivo`,
+          corpo: `Com a vitória sobre o ${dados.adversarioNome || "adversário"}, ${nomeClube} segue firme na ${partida.competicao}. ${nome} participou do resultado e agora a equipe prepara a próxima fase, que promete confrontos ainda mais difíceis. A campanha continental ganha contornos de campanha histórica.`,
+        });
+      } else {
+        candidatos.push({
+          tema: "continental-eliminacao",
+          prioridade: 72,
+          selo: "CONTINENTAL",
+          opcoes: RESPOSTAS_JORNAL_POR_TEMA["continental-eliminacao"],
+          manchete: `Adeus à ${partida.competicao}: ${nomeClube} cai na competição`,
+          linha: `Resultado encerra campanha e abre debate sobre o projeto do clube`,
+          corpo: `A eliminação diante do ${dados.adversarioNome || "adversário"} encerra a participação de ${nomeClube} na ${partida.competicao}. Após o jogo, a imprensa questiona o planejamento e o papel de ${nome} na campanha. O foco agora se volta integralmente para a liga e as próximas rodadas.`,
+        });
+      }
+    }
+    if (seq.sequenciaVitorias >= 3) {
+      candidatos.push({
+        tema: "time-em-alta",
+        prioridade: 60,
+        selo: "MOMENTO DO TIME",
+        opcoes: RESPOSTAS_JORNAL_POR_TEMA["time-em-alta"],
+        manchete: `${nomeClube} soma ${seq.sequenciaVitorias} vitórias seguidas e sobe na tabela`,
+        linha: tabela
+          ? `Clube ocupa a ${tabela.posicao}ª posição com ${tabela.total} equipes`
+          : "Sequência anima a torcida",
+        corpo: `O bom momento de ${nomeClube} contagia o vestiário. Com ${seq.sequenciaVitorias} triunfos consecutivos, a equipe ${tabela ? `alcança a ${tabela.posicao}ª posição da tabela` : "sobe na classificação"} e ${nome} é apontado como peça importante da virada. O técnico elogia a serenidade do grupo, mas alerta para não relaxar.`,
+      });
+    }
+    if (seq.sequenciaSemVencer >= 3) {
+      candidatos.push({
+        tema: "time-em-queda",
+        prioridade: 55,
+        selo: "ALERTA",
+        opcoes: RESPOSTAS_JORNAL_POR_TEMA["time-em-queda"],
+        manchete: `Sem vencer há ${seq.sequenciaSemVencer} jogos, ${nomeClube} acende o alerta`,
+        linha: tabela
+          ? `Clube aparece na ${tabela.posicao}ª posição e precisa reagir`
+          : "Pressão cresce sobre o elenco",
+        corpo: `A sequência sem vitórias preocupa a diretoria e a torcida de ${nomeClube}. Em ${seq.sequenciaSemVencer} partidas sem somar os três pontos, a equipe ${tabela ? `está na ${tabela.posicao}ª posição` : "desce na tabela"} e a cobrança por uma reação recai sobre o elenco, inclusive sobre ${nome}. O próximo compromisso é tratado como decisivo.`,
+      });
+    }
+    const proxima = (estado.partidas || []).find(
+      (p) => p.status === "agendada" && !ehPartidaDeIA(p),
+    );
+    if (proxima?.adversarioId && clube) {
+      const adversario = clubesDisponiveis().find(
+        (c) => c.id === proxima.adversarioId,
+      );
+      if (adversario) {
+        const diferenca = forcaClube(adversario) - forcaClube(clube);
+        if (diferenca >= 12) {
+          candidatos.push({
+            tema: "jogo-grande",
+            prioridade: 45,
+            selo: "PRÓXIMO CONFRONTO",
+            opcoes: RESPOSTAS_JORNAL_POR_TEMA["jogo-grande"],
+            manchete: `Pesado: ${nomeClube} encara o ${adversario.nome} na próxima rodada`,
+            linha: `Clube rival chega como favorito e promete testar a força do elenco`,
+            corpo: `O calendário reserva um dos jogos mais difíceis da temporada. Na próxima partida, ${nomeClube} visita/enfrenta o ${adversario.nome}, equipe de maior força no papel. A imprensa já destaca a oportunidade para ${nome} se destacar em um confronto de grande porte e medir seu nível contra um adversário de peso.`,
+          });
+        }
+      }
+    }
+
+    candidatos.sort((a, b) => b.prioridade - a.prioridade);
+    const escolhida = candidatos.find((c) => c.tema !== jornal.ultimoTema);
+    if (!escolhida) return null;
+    escolhida.data = `Temporada ${estado.ano} · Rodada ${estado.rodada}`;
+    return escolhida;
+  }
+
+  async function exibirModalJornal(edicao) {
+    await aguardarCarregamentoLiberado();
+    return new Promise((resolve) => {
+      const modal = $("jja-modal-jornal");
+      const dialogo = modal?.querySelector('[role="dialog"]');
+      if (!modal || !edicao) {
+        resolve();
+        return;
+      }
+      const selo = $("jja-jornal-selo");
+      const data = $("jja-jornal-data");
+      const manchete = $("jja-jornal-manchete");
+      const linha = $("jja-jornal-linha");
+      const corpo = $("jja-jornal-corpo");
+      const opcoes = $("jja-jornal-opcoes");
+      const feedback = $("jja-jornal-feedback");
+      const continuar = $("jja-jornal-continuar");
+      if (!opcoes || !continuar) {
+        resolve();
+        return;
+      }
+      const respostas =
+        Array.isArray(edicao.opcoes) && edicao.opcoes.length
+          ? edicao.opcoes
+          : RESPOSTAS_JORNAL_PADRAO;
+
+      if (selo) selo.textContent = edicao.selo || "EDIÇÃO EXTRA";
+      if (data) data.textContent = edicao.data || "";
+      if (manchete) manchete.textContent = edicao.manchete || "";
+      if (linha) linha.textContent = edicao.linha || "";
+      if (corpo) corpo.textContent = edicao.corpo || "";
+      opcoes.innerHTML = "";
+      if (feedback) {
+        feedback.hidden = true;
+        feedback.textContent = "";
+      }
+      continuar.hidden = true;
+      let elementoAnterior = document.activeElement;
+      modal.hidden = false;
+
+      const fechar = () => {
+        modal.hidden = true;
+        opcoes.removeEventListener("click", aoEscolher);
+        continuar.removeEventListener("click", fechar);
+        document.removeEventListener("keydown", aoTeclar);
+        modal.removeEventListener("click", aoClicarFora);
+        elementoAnterior?.focus?.();
+        resolve();
+      };
+      const aoTeclar = (e) => {
+        if (e.key === "Escape" && continuar.hidden) fechar();
+      };
+      const aoClicarFora = (e) => {
+        if (e.target === modal && continuar.hidden) fechar();
+      };
+      const aoEscolher = (e) => {
+        const botao = e.target.closest("button[data-resposta]");
+        if (!botao) return;
+        const resposta = respostas.find(
+          (r) => r.id === botao.dataset.resposta,
+        );
+        if (!resposta) return;
+        const jornal = normalizarEstadoJornal(estado.jornal);
+        const moralAntes = jornal.moral;
+        const confiancaAntes = Number(estado.relacaoTreinador ?? 60);
+        jornal.moral = Math.max(0, Math.min(100, moralAntes + resposta.moral));
+        jornal.ultimoJogo = Number(estado.estatisticas?.jogos) || 0;
+        jornal.ultimoTema = edicao.tema;
+        estado.jornal = jornal;
+        estado.relacaoTreinador = Math.max(
+          0,
+          Math.min(100, confiancaAntes + resposta.confianca),
+        );
+        estado.feed = estado.feed || [];
+        estado.feed.unshift({
+          titulo: `Jornal · ${edicao.selo || "Edição"}`,
+          texto: `${edicao.manchete} · Você respondeu ${resposta.rotulo.toLowerCase()}: ${resposta.texto}`,
+        });
+        estado.feed = estado.feed.slice(0, 12);
+        salvar();
+        renderizar();
+        if (feedback) {
+          const sinal = (n) => (n >= 0 ? `+${n}` : `${n}`);
+          feedback.textContent = `${resposta.texto} · Moral ${sinal(resposta.moral)} (${jornal.moral}/100) · Confiança do técnico ${sinal(resposta.confianca)} (${estado.relacaoTreinador}/100)`;
+          feedback.hidden = false;
+        }
+        opcoes.querySelectorAll("button").forEach((b) => (b.disabled = true));
+        continuar.hidden = false;
+        continuar.focus();
+      };
+
+      respostas.forEach((resposta) => {
+        const botao = document.createElement("button");
+        botao.type = "button";
+        botao.className = "jja-jornal-opcao";
+        botao.dataset.resposta = resposta.id;
+        botao.innerHTML = `<strong>${escapar(resposta.rotulo)}</strong><span>${escapar(resposta.texto)}</span>`;
+        opcoes.appendChild(botao);
+      });
+
+      opcoes.addEventListener("click", aoEscolher);
+      continuar.addEventListener("click", fechar);
+      document.addEventListener("keydown", aoTeclar);
+      modal.addEventListener("click", aoClicarFora);
+      (dialogo || opcoes.querySelector("button"))?.focus?.();
+    });
+  }
+
   async function processarFilaModais() {
     const prioridadeModal = (item) => {
       if (item.tipo === "rompimento") return 3;
@@ -914,6 +1453,8 @@
         await exibirModalBolaDeOuro(item.ranking);
       } else if (item.tipo === "evento") {
         await exibirModalEvento(item.tipoEvento, item.mensagem, item.icone);
+      } else if (item.tipo === "jornal") {
+        await exibirModalJornal(item.edicao);
       } else if (item.tipo === "camisa-disputa") {
         await exibirModalDisputaCamisa(item.nome, item.numero);
       } else if (item.tipo === "ultima-partida") {
@@ -2615,10 +3156,11 @@
         );
     const fatorMinutos = janelaMinutos.minutos / 90;
     const golsEquipe = partida.casa ? golsCasa : golsFora;
-    const rel = Math.max(
-      0.65,
-      Math.min(1.55, 0.82 + (estado.overall - forcaTime) * 0.018),
-    );
+    const rel =
+      Math.max(
+        0.65,
+        Math.min(1.55, 0.82 + (estado.overall - forcaTime) * 0.018),
+      ) * fatorMoralJornal();
     const atacante = ["PE", "CA", "PD"].includes(pos);
     const meia = ["ME", "MC", "MD"].includes(pos);
     // A taxa por partida mantém a produção compatível com o calendário de cada competição.
@@ -3062,6 +3604,7 @@
         estado.pontosReputacaoTemporada = Number(estado.pontosReputacaoTemporada) || 0;
         estado.coletivasTemporada = Number(estado.coletivasTemporada) || 0;
         estado.relacaoTreinador = Number.isFinite(Number(estado.relacaoTreinador)) ? Math.max(0, Math.min(100, Number(estado.relacaoTreinador))) : 60;
+        estado.jornal = normalizarEstadoJornal(estado.jornal);
         estado.adaptacaoTreinador = {
           ...adaptacaoTreinadorInicial(),
           ...(estado.adaptacaoTreinador || {}),
@@ -6004,6 +6547,7 @@
         pontosReputacaoTemporada: 0,
         coletivasTemporada: 0,
         relacaoTreinador: 60,
+        jornal: normalizarEstadoJornal(),
         adaptacaoTreinador: {
           ...adaptacaoTreinadorInicial(),
           clubeId,
@@ -11795,10 +12339,14 @@
             ? 0.001
             : 0.2;
     const golsSorteados = participou
-      ? sortearPoisson(baseGols * relacaoForca * fatorMinutosRapido)
+      ? sortearPoisson(
+          baseGols * relacaoForca * fatorMinutosRapido * fatorMoralJornal(),
+        )
       : 0;
     const assistenciasSorteadas = participou
-      ? sortearPoisson(baseAssistencias * relacaoForca * fatorMinutosRapido)
+      ? sortearPoisson(
+          baseAssistencias * relacaoForca * fatorMinutosRapido * fatorMoralJornal(),
+        )
       : 0;
     const golsDoMeuTime = partida.casa ? golsCasa : golsFora;
     const golsJogador = participou
@@ -12794,6 +13342,14 @@
           msgs[eventoLesaoAtual.tipo] || "Você sofreu uma lesão.",
           "🩹",
         );
+      }
+      if (!estado.simulacaoRapida && !opcoesPenaltis?.simulacaoEmLote) {
+        const edicaoJornal = avaliarEdicaoJornal(partida, {
+          golsJogador,
+          adversarioNome: adversario?.nome || partida.adversarioNome || "",
+        });
+        if (edicaoJornal)
+          filaModaisPartida.push({ tipo: "jornal", edicao: edicaoJornal });
       }
     }
     if (mostrarResultado && !opcoesPenaltis?.simulacaoEmLote)
