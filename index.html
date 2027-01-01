@@ -188,6 +188,8 @@
                         <button type="button" id="jja-confirmar-inicio" hidden>Iniciar carreira</button>
                     </div>
                 </details>
+                <div id="jja-conteudo-temporada" hidden>
+                <div id="jja-proximo" class="jja-proximo"></div>
                 <div class="jja-botoes">
                     <button type="button" id="jja-iniciar">Iniciar</button>
                     <button type="button" id="jja-jogar" disabled>Próximo jogo</button>
@@ -195,174 +197,199 @@
                     <button type="button" id="jja-aposentar" class="btn-aposentar" hidden>Aposentar jogador</button>
                 </div>
                 <div id="jja-status" class="jja-status" role="status" aria-live="polite" hidden></div>
-                <div id="jja-conteudo-temporada" hidden>
-                <div id="jja-proximo" class="jja-proximo"></div>
-                <div class="jja-dashboard">
-                <div class="jja-dashboard__principal">
-                <details class="jja-recolhivel jja-classificacao">
-                    <summary>Classificação</summary>
-                    <div id="jja-tabela">Inicie uma temporada para ver a tabela.</div>
-                </details>
-                <details class="jja-recolhivel jja-calendario-painel">
-                    <summary>Calendário</summary>
-                    <div id="jja-calendario">As partidas aparecerão aqui.</div>
-                </details>
+
+                <nav class="jja-abas" aria-label="Seções da temporada">
+                    <button type="button" class="jja-aba is-active" data-jja-aba="partidas" aria-pressed="true">Partidas</button>
+                    <button type="button" class="jja-aba" data-jja-aba="desempenho" aria-pressed="false">Desempenho</button>
+                    <button type="button" class="jja-aba" data-jja-aba="elencos" aria-pressed="false">Elencos &amp; Rankings</button>
+                    <button type="button" class="jja-aba" data-jja-aba="patrimonio" aria-pressed="false">Patrimônio</button>
+                </nav>
+
+                <div class="jja-aba-painel is-active" data-jja-painel="partidas" id="jja-painel-partidas">
+                    <section class="jja-bloco jja-classificacao" aria-labelledby="jja-titulo-classificacao">
+                        <div class="jja-bloco__cabecalho">
+                            <h3 id="jja-titulo-classificacao" class="jja-bloco__titulo">Classificação</h3>
+                        </div>
+                        <div id="jja-tabela">Inicie uma temporada para ver a tabela.</div>
+                    </section>
+                    <section class="jja-bloco jja-calendario-painel" aria-labelledby="jja-titulo-calendario">
+                        <div class="jja-bloco__cabecalho">
+                            <h3 id="jja-titulo-calendario" class="jja-bloco__titulo">Calendário</h3>
+                        </div>
+                        <div id="jja-calendario">As partidas aparecerão aqui.</div>
+                    </section>
                 </div>
-                <aside class="jja-dashboard__lateral">
-                <details id="jja-ranking-liga" class="jja-recolhivel jja-ranking-liga" aria-label="Rankings da temporada" hidden>
-                    <summary>Rankings</summary>
-                    <div class="jja-ranking-conteudo">
-                        <label class="jja-ranking-seletor" for="jja-ranking-competicao"><span>Ranking:</span>
-                            <select id="jja-ranking-competicao" data-native-select="true" aria-label="Selecionar competição do ranking">
-                                <option value="global">Geral</option>
-                            </select>
-                        </label>
-                        <div class="jja-ranking-tabs" role="group" aria-label="Categoria do ranking">
-                            <button type="button" class="is-active" aria-pressed="true" data-ranking-metrica="artilharia">Artilharia</button>
-                            <button type="button" aria-pressed="false" aria-label="Assistências" title="Assistências" data-ranking-metrica="assistencias">Assistencias</button>
+
+                <div class="jja-aba-painel" data-jja-painel="desempenho" id="jja-painel-desempenho" hidden>
+                    <section class="jja-bloco jja-desempenho-painel" aria-labelledby="jja-titulo-desempenho">
+                        <div class="jja-bloco__cabecalho">
+                            <h3 id="jja-titulo-desempenho" class="jja-bloco__titulo">Desempenho da temporada</h3>
                         </div>
-                        <div id="jja-ranking-painel" class="jja-ranking-painel"></div>
-                    </div>
-                </details>
-                <details id="jja-elencos" class="jja-recolhivel jja-elenco-clube" aria-label="Elencos" hidden>
-                    <summary>Elencos</summary>
-                    <div class="jja-elenco-conteudo">
-                        <div class="jja-elenco-filtros-card">
-                            <div class="jja-ranking-tabs" role="group" aria-label="Tipo de elenco">
-                                <button type="button" class="is-active" aria-pressed="true" data-elenco-tipo="clube">Elenco do clube</button>
-                                <button type="button" aria-pressed="false" data-elenco-tipo="selecao">Elenco da seleção</button>
-                            </div>
-                            <section id="jja-elenco-clube" class="jja-elenco-secao">
-                                <div class="jja-elenco-cabecalho">
-                                    <p id="jja-elenco-resumo" class="jja-elenco-resumo"></p>
-                                    <button type="button" class="jja-elenco-pedir-camisa" data-pedir-camisa="clube" title="Pedir outro número de camisa no clube">Pedir camisa</button>
+                        <div id="resultados">
+                            <div class="resultado-estatisticas-grid">
+                                <div class="resultados-cabecalho">
+                                    <h2>Estatísticas da temporada</h2>
                                 </div>
-                            </section>
-                            <section id="jja-elenco-selecao" class="jja-elenco-secao" hidden>
-                                <div class="jja-elenco-cabecalho">
-                                    <p id="jja-elenco-selecao-resumo" class="jja-elenco-resumo"></p>
-                                    <button type="button" class="jja-elenco-pedir-camisa" data-pedir-camisa="selecao" title="Pedir outro número de camisa na seleção">Pedir camisa</button>
-                                </div>
-                            </section>
-                        </div>
-                        <div id="jja-elenco-painel" class="jja-elenco-painel"></div>
-                        <div id="jja-elenco-selecao-painel" class="jja-elenco-painel" hidden></div>
-                    </div>
-                </details>
-                <details id="jja-patrimonio" class="jja-recolhivel jja-patrimonio-painel" aria-label="Patrimônio">
-                    <summary>Patrimônio</summary>
-                    <div class="jja-patrimonio-conteudo">
-                        <div class="jja-patrimonio-saldo">
-                            <span>Saldo disponível</span>
-                            <strong id="jja-patrimonio-saldo">€0</strong>
-                        </div>
-                        <p class="jja-patrimonio-dica">Decisões por temporada: cada serviço só pode ser contratado uma vez por temporada.</p>
-                        <div id="jja-patrimonio-lista" class="jja-patrimonio-lista"></div>
-                        <details id="jja-empresario" class="jja-recolhivel jja-empresario">
-                            <summary>Empresário</summary>
-                            <div class="jja-empresario__conteudo">
-                                <p class="jja-empresario__dica">Contrato de 5 temporadas com taxa anual. Um empresário de nível mais alto abre portas para clubes maiores quando você tem uma temporada de destaque; ao fim do contrato, renove ou escolha outro.</p>
-                                <div id="jja-empresario-atual" class="jja-empresario__atual"></div>
-                                <div id="jja-empresario-lista" class="jja-empresario__lista"></div>
-                            </div>
-                        </details>
-                    </div>
-                </details>
-                <details class="jja-recolhivel jja-desempenho-painel">
-                    <summary>Desempenho</summary>
-                    <div id="resultados">
-                        <div class="resultado-estatisticas-grid">
-                            <div class="resultados-cabecalho">
-                                <h2>Estatísticas da temporada</h2>
-                            </div>
-                        <div class="resultado-estatistica" hidden>
-                            <span>Jogos</span>
-                            <strong id="jogos">0</strong>
-                            <div class="stat-sub" aria-label="Jogos por equipe">
-                                <span id="desempenho-jogos-clube" class="stat-sub-item stat-sub-item--clube">🏟️ Clube: 0</span>
-                                <span id="desempenho-jogos-selecao" class="stat-sub-item stat-sub-item--selecao stat-sub-item--vazio">🌍 Seleção: 0</span>
-                            </div>
-                        </div>
-                        <div class="resultado-estatistica" hidden>
-                            <span>Gols</span>
-                            <strong id="gols">0</strong>
-                            <div class="stat-sub" aria-label="Gols por equipe">
-                                <span id="desempenho-gols-clube" class="stat-sub-item stat-sub-item--clube">🏟️ Clube: 0</span>
-                                <span id="desempenho-gols-selecao" class="stat-sub-item stat-sub-item--selecao stat-sub-item--vazio">🌍 Seleção: 0</span>
-                            </div>
-                        </div>
-                        <div class="resultado-estatistica" hidden>
-                            <span>Assistências</span>
-                            <strong id="assi">0</strong>
-                            <div class="stat-sub" aria-label="Assistências por equipe">
-                                <span id="desempenho-assistencias-clube" class="stat-sub-item stat-sub-item--clube">🏟️ Clube: 0</span>
-                                <span id="desempenho-assistencias-selecao" class="stat-sub-item stat-sub-item--selecao stat-sub-item--vazio">🌍 Seleção: 0</span>
-                            </div>
-                        </div>
-                        <div class="resultado-estatistica" hidden>
-                            <span>Minutos jogados</span>
-                            <strong id="jja-minutos">0</strong>
-                        </div>
-                        <div class="resultado-estatistica" hidden>
-                            <span>Partidas completas</span>
-                            <strong id="jja-partidas-completas">0</strong>
-                        </div>
-                        <div class="resultado-estatistica" hidden>
-                            <span>Prêmios</span>
-                            <strong id="prem">0</strong>
-                        </div>
-                        <div class="resultado-estatistica" hidden>
-                            <span>Variação da reputação (coletivas)</span>
-                            <strong id="jja-variacao-reputacao" aria-live="polite">0</strong>
-                        </div>
-                        <div class="resultado-estatistica" hidden>
-                            <span>MOTM</span>
-                            <strong id="jja-motm">0</strong>
-                        </div>
-                        <div class="resultado-estatistica" hidden>
-                            <span>Cartões amarelos</span>
-                            <strong id="jja-amarelos">0</strong>
-                        </div>
-                        <div class="resultado-estatistica" hidden>
-                            <span>Cartões vermelhos</span>
-                            <strong id="jja-vermelhos">0</strong>
-                        </div>
-                        <div class="resultado-estatistica" hidden>
-                            <span>Hat-tricks</span>
-                            <strong id="jja-hattricks">0</strong>
-                        </div>
-                        <div class="resultado-estatistica" hidden>
-                            <span>Dribles completos</span>
-                            <strong id="jja-dribles">0</strong>
-                        </div>
-                        <div class="resultado-estatistica" hidden>
-                            <span>Jogadas criadas</span>
-                            <strong id="jja-jogadas-criadas">0</strong>
-                        </div>
-                        <div class="resultado-estatistica" hidden>
-                            <span>Desarmes e defesas</span>
-                            <strong id="jja-desarmes">0</strong>
-                        </div>
-                        </div>
-                        <div class="resultado-detalhes" hidden>
-                            <div id="titulos-resultados" class="titulos-resultados" hidden>
-                                <div>
-                                    <strong id="ano-titulos-resultados">Títulos da temporada</strong>
-                                    <p hidden><b>Coletivos:</b> <span id="titulos-coletivos-resultados">Nenhum</span></p>
-                                    <p hidden><b>Individuais:</b> <span id="titulos-individuais-resultados">Nenhum</span></p>
+                            <div class="resultado-estatistica" hidden>
+                                <span>Jogos</span>
+                                <strong id="jogos">0</strong>
+                                <div class="stat-sub" aria-label="Jogos por equipe">
+                                    <span id="desempenho-jogos-clube" class="stat-sub-item stat-sub-item--clube">🏟️ Clube: 0</span>
+                                    <span id="desempenho-jogos-selecao" class="stat-sub-item stat-sub-item--selecao stat-sub-item--vazio">🌍 Seleção: 0</span>
                                 </div>
                             </div>
-                            <div id="mercado-resultados" class="mercado-resultados" hidden>
-                                <h3>Mercado do jogador</h3>
-                                <div hidden><span>Reputação geral</span><strong id="resultado-reputacao">-</strong></div>
-                                <div hidden><span>Variação na temporada</span><strong id="resultado-variacao-reputacao">-</strong></div>
-                                <div hidden><span>Valor de mercado</span><strong id="resultado-valor">-</strong></div>
-                                <div hidden><span>Salário anual</span><strong id="resultado-salario">-</strong></div>
+                            <div class="resultado-estatistica" hidden>
+                                <span>Gols</span>
+                                <strong id="gols">0</strong>
+                                <div class="stat-sub" aria-label="Gols por equipe">
+                                    <span id="desempenho-gols-clube" class="stat-sub-item stat-sub-item--clube">🏟️ Clube: 0</span>
+                                    <span id="desempenho-gols-selecao" class="stat-sub-item stat-sub-item--selecao stat-sub-item--vazio">🌍 Seleção: 0</span>
+                                </div>
+                            </div>
+                            <div class="resultado-estatistica" hidden>
+                                <span>Assistências</span>
+                                <strong id="assi">0</strong>
+                                <div class="stat-sub" aria-label="Assistências por equipe">
+                                    <span id="desempenho-assistencias-clube" class="stat-sub-item stat-sub-item--clube">🏟️ Clube: 0</span>
+                                    <span id="desempenho-assistencias-selecao" class="stat-sub-item stat-sub-item--selecao stat-sub-item--vazio">🌍 Seleção: 0</span>
+                                </div>
+                            </div>
+                            <div class="resultado-estatistica" hidden>
+                                <span>Minutos jogados</span>
+                                <strong id="jja-minutos">0</strong>
+                            </div>
+                            <div class="resultado-estatistica" hidden>
+                                <span>Partidas completas</span>
+                                <strong id="jja-partidas-completas">0</strong>
+                            </div>
+                            <div class="resultado-estatistica" hidden>
+                                <span>Prêmios</span>
+                                <strong id="prem">0</strong>
+                            </div>
+                            <div class="resultado-estatistica" hidden>
+                                <span>Variação da reputação (coletivas)</span>
+                                <strong id="jja-variacao-reputacao" aria-live="polite">0</strong>
+                            </div>
+                            <div class="resultado-estatistica" hidden>
+                                <span>MOTM</span>
+                                <strong id="jja-motm">0</strong>
+                            </div>
+                            <div class="resultado-estatistica" hidden>
+                                <span>Cartões amarelos</span>
+                                <strong id="jja-amarelos">0</strong>
+                            </div>
+                            <div class="resultado-estatistica" hidden>
+                                <span>Cartões vermelhos</span>
+                                <strong id="jja-vermelhos">0</strong>
+                            </div>
+                            <div class="resultado-estatistica" hidden>
+                                <span>Hat-tricks</span>
+                                <strong id="jja-hattricks">0</strong>
+                            </div>
+                            <div class="resultado-estatistica" hidden>
+                                <span>Dribles completos</span>
+                                <strong id="jja-dribles">0</strong>
+                            </div>
+                            <div class="resultado-estatistica" hidden>
+                                <span>Jogadas criadas</span>
+                                <strong id="jja-jogadas-criadas">0</strong>
+                            </div>
+                            <div class="resultado-estatistica" hidden>
+                                <span>Desarmes e defesas</span>
+                                <strong id="jja-desarmes">0</strong>
+                            </div>
+                            </div>
+                            <div class="resultado-detalhes" hidden>
+                                <div id="titulos-resultados" class="titulos-resultados" hidden>
+                                    <div>
+                                        <strong id="ano-titulos-resultados">Títulos da temporada</strong>
+                                        <p hidden><b>Coletivos:</b> <span id="titulos-coletivos-resultados">Nenhum</span></p>
+                                        <p hidden><b>Individuais:</b> <span id="titulos-individuais-resultados">Nenhum</span></p>
+                                    </div>
+                                </div>
+                                <div id="mercado-resultados" class="mercado-resultados" hidden>
+                                    <h3>Mercado do jogador</h3>
+                                    <div hidden><span>Reputação geral</span><strong id="resultado-reputacao">-</strong></div>
+                                    <div hidden><span>Variação na temporada</span><strong id="resultado-variacao-reputacao">-</strong></div>
+                                    <div hidden><span>Valor de mercado</span><strong id="resultado-valor">-</strong></div>
+                                    <div hidden><span>Salário anual</span><strong id="resultado-salario">-</strong></div>
+                                </div>
                             </div>
                         </div>
+                    </section>
+                </div>
+
+                <div class="jja-aba-painel" data-jja-painel="elencos" id="jja-painel-elencos" hidden>
+                    <div class="jja-painel__dupla">
+                        <section id="jja-elencos" class="jja-bloco jja-elenco-clube" aria-labelledby="jja-titulo-elencos">
+                            <div class="jja-bloco__cabecalho">
+                                <h3 id="jja-titulo-elencos" class="jja-bloco__titulo">Elencos</h3>
+                            </div>
+                            <div class="jja-elenco-conteudo">
+                                <div class="jja-elenco-filtros-card">
+                                    <div class="jja-ranking-tabs" role="group" aria-label="Tipo de elenco">
+                                        <button type="button" class="is-active" aria-pressed="true" data-elenco-tipo="clube">Elenco do clube</button>
+                                        <button type="button" aria-pressed="false" data-elenco-tipo="selecao">Elenco da seleção</button>
+                                    </div>
+                                    <section id="jja-elenco-clube" class="jja-elenco-secao">
+                                        <div class="jja-elenco-cabecalho">
+                                            <p id="jja-elenco-resumo" class="jja-elenco-resumo"></p>
+                                            <button type="button" class="jja-elenco-pedir-camisa" data-pedir-camisa="clube" title="Pedir outro número de camisa no clube">Pedir camisa</button>
+                                        </div>
+                                    </section>
+                                    <section id="jja-elenco-selecao" class="jja-elenco-secao" hidden>
+                                        <div class="jja-elenco-cabecalho">
+                                            <p id="jja-elenco-selecao-resumo" class="jja-elenco-resumo"></p>
+                                            <button type="button" class="jja-elenco-pedir-camisa" data-pedir-camisa="selecao" title="Pedir outro número de camisa na seleção">Pedir camisa</button>
+                                        </div>
+                                    </section>
+                                </div>
+                                <div id="jja-elenco-painel" class="jja-elenco-painel"></div>
+                                <div id="jja-elenco-selecao-painel" class="jja-elenco-painel" hidden></div>
+                            </div>
+                        </section>
+                        <section id="jja-ranking-liga" class="jja-bloco jja-ranking-liga" aria-labelledby="jja-titulo-rankings">
+                            <div class="jja-bloco__cabecalho">
+                                <h3 id="jja-titulo-rankings" class="jja-bloco__titulo">Rankings</h3>
+                            </div>
+                            <div class="jja-ranking-conteudo">
+                                <label class="jja-ranking-seletor" for="jja-ranking-competicao"><span>Ranking:</span>
+                                    <select id="jja-ranking-competicao" data-native-select="true" aria-label="Selecionar competição do ranking">
+                                        <option value="global">Geral</option>
+                                    </select>
+                                </label>
+                                <div class="jja-ranking-tabs" role="group" aria-label="Categoria do ranking">
+                                    <button type="button" class="is-active" aria-pressed="true" data-ranking-metrica="artilharia">Artilharia</button>
+                                    <button type="button" aria-pressed="false" aria-label="Assistências" title="Assistências" data-ranking-metrica="assistencias">Assistencias</button>
+                                </div>
+                                <div id="jja-ranking-painel" class="jja-ranking-painel"></div>
+                            </div>
+                        </section>
                     </div>
-                </details>
-                </aside>
+                </div>
+
+                <div class="jja-aba-painel" data-jja-painel="patrimonio" id="jja-painel-patrimonio" hidden>
+                    <section id="jja-patrimonio" class="jja-bloco jja-patrimonio-painel" aria-labelledby="jja-titulo-patrimonio">
+                        <div class="jja-bloco__cabecalho">
+                            <h3 id="jja-titulo-patrimonio" class="jja-bloco__titulo">Patrimônio</h3>
+                        </div>
+                        <div class="jja-patrimonio-conteudo">
+                            <div class="jja-patrimonio-saldo">
+                                <span>Saldo disponível</span>
+                                <strong id="jja-patrimonio-saldo">€0</strong>
+                            </div>
+                            <p class="jja-patrimonio-dica">Decisões por temporada: cada serviço só pode ser contratado uma vez por temporada.</p>
+                            <div id="jja-patrimonio-lista" class="jja-patrimonio-lista"></div>
+                            <details id="jja-empresario" class="jja-recolhivel jja-empresario">
+                                <summary>Empresário</summary>
+                                <div class="jja-empresario__conteudo">
+                                    <p class="jja-empresario__dica">Contrato de 5 temporadas com taxa anual. Um empresário de nível mais alto abre portas para clubes maiores quando você tem uma temporada de destaque; ao fim do contrato, renove ou escolha outro.</p>
+                                    <div id="jja-empresario-atual" class="jja-empresario__atual"></div>
+                                    <div id="jja-empresario-lista" class="jja-empresario__lista"></div>
+                                </div>
+                            </details>
+                        </div>
+                    </section>
                 </div>
                 </div>
                <!-- <p class="jja-aviso">O calendário inclui as competições para as quais o clube se classificou, torneios compatíveis com títulos anteriores e partidas da seleção quando houver convocação. Contratos, salário, reputação e prêmios são atualizados ao fim de cada temporada.</p> -->

@@ -16127,7 +16127,7 @@
 
         // ... (código de ordenação e contagem de pontos anterior)
 
-        // NOVO: Tabela do Grupo (ou da Fase Liga)
+        // Tabela do Grupo (ou da Fase Liga)
         let tabelaGrupoHtml = "";
         if (fasesGrupo.length > 0 && fasesGrupo[0].grupo) {
           tabelaGrupoHtml = fasesGrupo[0].faseGrupo
@@ -16142,16 +16142,21 @@
               );
         }
 
-        // ... (código de resumo, etapas, progresso)
+        const aberto = grupoEmAndamento || !!proximaFase || (!campeao && !faseEliminacao && !eliminadoNoGrupo && etapasConcluidas < totalEtapas);
+        const statusClasse = campeao ? "campeao" : (eliminadoNoGrupo || faseEliminacao) ? "eliminado" : (grupoEmAndamento || proximaFase) ? "ativo" : "ok";
+        const detalhesInternos = `${resumoGrupoHtml}${tabelaGrupoHtml}${etapasHtml}<p class="jja-competicao__etapas">${etapasConcluidas} de ${totalEtapas} etapas concluídas</p>`;
 
-        return `<article class="jja-competicao">
-                <div class="jja-competicao__topo"><h4>${escapar(fases[0].competicao)}</h4><strong>${escapar(resumo)}</strong></div>
-                <div class="jja-competicao__progresso" ...><span style="width:${progresso}%"></span></div>
-                ${resumoGrupoHtml}
-                ${tabelaGrupoHtml}  <!-- NOVO -->
-                ${etapasHtml}
-                <p>${etapasConcluidas} de ${totalEtapas} etapas concluídas</p>
-            </article>`;
+        return `<details class="jja-competicao jja-competicao--${statusClasse}"${aberto ? " open" : ""}>
+                <summary class="jja-competicao__sumario">
+                    <div class="jja-competicao__topo">
+                        <h4>${escapar(fases[0].competicao)}</h4>
+                        <strong class="jja-competicao__fase-atual">${escapar(resumo)}</strong>
+                    </div>
+                    <div class="jja-competicao__progresso" role="meter" aria-label="Progresso em ${escapar(fases[0].competicao)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progresso}"><span style="width:${progresso}%"></span></div>
+                    <span class="jja-competicao__toggle" aria-hidden="true"></span>
+                </summary>
+                <div class="jja-competicao__corpo">${detalhesInternos}</div>
+            </details>`;
       })
       .join("");
     return `<section class="jja-competicoes"><h3>Outras competições da temporada</h3>${conteudo}</section>`;
@@ -16349,7 +16354,8 @@
     const cabecalho = `<h3>${titulo} <span class="jja-elenco-contador">${jogadores.length}</span></h3>`;
     const conteudo = renderCardsElenco(jogadores, opcoes);
     if (recolhivel) {
-      return `<details class="jja-elenco-grupo jja-elenco-grupo--recolhivel"><summary>${cabecalho}<span class="jja-elenco-setinha" aria-hidden="true">▾</span></summary>${conteudo}</details>`;
+      const abrirNoPc = window.matchMedia("(min-width: 901px)").matches ? " open" : "";
+      return `<details class="jja-elenco-grupo jja-elenco-grupo--recolhivel"${abrirNoPc}><summary>${cabecalho}<span class="jja-elenco-setinha" aria-hidden="true">▾</span></summary>${conteudo}</details>`;
     }
     return `<section class="jja-elenco-grupo">${cabecalho}${conteudo}</section>`;
   }
@@ -16359,19 +16365,12 @@
     const painel = $("jja-elenco-painel");
     const resumo = $("jja-elenco-resumo");
     if (!secao || !painel || !resumo) return;
-    const elencos = $("jja-elencos");
     const clube = clubesDisponiveis().find(
       (item) => item.id === estado?.clubeId,
     );
-    secao.hidden = !estado || !clube;
-    if (
-      secao.hidden ||
-      !elencos?.open ||
-      !elencos
-        .querySelector("[data-elenco-tipo='clube']")
-        ?.classList.contains("is-active")
-    )
-      return;
+    const abaElencos = document.getElementById('jja-painel-elencos');
+    if (!estado || !clube) { secao.hidden = true; return; }
+    if (abaElencos && abaElencos.hidden) return;
 
     prepararElencosLiga();
     const elenco = [...(estado.elencosLiga?.[estado.clubeId] || [])];
@@ -16643,7 +16642,6 @@
     const painel = $("jja-elenco-selecao-painel");
     const resumo = $("jja-elenco-selecao-resumo");
     if (!secao || !painel || !resumo) return;
-    const elencos = $("jja-elencos");
     const selecao = (typeof SELECOES !== "undefined" ? SELECOES : []).find(
       (item) => item.id === estado?.nacionalidade,
     );
@@ -16654,15 +16652,9 @@
       clubeAtual?.tipo === "base" ||
       (typeof ehClubeBase === "function" && ehClubeBase(estado.clubeId))
     );
-    secao.hidden = !estado || !selecao || jogadorNaBase;
-    if (
-      secao.hidden ||
-      !elencos?.open ||
-      !elencos
-        .querySelector("[data-elenco-tipo='selecao']")
-        ?.classList.contains("is-active")
-    )
-      return;
+    const abaElencos = document.getElementById('jja-painel-elencos');
+    if (!estado || !selecao || jogadorNaBase) { secao.hidden = true; return; }
+    if (abaElencos && abaElencos.hidden) return;
 
     const { elenco, jogadorUsuario } = obterElencoSelecao(selecao);
     const botaoPedirCamisa = secao.querySelector("[data-pedir-camisa='selecao']");
@@ -16926,40 +16918,45 @@
     if (!elencos || !botaoClube || !botaoSelecao || !secaoClube || !secaoSelecao)
       return;
 
-    const ativoAnterior = botaoSelecao.classList.contains("is-active")
-      ? "selecao"
-      : "clube";
-    renderizarElencoClube();
-    renderizarElencoSelecao();
+    // Disponibilidade baseada em estado (não no hidden atual do DOM)
+    const clubeObj = clubesDisponiveis().find((item) => item.id === estado?.clubeId);
+    const selecaoObj = (typeof SELECOES !== "undefined" ? SELECOES : []).find(
+      (item) => item.id === estado?.nacionalidade,
+    );
+    const jogadorNaBase = !!estado && (
+      clubeObj?.tipo === "base" ||
+      (typeof ehClubeBase === "function" && ehClubeBase(estado?.clubeId))
+    );
+    const clubeDisponivel = !!estado && !!clubeObj;
+    const selecaoDisponivel = !!estado && !!selecaoObj && !jogadorNaBase;
 
-    const clubeDisponivel = !secaoClube.hidden;
-    const selecaoDisponivel = !secaoSelecao.hidden;
     botaoClube.hidden = !clubeDisponivel;
     botaoSelecao.hidden = !selecaoDisponivel;
     elencos.hidden = !clubeDisponivel && !selecaoDisponivel;
     if (elencos.hidden) return;
 
-    let ativo = botaoSelecao.classList.contains("is-active")
-      ? "selecao"
-      : "clube";
+    let ativo = botaoSelecao.classList.contains("is-active") ? "selecao" : "clube";
     if (ativo === "clube" && !clubeDisponivel) ativo = "selecao";
     if (ativo === "selecao" && !selecaoDisponivel) ativo = "clube";
+
     [botaoClube, botaoSelecao].forEach((botao) => {
       const selecionado = botao.dataset.elencoTipo === ativo;
       botao.classList.toggle("is-active", selecionado);
       botao.setAttribute("aria-pressed", String(selecionado));
     });
-    secaoClube.hidden = ativo !== "clube";
-    secaoSelecao.hidden = ativo !== "selecao";
+
+    const mostrarClube = ativo === "clube";
+    const mostrarSelecao = ativo === "selecao";
+
+    secaoClube.hidden = !mostrarClube;
+    secaoSelecao.hidden = !mostrarSelecao;
     const painelClube = $("jja-elenco-painel");
     const painelSelecao = $("jja-elenco-selecao-painel");
-    if (painelClube) painelClube.hidden = ativo !== "clube";
-    if (painelSelecao) painelSelecao.hidden = ativo !== "selecao";
+    if (painelClube) painelClube.hidden = !mostrarClube;
+    if (painelSelecao) painelSelecao.hidden = !mostrarSelecao;
 
-    if (elencos.open && ativo !== ativoAnterior) {
-      if (ativo === "clube") renderizarElencoClube();
-      else renderizarElencoSelecao();
-    }
+    if (mostrarClube) renderizarElencoClube();
+    if (mostrarSelecao) renderizarElencoSelecao();
   }
 
   function renderizarRankingLiga() {
@@ -16969,7 +16966,9 @@
       (item) => item.id === estado?.clubeId,
     );
     secao.hidden = !estado || !clube;
-    if (secao.hidden || !secao.open) return;
+    const painel = document.getElementById('jja-painel-elencos');
+    if (secao.hidden) return;
+    if (painel && painel.hidden) return;
 
     const seletor = $("jja-ranking-competicao");
     const competicaoAtual = seletor?.value || "global";
@@ -17023,7 +17022,7 @@
             if (
               estado === estadoPreparacao &&
               estado?.ano === anoPreparacao &&
-              $("jja-ranking-liga")?.open &&
+              !document.getElementById('jja-painel-elencos')?.hidden &&
               ($("jja-ranking-competicao")?.value || "global") === "global"
             ) renderizarRankingLiga();
           })
@@ -17685,8 +17684,10 @@
       if (ranking) ranking.hidden = true;
       return;
     }
-    renderizarRankingLiga();
-    renderizarElencos();
+    // manter aba ativa atualizada
+    const abaAtiva = document.querySelector('[data-jja-aba].is-active')?.dataset.jjaAba || 'partidas';
+    if (abaAtiva === 'elencos') { renderizarElencos(); renderizarRankingLiga(); }
+    if (abaAtiva === 'patrimonio') renderizarPatrimonio();
 
     const clube = clubesDisponiveis().find((c) => c.id === estado.clubeId);
     const equipeSelecao =
@@ -17893,8 +17894,8 @@
       atualizarVisibilidadeEstatisticasTemporada();
 
     const tabelaEl = $("jja-tabela");
-    const painelTabela = tabelaEl?.closest("details");
-    if (tabelaEl && (!painelTabela || painelTabela.open)) {
+    const painelPartidas = document.getElementById('jja-painel-partidas');
+    if (tabelaEl && (!painelPartidas || !painelPartidas.hidden)) {
       const tabela = estado.tabela
         .filter((t) => !t.id.startsWith("__rodada__"))
         .sort(
@@ -17948,8 +17949,8 @@
 
     // ---------- NOVO: calendário com pênaltis ----------
     const calendarioEl = $("jja-calendario");
-    const painelCalendario = calendarioEl?.closest("details");
-    if (calendarioEl && (!painelCalendario || painelCalendario.open)) {
+    const painelPartidasCal = document.getElementById('jja-painel-partidas');
+    if (calendarioEl && (!painelPartidasCal || !painelPartidasCal.hidden)) {
       renderizarCalendarioTemporada(calendarioEl);
     }
   }
@@ -19150,9 +19151,7 @@
       );
       renderizar();
     });
-    $("jja-patrimonio")?.addEventListener("toggle", () => {
-      if ($("jja-patrimonio").open) renderizarPatrimonio();
-    });
+    // jja-patrimonio agora é painel de aba (sem toggle).
     $("jja-patrimonio-lista")?.addEventListener("click", (evento) => {
       const botao = evento.target.closest("[data-patrimonio-servico]");
       if (!botao || botao.disabled) return;
@@ -19184,12 +19183,37 @@
         `Treino focado: ${ATRIBUTOS_NOMES[carreira.treinoFocado] || "nenhum"}.`,
       );
     });
-    $("jja-ranking-liga")?.addEventListener("toggle", () => {
-      if ($("jja-ranking-liga").open) renderizarRankingLiga();
+    // abas jja (partidas/desempenho/elencos/patrimonio)
+    function ativarAbaJja(nome) {
+      const abas = document.querySelectorAll('[data-jja-aba]');
+      const paineis = document.querySelectorAll('.jja-aba-painel[data-jja-painel]');
+      abas.forEach((aba) => {
+        const ativa = aba.dataset.jjaAba === nome;
+        aba.classList.toggle('is-active', ativa);
+        aba.setAttribute('aria-pressed', String(ativa));
+      });
+      paineis.forEach((painel) => {
+        const ativo = painel.dataset.jjaPainel === nome;
+        painel.hidden = !ativo;
+        painel.classList.toggle('is-active', ativo);
+        if (ativo) {
+          painel.style.animation = 'none';
+          // reflow
+          void painel.offsetHeight;
+          painel.style.animation = '';
+        }
+      });
+      if (nome === 'patrimonio') renderizarPatrimonio();
+      if (nome === 'elencos') { renderizarElencos(); renderizarRankingLiga(); }
+      if (nome === 'partidas') renderizar();
+      try { localStorage.setItem('footmain_jja_aba', nome); } catch {}
+    }
+    document.querySelectorAll('[data-jja-aba]').forEach((aba) => {
+      aba.addEventListener('click', () => ativarAbaJja(aba.dataset.jjaAba));
     });
-    $("jja-elencos")?.addEventListener("toggle", () => {
-      if ($("jja-elencos").open) renderizarElencos();
-    });
+    window.__ativarAbaJja = ativarAbaJja;
+    const abaInicial = (() => { try { return localStorage.getItem('footmain_jja_aba') || 'partidas'; } catch { return 'partidas'; } })();
+    ativarAbaJja(['partidas','desempenho','elencos','patrimonio'].includes(abaInicial) ? abaInicial : 'partidas');
     $("jja-elencos")?.addEventListener("click", (evento) => {
       const pedirCamisa = evento.target.closest("[data-pedir-camisa]");
       if (pedirCamisa) {
