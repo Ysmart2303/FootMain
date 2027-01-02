@@ -5,6 +5,7 @@
   const CHAVE_SESSAO = "footmain_tela_inicial_vista";
   const CHAVE_NOVA_CARREIRA = "footmain_abrir_nova_carreira";
   const CHAVE_INICIAR_REAL = "footmain_iniciar_real";
+  const PAGINA_JOGO = "index.html";
   const LIMITE_ARQUIVO = 8 * 1024 * 1024;
   const MENSAGENS_IMPORTACAO = {
     "arquivo-invalido":
@@ -23,6 +24,7 @@
   };
 
   let api = null;
+  let ehPaginaInicial = false;
   let tela = null;
   let conteudo = null;
   let painel = null;
@@ -74,6 +76,32 @@
     } catch {
       /* armazenamento de sessão indisponível */
     }
+  }
+
+  function navegarComTransicao(url, texto) {
+    if (window.FootMainTransicao?.navegar) {
+      window.FootMainTransicao.navegar(url, texto);
+    } else {
+      location.assign(url);
+    }
+  }
+
+  function irParaJogo(hash = "#inicio", texto = "Abrindo seu jogo...") {
+    sessaoGravar(CHAVE_SESSAO, "1");
+    const parametros = new URLSearchParams(location.search);
+    parametros.delete("menu");
+    const busca = parametros.toString();
+    navegarComTransicao(
+      `${PAGINA_JOGO}${busca ? `?${busca}` : ""}${hash}`,
+      texto,
+    );
+  }
+
+  function idRankingLocal() {
+    if (typeof crypto !== "undefined" && crypto.randomUUID) {
+      return crypto.randomUUID();
+    }
+    return `ranking-${Date.now()}-${Math.random().toString(16).slice(2)}`;
   }
 
   function escapar(valor) {
@@ -377,9 +405,7 @@
       fecharTela();
       return;
     }
-    sessaoGravar(CHAVE_SESSAO, "1");
-    location.hash = "#inicio";
-    location.reload();
+    irParaJogo("#inicio", "Abrindo seu jogo...");
   }
 
   function criarCarreira(slotId) {
@@ -399,10 +425,8 @@
       if (resultado.motivo === "sem-vagas") abrirPainel();
       return;
     }
-    sessaoGravar(CHAVE_SESSAO, "1");
     sessaoGravar(CHAVE_NOVA_CARREIRA, "1");
-    location.hash = "#inicio";
-    location.reload();
+    irParaJogo("#inicio", "Preparando sua carreira...");
   }
 
   function renomearSlot(id) {
@@ -473,6 +497,11 @@
     }
     if (resultado.eraAtivo) {
       sessaoRemover(CHAVE_SESSAO);
+      if (ehPaginaInicial) {
+        renderizarPainel();
+        renderizarPrincipal();
+        return;
+      }
       location.hash = "#inicio";
       location.reload();
       return;
@@ -615,7 +644,7 @@
       id:
         typeof gerarIdRanking === "function"
           ? gerarIdRanking()
-          : `real-${jogador.id}-${Date.now()}`,
+          : idRankingLocal(),
       nome: jogador.nome,
       posicao: nomePosicao,
       posicaoDetalhe: codigo,
@@ -685,10 +714,8 @@
       );
       return;
     }
-    sessaoGravar(CHAVE_SESSAO, "1");
     sessaoGravar(CHAVE_INICIAR_REAL, "1");
-    location.hash = "#inicio";
-    location.reload();
+    irParaJogo("#inicio", "Preparando carreira de jogador real...");
   }
 
   function focaveis() {
@@ -711,10 +738,10 @@
       evento.stopPropagation();
       if (realAberto) fecharReal();
       else if (painelAberto) fecharPainel();
-      else fecharTela();
+      else if (!ehPaginaInicial) fecharTela();
       return;
     }
-    if (evento.key !== "Tab") return;
+    if (ehPaginaInicial || evento.key !== "Tab") return;
     const elementos = focaveis();
     if (!elementos.length) return;
     const primeiro = elementos[0];
@@ -737,8 +764,13 @@
   }
 
   function fecharTela(opcoes = {}) {
-    if (!tela || tela.hidden) return;
     const { focar = true, marcarSessao = true } = opcoes;
+    if (ehPaginaInicial) {
+      if (marcarSessao) sessaoGravar(CHAVE_SESSAO, "1");
+      navegarComTransicao(`${PAGINA_JOGO}#inicio`, "Abrindo seu jogo...");
+      return;
+    }
+    if (!tela || tela.hidden) return;
     tela.hidden = true;
     document.documentElement.classList.remove("ti-sem-rolagem");
     document.body.classList.remove("tela-inicial-aberta");
@@ -764,6 +796,10 @@
   }
 
   function abrirTela(opcoes = {}) {
+    if (ehPaginaInicial) {
+      renderizarPrincipal();
+      return true;
+    }
     if (!api || !tela) return false;
     const { forcar = false } = opcoes;
     if (!forcar && sessaoLer(CHAVE_SESSAO) === "1") return false;
@@ -799,6 +835,11 @@
   }
 
   function navegar(seletor) {
+    if (ehPaginaInicial) {
+      sessaoGravar(CHAVE_SESSAO, "1");
+      navegarComTransicao(`${PAGINA_JOGO}${seletor}`, "Abrindo FootMain...");
+      return;
+    }
     const secao = document.querySelector(seletor);
     fecharTela({ focar: false });
     if (!secao) return;
@@ -858,6 +899,7 @@
   function iniciar() {
     api = window.FootMainCarreiras || null;
     tela = document.getElementById("tela-inicial");
+    ehPaginaInicial = !!tela?.classList.contains("ti-pagina");
     conteudo = document.getElementById("ti-conteudo");
     painel = document.getElementById("ti-painel-carreiras");
     lista = document.getElementById("ti-lista-carreiras");
@@ -879,10 +921,38 @@
     botaoConfirmarReal = document.getElementById("ti-real-confirmar");
     botaoVoltarReal = document.getElementById("ti-real-voltar");
 
-    if (!tela) return;
+    document.getElementById("clear-storage")?.addEventListener(
+      "click",
+      () => {
+        sessaoRemover(CHAVE_SESSAO);
+        sessaoRemover(CHAVE_NOVA_CARREIRA);
+        sessaoRemover(CHAVE_INICIAR_REAL);
+      },
+      true,
+    );
+
+    const parametros = new URLSearchParams(location.search);
+    if (parametros.has("menu") || location.hash === "#menu") {
+      parametros.delete("menu");
+      const busca = parametros.toString();
+      history.replaceState(
+        null,
+        "",
+        `${location.pathname}${busca ? `?${busca}` : ""}`,
+      );
+    }
+
+    if (!tela) {
+      const veioDeNovaCarreira = sessaoLer(CHAVE_NOVA_CARREIRA) === "1";
+      if (veioDeNovaCarreira) {
+        sessaoRemover(CHAVE_NOVA_CARREIRA);
+        setTimeout(abrirConfiguracaoNova, 80);
+      }
+      return;
+    }
     if (!api) {
       console.error("[FootMain] Gerenciador de carreiras não carregado.");
-      tela.hidden = true;
+      if (!ehPaginaInicial) tela.hidden = true;
       return;
     }
 
@@ -937,49 +1007,23 @@
       botao.addEventListener("click", () => navegar(botao.dataset.tiNav));
     });
 
-    document
-      .getElementById("abrir-tela-inicial")
-      ?.addEventListener("click", (evento) => {
-        evento.preventDefault();
-        document.getElementById("menu-close")?.click();
-        setTimeout(() => abrirTela({ forcar: true }), 0);
+    if (ehPaginaInicial) {
+      document.documentElement.classList.remove("ti-sem-rolagem");
+      document.body.classList.remove("tela-inicial-aberta");
+      const voltarJogo = document.getElementById("ti-voltar-jogo");
+      if (voltarJogo) voltarJogo.hidden = sessaoLer(CHAVE_SESSAO) !== "1";
+      document.addEventListener("keydown", aoTeclar, true);
+      renderizarPrincipal();
+      requestAnimationFrame(() => {
+        const foco = sugestao ? botaoContinuar : botaoNova;
+        foco?.focus();
       });
-
-    document
-      .getElementById("abrir-tela-inicial-topo")
-      ?.addEventListener("click", () => abrirTela({ forcar: true }));
-
-    document.getElementById("clear-storage")?.addEventListener(
-      "click",
-      () => {
-        sessaoRemover(CHAVE_SESSAO);
-        sessaoRemover(CHAVE_NOVA_CARREIRA);
-        sessaoRemover(CHAVE_INICIAR_REAL);
-      },
-      true,
-    );
-
-    const parametros = new URLSearchParams(location.search);
-    const pedidoMenu =
-      parametros.get("menu") === "1" || location.hash === "#menu";
-    if (pedidoMenu) {
-      parametros.delete("menu");
-      const busca = parametros.toString();
-      history.replaceState(
-        null,
-        "",
-        `${location.pathname}${busca ? `?${busca}` : ""}`,
-      );
+      return;
     }
 
     const veioDeNovaCarreira = sessaoLer(CHAVE_NOVA_CARREIRA) === "1";
-    if (veioDeNovaCarreira) sessaoRemover(CHAVE_NOVA_CARREIRA);
-
-    const deveMostrar =
-      pedidoMenu || sessaoLer(CHAVE_SESSAO) !== "1";
-    if (deveMostrar) {
-      abrirTela({ forcar: true });
-    } else if (veioDeNovaCarreira) {
+    if (veioDeNovaCarreira) {
+      sessaoRemover(CHAVE_NOVA_CARREIRA);
       setTimeout(abrirConfiguracaoNova, 80);
     }
   }

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="css/style.css?v=2.25.23">
+    <link rel="stylesheet" href="css/loading.css?v=2.27.2">
+    <link rel="stylesheet" href="css/animations.css?v=2.24.2">
+    <link rel="stylesheet" href="css/clean-ui.css?v=2.25.7">
+    <link rel="stylesheet" href="css/pagina-jogador.css?v=2.27.8">
+    <script>
+      (function () {
+        try {
+          var texto = sessionStorage.getItem("footmain_transicao_texto");
+          if (!texto) return;
+          sessionStorage.removeItem("footmain_transicao_texto");
+          var overlay = document.createElement("div");
+          overlay.id = "footmain-transicao";
+          overlay.className = "footmain-transicao-tela";
+          overlay.setAttribute("role", "status");
+          overlay.innerHTML = '<div class="footmain-loading-spinner" aria-hidden="true"></div><p class="footmain-loading-texto"></p>';
+          overlay.querySelector("p").textContent = texto;
+          document.documentElement.appendChild(overlay);
+          window.__footmainTransicaoInicial = overlay;
+        } catch (erro) {
+          /* transição indisponível */
+        }
+      })();
+    </script>
+    <link rel="icon" type="image/png" href="images/favicon.png">
+
+    <script src="js/diagnostico/error-logger.js?v=2.24.2"></script>
+    <script src="js/menus/theme-menu.js?v=2.24.2" defer></script>
+    <title>FootMain — Meu jogador</title>
+</head>
+<body class="pagina-jogador">
+    <header class="pj-topo">
+        <div class="pj-topo__acoes">
+            <a class="pj-link pj-link--voltar" href="index.html#inicio" data-transicao data-transicao-texto="Abrindo seu jogo...">← Voltar ao jogo</a>
+            <a class="pj-link" href="inicio.html" data-transicao data-transicao-texto="Carregando tela inicial...">Tela inicial</a>
+            <a class="pj-link" href="configuracoes.html" data-transicao data-transicao-texto="Abrindo configurações...">Configurações</a>
+        </div>
+        <span class="pj-versao" data-versao-app>v0.0.0</span>
+    </header>
+
+    <main class="pj-conteudo" id="pj-conteudo" aria-live="polite"></main>
+
+    <script src="js/configuracoes/config.js?v=2.27.0"></script>
+    <script src="js/menus/escudos-jogador.js?v=2.27.4"></script>
+    <script src="js/menus/historico-jogador.js?v=2.27.8"></script>
+    <script src="js/menus/pagina-jogador.js?v=2.27.8" defer></script>
+    <script src="js/menus/transicao-telas.js?v=2.27.2" defer></script>
+</body>
+</html>

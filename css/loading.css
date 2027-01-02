@@ -104,3 +104,57 @@ html[data-theme="light"] .footmain-loading-spinner {
 html[data-theme="light"] .footmain-loading-texto {
     color: #f0fdf4;
 }
+
+/* Transição entre telas (início <-> jogo <-> configurações) */
+.footmain-transicao-tela {
+    position: fixed;
+    inset: 0;
+    z-index: 13000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 24px;
+    background: #04120b;
+    color: #dcfce7;
+    text-align: center;
+    animation: footmainTransicaoEntrar .2s ease both;
+}
+
+.footmain-transicao-tela .footmain-loading-texto {
+    color: inherit;
+    font-size: .95rem;
+    font-weight: 700;
+    letter-spacing: .01em;
+}
+
+.footmain-transicao-tela.saindo {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .28s ease;
+}
+
+html[data-theme="light"] .footmain-transicao-tela {
+    background: #edf3ee;
+    color: #14532d;
+}
+
+body.footmain-pagina-saindo {
+    opacity: 0;
+    transition: opacity .2s ease;
+}
+
+@keyframes footmainTransicaoEntrar {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .footmain-transicao-tela,
+    .footmain-transicao-tela.saindo,
+    body.footmain-pagina-saindo {
+        animation: none;
+        transition: none;
+    }
+}

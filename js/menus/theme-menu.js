@@ -58,6 +58,7 @@
     }
 
     function setMenuOpen(isOpen) {
+        if (!menu || !menuToggle || !menuClose || !backdrop) return;
         menu.classList.toggle("is-open", isOpen);
         menu.setAttribute("aria-hidden", String(!isOpen));
         menu.inert = !isOpen;
@@ -74,9 +75,9 @@
     applyTheme(readSavedTheme(), false);
     applyFastSimulation(readFastSimulation(), false);
 
-    menuToggle.addEventListener("click", () => setMenuOpen(true));
-    menuClose.addEventListener("click", () => setMenuOpen(false));
-    backdrop.addEventListener("click", () => setMenuOpen(false));
+    menuToggle?.addEventListener("click", () => setMenuOpen(true));
+    menuClose?.addEventListener("click", () => setMenuOpen(false));
+    backdrop?.addEventListener("click", () => setMenuOpen(false));
 
     themeButtons.forEach((button) => {
         button.addEventListener("click", () => applyTheme(button.dataset.themeChoice));
@@ -86,7 +87,7 @@
         applyFastSimulation(fastSimulationToggle.checked);
     });
 
-    clearStorageButton.addEventListener("click", () => {
+    clearStorageButton?.addEventListener("click", () => {
         const confirmado = window.confirm(
             "Isso apagará todos os dados salvos neste navegador, incluindo carreiras e preferências. Deseja continuar?"
         );
@@ -97,7 +98,7 @@
     });
 
     document.addEventListener("keydown", (event) => {
-        if (!menu.classList.contains("is-open")) return;
+        if (!menu || !menu.classList.contains("is-open")) return;
 
         if (event.key === "Escape") {
             setMenuOpen(false);

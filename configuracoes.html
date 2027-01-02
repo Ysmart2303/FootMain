@@ -5,7 +5,26 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="css/style.css?v=2.24.2">
     <link rel="stylesheet" href="css/clean-ui.css?v=2.24.2">
-    <link rel="stylesheet" href="css/loading.css?v=2.24.2">
+    <link rel="stylesheet" href="css/loading.css?v=2.27.2">
+    <script>
+      (function () {
+        try {
+          var texto = sessionStorage.getItem("footmain_transicao_texto");
+          if (!texto) return;
+          sessionStorage.removeItem("footmain_transicao_texto");
+          var overlay = document.createElement("div");
+          overlay.id = "footmain-transicao";
+          overlay.className = "footmain-transicao-tela";
+          overlay.setAttribute("role", "status");
+          overlay.innerHTML = '<div class="footmain-loading-spinner" aria-hidden="true"></div><p class="footmain-loading-texto"></p>';
+          overlay.querySelector("p").textContent = texto;
+          document.documentElement.appendChild(overlay);
+          window.__footmainTransicaoInicial = overlay;
+        } catch (erro) {
+          /* transição indisponível */
+        }
+      })();
+    </script>
     <link rel="icon" type="image/png" href="images/favicon.png">
     <script src="js/diagnostico/error-logger.js?v=2.24.2"></script>
     <script src="js/menus/theme-menu.js?v=2.24.2" defer></script>
@@ -21,7 +40,8 @@
             </svg>
         </button>
         <div id="links">
-            <a href="index.html">Início</a>
+            <a href="index.html" data-transicao data-transicao-texto="Abrindo FootMain...">Início</a>
+            <a href="jogador.html" data-transicao data-transicao-texto="Abrindo seu jogador...">Meu jogador</a>
             <a href="index.html#ranking">Ranking</a>
             <a href="index.html#historico">Histórico</a>
             <a href="index.html#conquistas">Conquistas</a>
@@ -132,5 +152,6 @@
     <script src="js/configuracoes/config.js?v=2.24.3"></script>
     <script src="js/menus/select-modal.js?v=2.24.2" defer></script>
     <script src="js/configuracoes/configuracoes.js?v=2.24.2" defer></script>
+    <script src="js/menus/transicao-telas.js?v=2.27.2" defer></script>
 </body>
 </html>

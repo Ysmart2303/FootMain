@@ -3,13 +3,47 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>
+      (function () {
+        try {
+          var parametros = new URLSearchParams(location.search);
+          var pedidoMenu = parametros.get("menu") === "1" || location.hash === "#menu";
+          if (pedidoMenu || sessionStorage.getItem("footmain_tela_inicial_vista") !== "1") {
+            parametros.delete("menu");
+            var busca = parametros.toString();
+            location.replace("inicio.html" + (busca ? "?" + busca : ""));
+          }
+        } catch (erro) {
+          /* redirecionamento indisponível */
+        }
+      })();
+    </script>
     <link rel="stylesheet" href="css/style.css?v=2.25.23">
-    <link rel="stylesheet" href="css/loading.css?v=2.24.2">
+    <link rel="stylesheet" href="css/loading.css?v=2.27.2">
     <link rel="stylesheet" href="css/animations.css?v=2.24.2">
     <link rel="stylesheet" href="css/dev.css?v=2.24.2">
     <link rel="stylesheet" href="css/clean-ui.css?v=2.25.7">
     <link rel="stylesheet" href="css/reforma-inicio.css?v=2.25.12">
-    <link rel="stylesheet" href="css/tela-inicial.css?v=2.24.2">
+    <link rel="stylesheet" href="css/tela-inicial.css?v=2.27.1">
+    <script>
+      (function () {
+        try {
+          var texto = sessionStorage.getItem("footmain_transicao_texto");
+          if (!texto) return;
+          sessionStorage.removeItem("footmain_transicao_texto");
+          var overlay = document.createElement("div");
+          overlay.id = "footmain-transicao";
+          overlay.className = "footmain-transicao-tela";
+          overlay.setAttribute("role", "status");
+          overlay.innerHTML = '<div class="footmain-loading-spinner" aria-hidden="true"></div><p class="footmain-loading-texto"></p>';
+          overlay.querySelector("p").textContent = texto;
+          document.documentElement.appendChild(overlay);
+          window.__footmainTransicaoInicial = overlay;
+        } catch (erro) {
+          /* transição indisponível */
+        }
+      })();
+    </script>
     <link rel="icon" type="image/png" href="images/favicon.png">
 
     <script src="js/diagnostico/error-logger.js?v=2.24.2"></script>
@@ -19,9 +53,9 @@
 <body>
     
     <header>
-        <button type="button" class="brand-button" id="abrir-tela-inicial-topo" aria-label="Abrir tela inicial">
+        <a class="brand-button" href="inicio.html" data-transicao data-transicao-texto="Carregando tela inicial..." id="abrir-tela-inicial-topo" aria-label="Abrir tela inicial">
             FootMain
-        </button>
+        </a>
 
         <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="side-menu">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -30,9 +64,10 @@
         </button>
 
         <div id="links">
+            <a href="jogador.html" data-transicao data-transicao-texto="Abrindo seu jogador...">Meu jogador</a>
             <a href="#inicio">Inicio</a>
             <a href="#ranking">Ranking</a>
-            <a href="#historico">Histórico</a>
+            <a href="jogador.html" data-transicao data-transicao-texto="Abrindo seu jogador...">Histórico</a>
             <a href="#conquistas">Conquistas</a>
         </div>
 
@@ -61,7 +96,8 @@
         <section class="side-menu-start" aria-labelledby="side-menu-start-title">
             <h3 id="side-menu-start-title">Jogo</h3>
             <p>Volte ao menu inicial, troque de carreira ou abra um backup.</p>
-            <button type="button" class="side-menu-start__button" id="abrir-tela-inicial">Tela inicial e carreiras</button>
+            <a class="side-menu-start__button" href="jogador.html" data-transicao data-transicao-texto="Abrindo seu jogador..." id="abrir-meu-jogador">Meu jogador · perfil e overall</a>
+            <a class="side-menu-start__button" href="inicio.html" data-transicao data-transicao-texto="Carregando tela inicial..." id="abrir-tela-inicial">Tela inicial e carreiras</a>
         </section>
         <section class="simulation-mode" aria-labelledby="simulation-mode-title">
             <h3 id="simulation-mode-title">Simulação rápida</h3>
@@ -517,37 +553,6 @@
 
         </section>
 
-        <section id="historico">
-            <details class="secao-colapsavel">
-                <summary>
-                    <h2>Histórico de temporadas</h2>
-                    <span class="seta" aria-hidden="true">▾</span>
-                </summary>
-                <div class="conteudo-colapsavel">
-                    <div id="resumo-clubes" class="resumo-clubes" aria-label="Resumo da carreira por clube"></div>
-                    <div class="filtro-ranking">
-                        <label for="filtro-historico">Comparar temporadas por:</label>
-                        <select id="filtro-historico">
-                            <option value="ordem" selected>Ordem original</option>
-                            <option value="gols">Gols</option>
-                            <option value="assistencias">Assistências</option>
-                            <option value="driblesCompletos">Dribles completos</option>
-                            <option value="desarmes">Desarmes</option>
-                            <option value="defesas">Defesas</option>
-                            <option value="jogadasCriadas">Jogadas criadas</option>
-                            <option value="hattricks">Hat-tricks</option>
-                            <option value="motm">MOTM</option>
-                            <option value="caps">Jogos pela seleção</option>
-                            <option value="premios">Prêmios</option>
-                            <option value="over">Over</option>
-                        </select>
-                    </div>
-                    <button id="limparHistorico" type="button">Limpar histórico</button>
-                    <ul id="lista-temporadas"></ul>
-                </div>
-            </details>
-        </section>
-        
         <section id="ranking">
             <details class="secao-colapsavel">
                 <summary>
@@ -675,6 +680,7 @@
                     <button type="button" id="mobile-action-more" aria-label="Mais ações" aria-expanded="false">⋯</button>
                     <div class="mobile-action-menu" id="mobile-action-menu" hidden>
                         <button type="button" id="mobile-action-perfil">Ficha do jogador</button>
+                        <a href="jogador.html" data-transicao data-transicao-texto="Abrindo seu jogador...">Meu jogador · tela completa</a>
                         <button type="button" id="mobile-action-retire">Aposentar</button>
                     </div>
                 </div>
@@ -928,128 +934,16 @@
     </div>
     </main>
 
-    <div id="tela-inicial" class="tela-inicial" role="dialog" aria-modal="true" aria-label="Tela inicial do FootMain" hidden>
-        <div class="ti-fundo" aria-hidden="true"></div>
-        <div class="ti-conteudo" id="ti-conteudo">
-            <div class="ti-topo">
-                <div class="ti-marca">
-                    <span class="ti-marca__bola" aria-hidden="true">⚽</span>
-                    <span>FootMain</span>
-                </div>
-                <span class="ti-versao" data-versao-app>v0.0.0</span>
-            </div>
-
-            <div class="ti-grade">
-                <section class="ti-hero" aria-labelledby="ti-titulo">
-                    <p class="ti-sobretitulo">SIMULADOR DE CARREIRA</p>
-                    <h1 id="ti-titulo">Sua história no futebol começa aqui.</h1>
-                    <p class="ti-chamada">Crie seu jogador, jogue temporada por temporada e coloque seu nome no ranking do FootMain.</p>
-
-                    <div class="ti-continuar" id="ti-continuar-card" hidden>
-                        <span class="ti-continuar__avatar" id="ti-continuar-avatar" aria-hidden="true">J</span>
-                        <div class="ti-continuar__texto">
-                            <span class="ti-continuar__selo" id="ti-continuar-selo">CONTINUAR</span>
-                            <strong id="ti-continuar-nome">Jogador</strong>
-                            <span id="ti-continuar-meta">Carreira salva</span>
-                        </div>
-                        <button type="button" class="ti-btn ti-btn--primary ti-continuar__acao" id="ti-continuar">Continuar</button>
-                    </div>
-
-                    <div class="ti-acoes">
-                        <button type="button" class="ti-btn ti-btn--soft" id="ti-nova">Nova carreira</button>
-                        <button type="button" class="ti-btn ti-btn--soft" id="ti-real">Jogador real</button>
-                        <button type="button" class="ti-btn ti-btn--ghost" id="ti-carreiras">
-                            Carreiras salvas <span class="ti-contagem" id="ti-contagem">0/3</span>
-                        </button>
-                    </div>
-
-                    <p class="ti-status" id="ti-status" role="status" aria-live="polite" hidden></p>
-                </section>
-
-                <nav class="ti-menu" aria-label="Atalhos do jogo">
-                    <button type="button" class="ti-menu__item" data-ti-nav="#ranking">
-                        <span class="ti-menu__icone" aria-hidden="true">🏆</span>
-                        <span class="ti-menu__texto"><strong>Ranking</strong><small>As maiores carreiras do FootMain</small></span>
-                        <span class="ti-menu__seta" aria-hidden="true">›</span>
-                    </button>
-                    <button type="button" class="ti-menu__item" data-ti-nav="#historico">
-                        <span class="ti-menu__icone" aria-hidden="true">📅</span>
-                        <span class="ti-menu__texto"><strong>Histórico</strong><small>Temporada por temporada</small></span>
-                        <span class="ti-menu__seta" aria-hidden="true">›</span>
-                    </button>
-                    <button type="button" class="ti-menu__item" data-ti-nav="#conquistas">
-                        <span class="ti-menu__icone" aria-hidden="true">🎖️</span>
-                        <span class="ti-menu__texto"><strong>Conquistas</strong><small>Objetivos e recordes</small></span>
-                        <span class="ti-menu__seta" aria-hidden="true">›</span>
-                    </button>
-                    <a class="ti-menu__item" href="configuracoes.html">
-                        <span class="ti-menu__icone" aria-hidden="true">⚙️</span>
-                        <span class="ti-menu__texto"><strong>Configurações</strong><small>Ajustes, tema e dados</small></span>
-                        <span class="ti-menu__seta" aria-hidden="true">›</span>
-                    </a>
-                </nav>
-            </div>
-
-            <div class="ti-rodape">
-                <span>Feito por Ysmart2303 e Haydex11</span>
-                <span class="ti-rodape__dica">Enter continua de onde você parou.</span>
-            </div>
-        </div>
-
-        <section class="ti-painel" id="ti-painel-carreiras" aria-labelledby="ti-painel-titulo" hidden>
-            <div class="ti-painel__caixa">
-                <div class="ti-painel__topo">
-                    <button type="button" class="ti-voltar" id="ti-voltar">← Voltar</button>
-                    <div class="ti-painel__titulo">
-                        <p class="ti-sobretitulo">SUAS CARREIRAS</p>
-                        <h2 id="ti-painel-titulo">Carreiras salvas</h2>
-                    </div>
-                    <button type="button" class="ti-btn ti-btn--ghost ti-importar" id="ti-importar">Importar .json</button>
-                    <input type="file" id="ti-importar-arquivo" accept="application/json,.json" hidden>
-                </div>
-                <p class="ti-painel__dica">Até 3 carreiras por navegador. A ativa continua de onde parou; as outras ficam guardadas.</p>
-                <p class="ti-status" id="ti-painel-status" role="status" aria-live="polite" hidden></p>
-                <div class="ti-lista" id="ti-lista-carreiras"></div>
-                <p class="ti-painel__nota">Baixe um .json para guardar de reserva ou levar a carreira para outro aparelho. O ranking e o histórico continuam compartilhados entre as carreiras.</p>
-            </div>
-        </section>
-
-        <section class="ti-painel" id="ti-painel-real" aria-labelledby="ti-real-titulo" hidden>
-            <div class="ti-painel__caixa">
-                <div class="ti-painel__topo">
-                    <button type="button" class="ti-voltar" id="ti-real-voltar">← Voltar</button>
-                    <div class="ti-painel__titulo">
-                        <p class="ti-sobretitulo">JOGADOR REAL</p>
-                        <h2 id="ti-real-titulo">Carreira de jogador real</h2>
-                    </div>
-                    <span class="ti-real-topo-vazio" aria-hidden="true"></span>
-                </div>
-                <p class="ti-painel__dica">Escolha um jogador real e refaça a carreira dele: estreia na temporada real, clube inicial dele e aposentadoria na idade prevista. Nome, posição e seleção já vêm preenchidos.</p>
-                <div class="input-field ti-real-busca">
-                    <label for="ti-real-busca">Buscar jogador</label>
-                    <input id="ti-real-busca" type="search" placeholder="Ex.: Neymar, Messi, Bellingham" autocomplete="off">
-                </div>
-                <p class="ti-status" id="ti-real-status" role="status" aria-live="polite" hidden></p>
-                <div class="ti-real-grade">
-                    <div class="ti-real-lista" id="ti-real-lista" aria-label="Jogadores reais disponíveis"></div>
-                    <div class="ti-real-detalhe" id="ti-real-detalhe" aria-live="polite"></div>
-                </div>
-                <div class="ti-real-acoes">
-                    <button type="button" class="ti-btn ti-btn--primary" id="ti-real-confirmar" disabled>Controlar este jogador</button>
-                </div>
-            </div>
-        </section>
-    </div>
-
     <script src="js/simulacao/carreira-slots.js?v=2.24.2"></script>
-    <script src="js/configuracoes/config.js?v=2.25.28"></script>
-    <script src="js/dados/jogadores-reais.js?v=2.25.28"></script>
+    <script src="js/configuracoes/config.js?v=2.27.0"></script>
+    <script src="js/dados/jogadores-reais.js?v=2.27.0"></script>
     <script src="js/otimizacao/career-analysis-core.js?v=2.24.2" defer></script>
     <script src="js/menus/select-modal.js?v=2.24.2" defer></script>
     <script src="js/menus/perfil-modal.js?v=2.24.2" defer></script>
-    <script src="js/simulacao/script.js?v=2.25.28" defer></script>
-    <script src="js/desenvolvimento/dev-tools.js?v=2.25.28" defer></script>
-    <script src="js/simulacao/jogo-a-jogo.js?v=2.25.28" defer></script>
-    <script src="js/menus/tela-inicial.js?v=2.24.3" defer></script>
+    <script src="js/simulacao/script.js?v=2.27.0" defer></script>
+    <script src="js/desenvolvimento/dev-tools.js?v=2.27.0" defer></script>
+    <script src="js/simulacao/jogo-a-jogo.js?v=2.27.0" defer></script>
+    <script src="js/menus/tela-inicial.js?v=2.27.2" defer></script>
+    <script src="js/menus/transicao-telas.js?v=2.27.2" defer></script>
     </body>
 </html>

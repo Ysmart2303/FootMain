@@ -6297,7 +6297,7 @@ html[data-theme="light"] .jja-tabela-grupo tr.meu-clube { background: #e1f0e2; c
         box-shadow: 0 10px 30px rgba(0,0,0,.4);
     }
     .mobile-action-menu[hidden] { display: none; }
-    .mobile-action-menu button {
+    .mobile-action-menu :is(button, a) {
         min-height: 44px;
         padding: 8px 12px;
         border: 0;
@@ -6305,6 +6305,7 @@ html[data-theme="light"] .jja-tabela-grupo tr.meu-clube { background: #e1f0e2; c
         background: #1e293b;
         color: #f8fafc;
         text-align: left;
+        text-decoration: none;
         font-weight: 700;
     }
 

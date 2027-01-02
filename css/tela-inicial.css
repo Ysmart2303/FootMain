@@ -7,6 +7,7 @@
   border: 0;
   background: none;
   color: inherit;
+  text-decoration: none;
   font-family: inherit;
   font-size: 2.3rem;
   font-weight: 800;
@@ -46,12 +47,16 @@
 }
 
 .side-menu-start__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 44px;
   padding: 0 14px;
   border: 1px solid rgba(74, 222, 128, .22);
   border-radius: 8px;
   background: rgba(21, 128, 61, .13);
   color: #d1fae5;
+  text-decoration: none;
   font-weight: 700;
   cursor: pointer;
   transition: background-color .18s ease, border-color .18s ease;
@@ -85,8 +90,50 @@ html.ti-sem-rolagem body {
 .tela-inicial[hidden],
 .ti-conteudo[hidden],
 .ti-painel[hidden],
-.ti-continuar[hidden] {
+.ti-continuar[hidden],
+.ti-voltar-jogo[hidden] {
   display: none;
+}
+
+body.ti-pagina {
+  overflow-x: clip;
+  overflow-y: visible;
+}
+
+.tela-inicial.ti-pagina {
+  position: relative;
+  inset: auto;
+  min-height: 100vh;
+  overflow: visible;
+  overscroll-behavior: auto;
+  -webkit-overflow-scrolling: auto;
+}
+
+.ti-pagina > .ti-conteudo,
+.ti-pagina > .ti-painel {
+  min-height: 100vh;
+}
+
+.ti-topo__acoes {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ti-voltar-jogo {
+  padding: 5px 12px;
+  border: 1px solid rgba(74, 222, 128, .25);
+  border-radius: 999px;
+  color: var(--clean-green);
+  font-size: .72rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.ti-voltar-jogo:hover,
+.ti-voltar-jogo:focus-visible {
+  border-color: rgba(74, 222, 128, .5);
+  background: rgba(34, 197, 94, .1);
 }
 
 .ti-fundo {
